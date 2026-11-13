@@ -3,6 +3,7 @@ package r2storage
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -32,6 +33,12 @@ type deleteObjectAPI interface {
 	DeleteObject(ctx context.Context, params *s3.DeleteObjectInput, optFns ...func(*s3.Options)) (*s3.DeleteObjectOutput, error)
 }
 
+// copyObjectAPI is the subset of *s3.Client used by CopyObject, narrowed so
+// tests can supply a fake instead of hitting a real bucket.
+type copyObjectAPI interface {
+	CopyObject(ctx context.Context, params *s3.CopyObjectInput, optFns ...func(*s3.Options)) (*s3.CopyObjectOutput, error)
+}
+
 // presignPutObjectAPI is the subset of *s3.PresignClient used by
 // CreateUploadGrant, narrowed so tests can supply a fake.
 type presignPutObjectAPI interface {
@@ -41,6 +48,7 @@ type presignPutObjectAPI interface {
 // Provider implements pkg/storage.StorageProvider against a Cloudflare R2 bucket
 type Provider struct {
 	head           headObjectAPI
+	copier         copyObjectAPI
 	del            deleteObjectAPI
 	presign        presignPutObjectAPI
 	bucket         string
@@ -63,6 +71,7 @@ func NewProvider(cfg config.R2Config) (*Provider, error) {
 
 	return &Provider{
 		head:           client,
+		copier:         client,
 		del:            client,
 		presign:        s3.NewPresignClient(client),
 		bucket:         cfg.BucketName,
@@ -142,6 +151,42 @@ func (p *Provider) StatObject(ctx context.Context, key storage.ObjectKey) (*stor
 		Key:      key,
 		Metadata: objectMetadataFromHead(out),
 	}, nil
+}
+
+// CopyObject performs a server-side copy within the bucket; the bytes never
+// pass through the application. The source's metadata (Content-Type
+// included) is carried over unchanged.
+func (p *Provider) CopyObject(ctx context.Context, src, dst storage.ObjectKey) error {
+	srcKey, err := toS3Key(src)
+	if err != nil {
+		return err
+	}
+	dstKey, err := toS3Key(dst)
+	if err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+
+	if _, err := p.copier.CopyObject(ctx, &s3.CopyObjectInput{
+		Bucket:     aws.String(p.bucket),
+		Key:        aws.String(dstKey),
+		CopySource: aws.String(copySource(p.bucket, srcKey)),
+	}); err != nil {
+		return mapAWSError(err, src)
+	}
+	return nil
+}
+
+// copySource builds the "bucket/key" value CopyObject expects, URL-encoding
+// each key segment while keeping the separators.
+func copySource(bucket, key string) string {
+	segments := strings.Split(key, "/")
+	for i, s := range segments {
+		segments[i] = url.PathEscape(s)
+	}
+	return bucket + "/" + strings.Join(segments, "/")
 }
 
 func (p *Provider) DeleteObject(ctx context.Context, key storage.ObjectKey) error {

@@ -11,9 +11,11 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	smithyhttp "github.com/aws/smithy-go/transport/http"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/config"
 	"github.com/Jiruu246/rms/pkg/storage"
 )
@@ -171,6 +173,48 @@ func TestStatObject_RejectsUnsafeKey(t *testing.T) {
 	_, err := provider.StatObject(context.Background(), "/leading-slash.png")
 
 	require.Error(t, err)
+}
+
+type fakeCopyObjectAPI struct {
+	got *s3.CopyObjectInput
+	err error
+}
+
+func (f *fakeCopyObjectAPI) CopyObject(ctx context.Context, params *s3.CopyObjectInput, optFns ...func(*s3.Options)) (*s3.CopyObjectOutput, error) {
+	f.got = params
+	return &s3.CopyObjectOutput{}, f.err
+}
+
+func TestCopyObject(t *testing.T) {
+	fake := &fakeCopyObjectAPI{}
+	provider := &Provider{bucket: "media", copier: fake}
+
+	err := provider.CopyObject(context.Background(), "uploads/abc", "media/2026/10/def")
+
+	require.NoError(t, err)
+	assert.Equal(t, "media", aws.ToString(fake.got.Bucket))
+	assert.Equal(t, "media/2026/10/def", aws.ToString(fake.got.Key))
+	assert.Equal(t, "media/uploads/abc", aws.ToString(fake.got.CopySource))
+}
+
+func TestCopyObject_MissingSourceIsNotFound(t *testing.T) {
+	provider := &Provider{bucket: "media", copier: &fakeCopyObjectAPI{
+		err: &smithyhttp.ResponseError{
+			Response: &smithyhttp.Response{Response: &http.Response{StatusCode: http.StatusNotFound}},
+			Err:      errors.New("NoSuchKey"),
+		},
+	}}
+
+	err := provider.CopyObject(context.Background(), "uploads/a", "media/b")
+
+	assert.ErrorIs(t, err, apperr.ErrNotFound)
+}
+
+func TestCopyObject_RejectsUnsafeKeys(t *testing.T) {
+	provider := &Provider{bucket: "media", copier: &fakeCopyObjectAPI{}}
+
+	require.Error(t, provider.CopyObject(context.Background(), "../a", "media/b"))
+	require.Error(t, provider.CopyObject(context.Background(), "uploads/a", "/b"))
 }
 
 type fakeDeleteObjectAPI struct {

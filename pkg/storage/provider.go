@@ -17,6 +17,11 @@ type StorageProvider interface {
 	// under that key.
 	StatObject(ctx context.Context, key ObjectKey) (*StoredObject, error)
 
+	// CopyObject copies the object under src to dst, content and metadata
+	// alike. It returns an apperr.ErrNotFound-wrapping error if src does not
+	// exist.
+	CopyObject(ctx context.Context, src, dst ObjectKey) error
+
 	// DeleteObject removes the object stored under key. It is idempotent:
 	// deleting a key that does not exist is not an error, matching the
 	// native behavior of object stores like S3/R2.

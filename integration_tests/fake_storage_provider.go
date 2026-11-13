@@ -39,6 +39,15 @@ func (f *fakeStorageProvider) StatObject(_ context.Context, key storage.ObjectKe
 	return &storage.StoredObject{Key: key, Metadata: meta}, nil
 }
 
+func (f *fakeStorageProvider) CopyObject(_ context.Context, src, dst storage.ObjectKey) error {
+	meta, ok := f.objects[src]
+	if !ok {
+		return apperr.NotFound("object %q", src)
+	}
+	f.objects[dst] = meta
+	return nil
+}
+
 func (f *fakeStorageProvider) DeleteObject(_ context.Context, key storage.ObjectKey) error {
 	delete(f.objects, key)
 	return nil

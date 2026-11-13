@@ -66,6 +66,10 @@ func (f *fakeStorageProvider) StatObject(ctx context.Context, key storage.Object
 	return f.statObject, f.statErr
 }
 
+func (f *fakeStorageProvider) CopyObject(ctx context.Context, src, dst storage.ObjectKey) error {
+	panic("not used by these tests")
+}
+
 func (f *fakeStorageProvider) DeleteObject(ctx context.Context, key storage.ObjectKey) error {
 	f.deletedKeys = append(f.deletedKeys, key)
 	return f.deleteErr

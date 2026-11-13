@@ -154,12 +154,14 @@ func (h *RestaurantHandler) UpdateRestaurant(c *gin.Context) {
 // POST /api/restaurants/{id}/images/{slot}/uploads
 //
 //	@Summary		Request an upload for a restaurant image slot
-//	@Description	Request a presigned upload URL for the named image slot. After the upload is complete, call PUT /restaurants/{id}/images/{slot} with the returned upload_id to attach it.
+//	@Description	Request a presigned upload URL for the named image slot. The declared content_type and size_bytes are bound into the URL: the upload must be sent with every header in upload.headers and a body of exactly size_bytes, or the storage provider rejects it. After the upload is complete, call PUT /restaurants/{id}/images/{slot} with the returned upload_id to attach it.
 //	@Tags			restaurants
+//	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			id		path		string	true	"Restaurant ID"	format(uuid)
-//	@Param			slot	path		string	true	"Image slot"	Enums(logo, cover)
+//	@Param			id		path		string						true	"Restaurant ID"	format(uuid)
+//	@Param			slot	path		string						true	"Image slot"	Enums(logo, cover)
+//	@Param			request	body		dto.CreateUploadRequest	true	"File to be uploaded"
 //	@Success		201		{object}	utils.APIResponse[dto.CreateUploadResult]
 //	@Failure		400		{object}	utils.APIResponse[any]
 //	@Failure		404		{object}	utils.APIResponse[any]
@@ -181,7 +183,13 @@ func (h *RestaurantHandler) CreateRestaurantImageUpload(c *gin.Context) {
 		return
 	}
 
-	result, err := h.service.CreateImageUpload(c.Request.Context(), authz.NewActorFromClaims(claims), id, slot)
+	var req dto.CreateUploadRequest
+	if err := utils.ParseAndValidateRequest(c, &req); err != nil {
+		utils.WriteBadRequest(c.Writer, err.Error())
+		return
+	}
+
+	result, err := h.service.CreateImageUpload(c.Request.Context(), authz.NewActorFromClaims(claims), id, slot, &req)
 	if err != nil {
 		apperr.WriteHTTPError(c.Writer, err, "Failed to create restaurant image upload")
 		return

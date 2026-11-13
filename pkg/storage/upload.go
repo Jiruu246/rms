@@ -11,6 +11,12 @@ type UploadRequest struct {
 	Key ObjectKey
 	// Expiry is how long the resulting grant should remain usable.
 	Expiry time.Duration
+	// ContentType is the exact Content-Type the upload must be sent with.
+	// Providers bind it into the grant so a mismatching upload is refused.
+	ContentType string
+	// SizeBytes is the exact size of the object being uploaded. Providers
+	// bind it into the grant so a mismatching upload is refused.
+	SizeBytes int64
 }
 
 func (r UploadRequest) Validate() error {
@@ -19,6 +25,12 @@ func (r UploadRequest) Validate() error {
 	}
 	if r.Expiry <= 0 {
 		return apperr.Invalid("upload request %q: expiry must be positive", r.Key)
+	}
+	if r.ContentType == "" {
+		return apperr.Invalid("upload request %q: content type is required", r.Key)
+	}
+	if r.SizeBytes <= 0 {
+		return apperr.Invalid("upload request %q: size must be positive", r.Key)
 	}
 	return nil
 }

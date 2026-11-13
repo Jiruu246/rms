@@ -139,6 +139,18 @@ definitions:
     required:
     - name
     type: object
+  github_com_Jiruu246_rms_internal_dto.CreateUploadRequest:
+    properties:
+      content_type:
+        example: image/png
+        type: string
+      size_bytes:
+        example: 204800
+        type: integer
+    required:
+    - content_type
+    - size_bytes
+    type: object
   github_com_Jiruu246_rms_internal_dto.CreateUploadResult:
     properties:
       constraints:
@@ -1895,9 +1907,13 @@ paths:
       - restaurants
   /restaurants/{id}/images/{slot}/uploads:
     post:
-      description: Request a presigned upload URL for the named image slot. After
-        the upload is complete, call PUT /restaurants/{id}/images/{slot} with the
-        returned upload_id to attach it.
+      consumes:
+      - application/json
+      description: 'Request a presigned upload URL for the named image slot. The declared
+        content_type and size_bytes are bound into the URL: the upload must be sent
+        with every header in upload.headers and a body of exactly size_bytes, or the
+        storage provider rejects it. After the upload is complete, call PUT /restaurants/{id}/images/{slot}
+        with the returned upload_id to attach it.'
       parameters:
       - description: Restaurant ID
         format: uuid
@@ -1913,6 +1929,12 @@ paths:
         name: slot
         required: true
         type: string
+      - description: File to be uploaded
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.CreateUploadRequest'
       produces:
       - application/json
       responses:

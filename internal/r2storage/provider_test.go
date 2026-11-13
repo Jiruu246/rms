@@ -54,8 +54,10 @@ func TestCreateUploadGrant(t *testing.T) {
 	require.NoError(t, err)
 
 	req := storage.UploadRequest{
-		Key:    "media/avatars/123.png",
-		Expiry: 5 * time.Minute,
+		Key:         "media/avatars/123.png",
+		Expiry:      5 * time.Minute,
+		ContentType: "image/png",
+		SizeBytes:   2048,
 	}
 
 	grant, err := provider.CreateUploadGrant(context.Background(), req)
@@ -67,11 +69,11 @@ func TestCreateUploadGrant(t *testing.T) {
 	assert.Contains(t, grant.URL, "media/avatars/123.png")
 	assert.WithinDuration(t, time.Now().Add(5*time.Minute), grant.ExpiresAt, 5*time.Second)
 
-	// The AWS SDK strips Content-Type before signing a presigned PutObject
-	// request regardless — see the doc comment on CreateUploadGrant. Only
-	// Host ends up signed.
-	require.Contains(t, grant.Headers, "Host")
-	assert.NotContains(t, grant.Headers, "Content-Type")
+	// Content-Type and Content-Length are bound into the signature alongside
+	// Host, so R2 refuses an upload that differs from what was requested.
+	assert.Contains(t, grant.URL, "X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost")
+	assert.Equal(t, map[string]string{"Content-Type": "image/png"}, grant.Headers,
+		"Host and Content-Length are derived by the client and must not be returned")
 }
 
 func TestCreateUploadGrant_ClampsExpiryToConfiguredMax(t *testing.T) {
@@ -79,8 +81,10 @@ func TestCreateUploadGrant_ClampsExpiryToConfiguredMax(t *testing.T) {
 	require.NoError(t, err)
 
 	req := storage.UploadRequest{
-		Key:    "media/avatars/123.png",
-		Expiry: 24 * time.Hour, // far beyond the 15-minute cap
+		Key:         "media/avatars/123.png",
+		Expiry:      24 * time.Hour, // far beyond the 15-minute cap
+		ContentType: "image/png",
+		SizeBytes:   2048,
 	}
 
 	grant, err := provider.CreateUploadGrant(context.Background(), req)
@@ -106,8 +110,10 @@ func TestCreateUploadGrant_RejectsUnsafeKey(t *testing.T) {
 	require.NoError(t, err)
 
 	req := storage.UploadRequest{
-		Key:    "../secrets.env",
-		Expiry: time.Minute,
+		Key:         "../secrets.env",
+		Expiry:      time.Minute,
+		ContentType: "image/png",
+		SizeBytes:   2048,
 	}
 
 	_, err = provider.CreateUploadGrant(context.Background(), req)

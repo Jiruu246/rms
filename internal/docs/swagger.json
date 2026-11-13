@@ -1795,7 +1795,10 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Request a presigned upload URL for the named image slot. After the upload is complete, call PUT /restaurants/{id}/images/{slot} with the returned upload_id to attach it.",
+                "description": "Request a presigned upload URL for the named image slot. The declared content_type and size_bytes are bound into the URL: the upload must be sent with every header in upload.headers and a body of exactly size_bytes, or the storage provider rejects it. After the upload is complete, call PUT /restaurants/{id}/images/{slot} with the returned upload_id to attach it.",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -1822,6 +1825,15 @@
                         "name": "slot",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "File to be uploaded",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.CreateUploadRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -2150,6 +2162,23 @@
                 },
                 "zip_code": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_Jiruu246_rms_internal_dto.CreateUploadRequest": {
+            "type": "object",
+            "required": [
+                "content_type",
+                "size_bytes"
+            ],
+            "properties": {
+                "content_type": {
+                    "type": "string",
+                    "example": "image/png"
+                },
+                "size_bytes": {
+                    "type": "integer",
+                    "example": 204800
                 }
             }
         },

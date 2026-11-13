@@ -3,6 +3,7 @@ package r2storage
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -69,7 +70,13 @@ func NewProvider(cfg config.R2Config) (*Provider, error) {
 	}, nil
 }
 
-// CreateUploadGrant issues a short-lived presigned PUT URL for req.Key.
+// CreateUploadGrant issues a short-lived presigned PUT URL for req.Key that
+// binds req.ContentType and req.SizeBytes: both are signed headers, so R2
+// rejects (403) a PUT whose Content-Type or Content-Length differs.
+//
+// ContentLength is not optional here: the SDK's presign stack strips
+// Content-Type from the signature whenever the request's content length is
+// zero, which it always is when presigning without a body.
 func (p *Provider) CreateUploadGrant(ctx context.Context, req storage.UploadRequest) (*storage.UploadGrant, error) {
 	if err := req.Validate(); err != nil {
 		return nil, err
@@ -82,8 +89,10 @@ func (p *Provider) CreateUploadGrant(ctx context.Context, req storage.UploadRequ
 	expiry := min(req.Expiry, p.maxGrantExpiry)
 
 	signed, err := p.presign.PresignPutObject(ctx, &s3.PutObjectInput{
-		Bucket: aws.String(p.bucket),
-		Key:    aws.String(key),
+		Bucket:        aws.String(p.bucket),
+		Key:           aws.String(key),
+		ContentType:   aws.String(req.ContentType),
+		ContentLength: aws.Int64(req.SizeBytes),
 	}, s3.WithPresignExpires(expiry))
 	if err != nil {
 		return nil, fmt.Errorf("r2: create upload grant for %q: %w", req.Key, err)
@@ -91,6 +100,13 @@ func (p *Provider) CreateUploadGrant(ctx context.Context, req storage.UploadRequ
 
 	headers := make(map[string]string, len(signed.SignedHeader))
 	for name, values := range signed.SignedHeader {
+		// Host and Content-Length are derived by every HTTP client from the
+		// URL and body respectively, and browsers refuse to set either
+		// explicitly ("forbidden header"), so they are not something the
+		// caller needs to send.
+		if strings.EqualFold(name, "Host") || strings.EqualFold(name, "Content-Length") {
+			continue
+		}
 		if len(values) > 0 {
 			headers[name] = values[0]
 		}

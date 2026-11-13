@@ -107,8 +107,8 @@ func (m *MockRestaurantService) Delete(ctx context.Context, actor authz.Actor, i
 	return args.Error(0)
 }
 
-func (m *MockRestaurantService) CreateImageUpload(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot) (*dto.CreateUploadResult, error) {
-	args := m.Called(ctx, actor, id, slot)
+func (m *MockRestaurantService) CreateImageUpload(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot, req *dto.CreateUploadRequest) (*dto.CreateUploadResult, error) {
+	args := m.Called(ctx, actor, id, slot, req)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}

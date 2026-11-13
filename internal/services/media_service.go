@@ -51,6 +51,19 @@ func (c uploadConstraints) toDTO() dto.UploadConstraints {
 	}
 }
 
+// validate checks a requested upload's content type and size against the
+// constraints. This is the only place they are enforced: the grant then binds
+// both, so the storage provider refuses an upload that differs.
+func (c uploadConstraints) validate(contentType string, sizeBytes int64) error {
+	if sizeBytes <= 0 || sizeBytes > c.MaxSizeBytes {
+		return apperr.Invalid("upload size %d is outside the allowed range of 1 to %d bytes", sizeBytes, c.MaxSizeBytes)
+	}
+	if _, ok := c.AllowedContentTypes[contentType]; !ok {
+		return apperr.Invalid("content type %q is not allowed for this upload purpose", contentType)
+	}
+	return nil
+}
+
 // purposeConstraints declares what each upload purpose accepts. SVG is
 // deliberately excluded even for logos: it can embed scripts and this
 // content is potentially served back to other users.
@@ -70,7 +83,7 @@ var purposeConstraints = map[mediaupload.Purpose]uploadConstraints{
 }
 
 type MediaService interface {
-	CreateUpload(ctx context.Context, actor authz.Actor, purpose mediaupload.Purpose, now time.Time) (*dto.CreateUploadResult, error)
+	CreateUpload(ctx context.Context, actor authz.Actor, purpose mediaupload.Purpose, req *dto.CreateUploadRequest, now time.Time) (*dto.CreateUploadResult, error)
 	ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose) (*dto.MediaAsset, error)
 	DeleteMedia(ctx context.Context, actor authz.Actor, mediaID uuid.UUID) error
 }
@@ -99,9 +112,12 @@ func NewMediaService(
 	}
 }
 
-func (s *mediaService) CreateUpload(ctx context.Context, actor authz.Actor, purpose mediaupload.Purpose, createdTime time.Time) (*dto.CreateUploadResult, error) {
+func (s *mediaService) CreateUpload(ctx context.Context, actor authz.Actor, purpose mediaupload.Purpose, req *dto.CreateUploadRequest, createdTime time.Time) (*dto.CreateUploadResult, error) {
 	constraints, err := s.resolveConstraints(purpose)
 	if err != nil {
+		return nil, err
+	}
+	if err := constraints.validate(req.ContentType, req.SizeBytes); err != nil {
 		return nil, err
 	}
 
@@ -109,8 +125,10 @@ func (s *mediaService) CreateUpload(ctx context.Context, actor authz.Actor, purp
 	key := storage.ObjectKey(fmt.Sprintf("media/%04d/%02d/%s", createdTime.Year(), createdTime.Month(), uuid.New()))
 
 	grantReq := storage.UploadRequest{
-		Key:    key,
-		Expiry: s.uploadGrantExpiry,
+		Key:         key,
+		Expiry:      s.uploadGrantExpiry,
+		ContentType: req.ContentType,
+		SizeBytes:   req.SizeBytes,
 	}
 	grant, err := s.provider.CreateUploadGrant(ctx, grantReq)
 	if err != nil {

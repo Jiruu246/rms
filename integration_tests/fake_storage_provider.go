@@ -25,6 +25,7 @@ func (f *fakeStorageProvider) CreateUploadGrant(_ context.Context, req storage.U
 	return &storage.UploadGrant{
 		Method:    "PUT",
 		URL:       "https://example.com/" + string(req.Key),
+		Headers:   map[string]string{"Content-Type": req.ContentType},
 		ObjectKey: req.Key,
 		ExpiresAt: time.Now().Add(req.Expiry),
 	}, nil

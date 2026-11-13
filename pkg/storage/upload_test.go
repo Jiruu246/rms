@@ -13,8 +13,10 @@ import (
 func TestUploadRequest_Validate(t *testing.T) {
 	valid := func() storage.UploadRequest {
 		return storage.UploadRequest{
-			Key:    "media/avatars/123.png",
-			Expiry: 5 * time.Minute,
+			Key:         "media/avatars/123.png",
+			Expiry:      5 * time.Minute,
+			ContentType: "image/png",
+			SizeBytes:   2048,
 		}
 	}
 
@@ -27,6 +29,9 @@ func TestUploadRequest_Validate(t *testing.T) {
 		{name: "empty key", mutate: func(r *storage.UploadRequest) { r.Key = "" }, wantErr: true},
 		{name: "zero expiry", mutate: func(r *storage.UploadRequest) { r.Expiry = 0 }, wantErr: true},
 		{name: "negative expiry", mutate: func(r *storage.UploadRequest) { r.Expiry = -time.Second }, wantErr: true},
+		{name: "empty content type", mutate: func(r *storage.UploadRequest) { r.ContentType = "" }, wantErr: true},
+		{name: "zero size", mutate: func(r *storage.UploadRequest) { r.SizeBytes = 0 }, wantErr: true},
+		{name: "negative size", mutate: func(r *storage.UploadRequest) { r.SizeBytes = -1 }, wantErr: true},
 	}
 
 	for _, tt := range tests {

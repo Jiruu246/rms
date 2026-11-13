@@ -82,8 +82,8 @@ type MockMediaService struct {
 	mock.Mock
 }
 
-func (m *MockMediaService) CreateUpload(ctx context.Context, actor authz.Actor, purpose mediaupload.Purpose, now time.Time) (*dto.CreateUploadResult, error) {
-	args := m.Called(ctx, actor, purpose, now)
+func (m *MockMediaService) CreateUpload(ctx context.Context, actor authz.Actor, purpose mediaupload.Purpose, req *dto.CreateUploadRequest, now time.Time) (*dto.CreateUploadResult, error) {
+	args := m.Called(ctx, actor, purpose, req, now)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
@@ -634,16 +634,17 @@ func TestRestaurantService_CreateImageUpload_Succeeds(t *testing.T) {
 	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
 
 	expected := &dto.CreateUploadResult{UploadID: uuid.New()}
+	req := &dto.CreateUploadRequest{ContentType: "image/png", SizeBytes: 2048}
 
 	mockRepo := new(MockRestaurantRepository)
 	mockMediaService := new(MockMediaService)
 
 	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
-	mockMediaService.On("CreateUpload", mock.Anything, owner, mediaupload.PurposeRestaurantLogo, mock.Anything).
+	mockMediaService.On("CreateUpload", mock.Anything, owner, mediaupload.PurposeRestaurantLogo, req, mock.Anything).
 		Return(expected, nil)
 
 	service := NewRestaurantService(noopTransactor{}, mockRepo, mockMediaService)
-	result, err := service.CreateImageUpload(t.Context(), owner, restaurantID, dto.RestaurantImageSlotLogo)
+	result, err := service.CreateImageUpload(t.Context(), owner, restaurantID, dto.RestaurantImageSlotLogo, req)
 
 	assert.NoError(t, err)
 	assert.Same(t, expected, result)
@@ -663,7 +664,8 @@ func TestRestaurantService_CreateImageUpload_Forbidden(t *testing.T) {
 	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
 
 	service := NewRestaurantService(noopTransactor{}, mockRepo, mockMediaService)
-	result, err := service.CreateImageUpload(t.Context(), stranger, restaurantID, dto.RestaurantImageSlotCover)
+	result, err := service.CreateImageUpload(t.Context(), stranger, restaurantID, dto.RestaurantImageSlotCover,
+		&dto.CreateUploadRequest{ContentType: "image/png", SizeBytes: 2048})
 
 	assert.ErrorIs(t, err, apperr.ErrForbidden)
 	assert.Nil(t, result)

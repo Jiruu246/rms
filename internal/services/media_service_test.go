@@ -12,6 +12,7 @@ import (
 
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/authz"
+	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent"
 	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/mediaupload"
@@ -28,6 +29,7 @@ type fakeStorageProvider struct {
 	deleteErr error
 	objects   map[storage.ObjectKey]storage.ObjectMetadata
 	statErr   map[storage.ObjectKey]error
+	grantReqs []storage.UploadRequest
 }
 
 func newFakeStorageProvider() *fakeStorageProvider {
@@ -38,12 +40,14 @@ func newFakeStorageProvider() *fakeStorageProvider {
 }
 
 func (f *fakeStorageProvider) CreateUploadGrant(_ context.Context, req storage.UploadRequest) (*storage.UploadGrant, error) {
+	f.grantReqs = append(f.grantReqs, req)
 	if f.grantErr != nil {
 		return nil, f.grantErr
 	}
 	return &storage.UploadGrant{
 		Method:    "PUT",
 		URL:       "https://example.com/" + string(req.Key),
+		Headers:   map[string]string{"Content-Type": req.ContentType},
 		ObjectKey: req.Key,
 		ExpiresAt: time.Now().Add(req.Expiry),
 	}, nil
@@ -132,6 +136,9 @@ func (m *MockMediaAssetRepository) Delete(ctx context.Context, id uuid.UUID) err
 
 func TestMediaService_CreateUpload(t *testing.T) {
 	actor := authz.Actor{UserID: uuid.New()}
+	validReq := func() *dto.CreateUploadRequest {
+		return &dto.CreateUploadRequest{ContentType: "image/png", SizeBytes: 2048}
+	}
 
 	t.Run("successful upload grant", func(t *testing.T) {
 		mockUploadRepo := new(MockMediaUploadRepository)
@@ -148,12 +155,19 @@ func TestMediaService_CreateUpload(t *testing.T) {
 		})).Return(&ent.MediaUpload{ID: uploadID}, nil)
 
 		now := time.Date(2026, time.March, 1, 8, 0, 0, 0, time.FixedZone("UTC+10", 10*60*60))
-		result, err := service.CreateUpload(t.Context(), actor, mediaupload.PurposeMenuItemImage, now)
+		result, err := service.CreateUpload(t.Context(), actor, mediaupload.PurposeMenuItemImage, validReq(), now)
 
 		assert.NoError(t, err)
 		assert.Equal(t, uploadID, result.UploadID)
 		assert.Equal(t, "PUT", result.Upload.Method)
 		assert.Equal(t, storedKey, result.Upload.ObjectKey)
+
+		// The declared file is passed through to the provider to be bound
+		// into the grant.
+		if assert.Len(t, provider.grantReqs, 1) {
+			assert.Equal(t, "image/png", provider.grantReqs[0].ContentType)
+			assert.Equal(t, int64(2048), provider.grantReqs[0].SizeBytes)
+		}
 
 		const dir = "media/2026/02/"
 		key := result.Upload.ObjectKey
@@ -171,12 +185,36 @@ func TestMediaService_CreateUpload(t *testing.T) {
 		provider := newFakeStorageProvider()
 		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
 
-		result, err := service.CreateUpload(t.Context(), actor, mediaupload.Purpose("not_a_real_purpose"), time.Now())
+		result, err := service.CreateUpload(t.Context(), actor, mediaupload.Purpose("not_a_real_purpose"), validReq(), time.Now())
 
 		assert.Nil(t, result)
 		assert.ErrorIs(t, err, apperr.ErrInvalid)
 		mockUploadRepo.AssertNotCalled(t, "Create")
 	})
+
+	rejectedRequests := []struct {
+		name string
+		req  *dto.CreateUploadRequest
+	}{
+		{name: "disallowed content type", req: &dto.CreateUploadRequest{ContentType: "image/svg+xml", SizeBytes: 2048}},
+		{name: "size exceeds purpose limit", req: &dto.CreateUploadRequest{ContentType: "image/png", SizeBytes: 11 << 20}},
+		{name: "non-positive size", req: &dto.CreateUploadRequest{ContentType: "image/png", SizeBytes: 0}},
+	}
+	for _, tt := range rejectedRequests {
+		t.Run(tt.name+" is rejected before a grant is issued", func(t *testing.T) {
+			mockUploadRepo := new(MockMediaUploadRepository)
+			mockAssetRepo := new(MockMediaAssetRepository)
+			provider := newFakeStorageProvider()
+			service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
+
+			result, err := service.CreateUpload(t.Context(), actor, mediaupload.PurposeMenuItemImage, tt.req, time.Now())
+
+			assert.Nil(t, result)
+			assert.ErrorIs(t, err, apperr.ErrInvalid)
+			assert.Empty(t, provider.grantReqs)
+			mockUploadRepo.AssertNotCalled(t, "Create")
+		})
+	}
 
 	t.Run("storage provider fails to grant", func(t *testing.T) {
 		mockUploadRepo := new(MockMediaUploadRepository)
@@ -185,7 +223,7 @@ func TestMediaService_CreateUpload(t *testing.T) {
 		provider.grantErr = assert.AnError
 		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
 
-		result, err := service.CreateUpload(t.Context(), actor, mediaupload.PurposeMenuItemImage, time.Now())
+		result, err := service.CreateUpload(t.Context(), actor, mediaupload.PurposeMenuItemImage, validReq(), time.Now())
 
 		assert.Nil(t, result)
 		assert.Error(t, err)

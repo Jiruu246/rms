@@ -8,6 +8,14 @@ import (
 	"github.com/google/uuid"
 )
 
+// CreateUploadRequest declares the file the client is about to upload. Both
+// fields are bound into the presigned grant, so the upload must be sent with
+// exactly this Content-Type and this many bytes.
+type CreateUploadRequest struct {
+	ContentType string `json:"content_type" validate:"required" example:"image/png"`
+	SizeBytes   int64  `json:"size_bytes" validate:"required,gt=0" example:"204800"`
+}
+
 type CreateUploadResult struct {
 	UploadID    uuid.UUID         `json:"upload_id"`
 	ExpiresAt   time.Time         `json:"expires_at"`

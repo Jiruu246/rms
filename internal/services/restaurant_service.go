@@ -37,7 +37,7 @@ type RestaurantService interface {
 	GetAll(ctx context.Context, actor authz.Actor) ([]*dto.Restaurant, error)
 	Update(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.UpdateRestaurantRequest) (*dto.Restaurant, error)
 	Delete(ctx context.Context, actor authz.Actor, id uuid.UUID) error
-	CreateImageUpload(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot) (*dto.CreateUploadResult, error)
+	CreateImageUpload(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot, req *dto.CreateUploadRequest) (*dto.CreateUploadResult, error)
 	UpdateImage(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot, uploadID uuid.UUID) (*dto.Restaurant, error)
 	ClearImage(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot) (*dto.Restaurant, error)
 	AuthorizeOwnership(ctx context.Context, actor authz.Actor, action authz.Action, restaurantID uuid.UUID) error
@@ -82,7 +82,7 @@ func (s *restaurantService) Update(ctx context.Context, actor authz.Actor, id uu
 	return s.repo.Update(ctx, &dto.UpdateRestaurantData{Request: req, ID: id})
 }
 
-func (s *restaurantService) CreateImageUpload(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot) (*dto.CreateUploadResult, error) {
+func (s *restaurantService) CreateImageUpload(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot, req *dto.CreateUploadRequest) (*dto.CreateUploadResult, error) {
 	if err := s.AuthorizeOwnership(ctx, actor, ActionUpdateRestaurant, id); err != nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func (s *restaurantService) CreateImageUpload(ctx context.Context, actor authz.A
 		return nil, err
 	}
 
-	return s.mediaService.CreateUpload(ctx, actor, purpose, time.Now())
+	return s.mediaService.CreateUpload(ctx, actor, purpose, req, time.Now())
 }
 
 func (s *restaurantService) UpdateImage(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot, uploadID uuid.UUID) (*dto.Restaurant, error) {

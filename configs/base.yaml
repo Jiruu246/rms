@@ -8,7 +8,7 @@ shutdown_timeout: 15
 cookie_secure: false
 cookie_samesite: lax
 
-access_token_expiration: 300
+access_token_expiration: 1800
 refresh_token_expiration: 604800
 
 r2_max_grant_expiry_seconds: 900

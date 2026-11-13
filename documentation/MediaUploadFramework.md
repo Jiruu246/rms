@@ -11,8 +11,9 @@ matches what was promised.
 
 ```
 Client          -> requests an upload for one resource's image slot (purpose
-                    is implied by the slot; the client declares neither
-                    content-type nor size — see "Purpose policy" below)
+                    is implied by the slot; the client declares the file's
+                    content-type and exact size, which are bound into the
+                    presigned URL — see Flow 1 below)
 ResourceHandler -> auth + request shape only, calls its own ResourceService
                     (e.g. RestaurantHandler -> RestaurantService)
 ResourceService -> authorizes the actor against the resource, resolves purpose
@@ -42,29 +43,23 @@ Two entities, both under `internal/ent/schema/`:
 
 | Entity | Schema file | Purpose |
 |--------|-------------|---------|
-| `MediaUpload` | `media_upload.go` | A short-lived upload *session*: the object key and expiry granted to one caller for one purpose. Single-use. Content-type and size are not persisted per session — see "Purpose policy" below for why. |
+| `MediaUpload` | `media_upload.go` | A *pending* upload: the object key and expiry granted to one caller for one purpose. The row exists only until the upload is consumed. The declared content-type and size are not persisted — they are enforced by the presigned URL's signature instead (see Flow 1). |
 | `MediaAsset` | `media_asset.go` | A *finalized* upload: an object confirmed to exist in storage, ready for a resource to reference. |
 
-`MediaUpload` lifecycle (`status` field):
+`MediaUpload` has no status column. Its lifecycle is the row's existence:
 
 ```
-issued --(ConsumeUpload succeeds)-------------------------------> consumed
-issued --(ConsumeUpload rejects the uploaded object)------------> failed *
+CreateUpload  -> row inserted        (pending)
+ConsumeUpload -> row deleted, MediaAsset inserted, in one transaction
+past expires_at, never consumed -> row stays (abandoned; nothing consumes it)
 ```
 
-Both non-`issued` states are terminal — neither can ever transition back to
-`issued` or into the other. There is no `expired` status: expiry is not
-tracked as a state transition at all, only as the `expires_at` field.
-`ConsumeUpload` treats "issued but past `expires_at`" as a read-time
-conflict (see below) — an expired-but-never-consumed session is simply left
-in `issued` state forever, since there is no sweep job to tidy it up.
-
-\* `failed` means `ConsumeUpload` found an object in storage but rejected it
-(content-type/size outside what the purpose allows). The
-rejected object is deleted from storage and the session is marked `failed`
-in the same step (`MediaService.rejectUpload`) — see Flow 3. A
-`failed` session can never be consumed again; the caller must request a
-fresh upload via `CreateUpload`.
+Deleting the row is what makes an upload single-use: a second consume finds
+no row and gets `apperr.ErrNotFound` (404), the same as an unknown or foreign
+upload. Expiry is derived from `expires_at` alone. Abandoned rows are left
+in place, since there is no sweep job yet (see "Deferred / not yet done");
+because only pending/abandoned rows exist, such a sweep would simply be
+`DELETE WHERE expires_at < now()`.
 
 `MediaAsset.status`: `active` -> `deleted` (soft delete; storage cleanup for
 deleted assets is a later stage — see `MediaAssetRepository.Delete`'s doc
@@ -74,11 +69,12 @@ Key invariants encoded in the schema, not just in application code:
 
 - `MediaUpload.object_key` is `Unique` — two sessions can never collide on
   the same storage key.
-- `MediaAsset.upload_id` is `Unique` — at most one asset per upload session,
-  which is what makes `MediaUploadRepository.Consume` safe under concurrent
-  callers (see its doc comment: two transactions racing to consume the same
-  upload serialize on the row, and the loser's conditional `UPDATE` affects
-  zero rows).
+- At most one asset per upload: `MediaUploadRepository.Consume` deletes the
+  upload row with a conditional `DELETE` (owner + not expired) and checks the
+  row count before creating the asset. Two transactions racing to consume
+  the same upload serialize on the row, and the loser's `DELETE` affects
+  zero rows. Assets keep no link back to the upload; `uploaded_by_user_id`
+  and `create_time` record who uploaded it and when.
 - `MediaAsset.uploaded_by_user_id` is **provenance only, not an ACL** — once
   an asset is attached to a resource (a menu item, a restaurant), that
   resource's own ownership/restaurant scope governs access, not who
@@ -110,9 +106,9 @@ value (`internal/ent/schema/media_upload.go`, then `go generate
 
 | File | Type | Notes |
 |------|------|-------|
-| `provider.go` | `StorageProvider` interface | `CreateUploadGrant`, `StatObject`, `DeleteObject`. Implementations live in infrastructure packages (`internal/r2storage`); nothing provider-specific leaks through this interface. |
+| `provider.go` | `StorageProvider` interface | `CreateUploadGrant`, `StatObject`, `CopyObject` (server-side), `DeleteObject`. Implementations live in infrastructure packages (`internal/r2storage`); nothing provider-specific leaks through this interface. |
 | `object.go` | `ObjectKey`, `ObjectMetadata`, `StoredObject` | `ObjectKey` is provider-neutral — no bucket/path semantics implied here. |
-| `upload.go` | `UploadRequest`, `UploadGrant` | `UploadGrant` is everything a client needs for a direct upload: method, URL, headers, expiry. `UploadRequest` deliberately has no `ContentType` field — see below. |
+| `upload.go` | `UploadRequest`, `UploadGrant` | `UploadGrant` is everything a client needs for a direct upload: method, URL, headers, expiry. `UploadRequest` carries the required `ContentType` and `SizeBytes` the provider must bind into the grant — see below. |
 
 `internal/r2storage.Provider` is the only implementation today, over
 Cloudflare R2's S3-compatible API. Two properties of it matter for how
@@ -123,11 +119,20 @@ Cloudflare R2's S3-compatible API. Two properties of it matter for how
   10s timeout). This is why constructing a `Provider` at server startup with
   fake-but-valid test credentials is safe (see `config.LoadTestConfig`) —
   nothing actually talks to R2 unless a test calls `StatObject`/`DeleteObject`.
-- **The presigned PUT does not cryptographically bind content-type or size.**
-  The AWS SDK strips `Content-Type` from the signature before presigning, and
-  a presigned PUT URL has no notion of a max size at all. This is *why*
-  `ConsumeUpload`'s post-hoc verification against `StatObject` exists — see
-  "Never trust the client" below.
+- **The presigned PUT binds the exact content-type and size.**
+  `CreateUploadGrant` sets both `ContentType` and `ContentLength` on the
+  presigned `PutObjectInput`, so the URL is signed with
+  `X-Amz-SignedHeaders=content-length;content-type;host`. R2 answers a PUT
+  whose `Content-Type` or `Content-Length` differs with a 403, before any
+  object lands. `ContentLength` is load-bearing: the SDK's presign stack
+  (`awshttp.RemoveContentTypeHeader`) strips `Content-Type` from the
+  signature whenever the request's content length is zero, which it always
+  is when presigning without a body — setting `ContentType` alone silently
+  yields a host-only signature.
+- **`Host` and `Content-Length` are signed but not returned in the grant's
+  headers.** Every HTTP client derives them from the URL and body, and
+  browsers refuse to set either explicitly. The grant's `headers` therefore
+  holds only `Content-Type`.
 
 ## Flow 1 — `CreateUpload` (request an upload)
 
@@ -148,10 +153,13 @@ in — the client never supplies purpose directly.
 3. Validate the purpose                          (mediaupload.PurposeValidator)
 4. Authorize the actor for media_upload:create   (authz.PolicyAuthorizer, self-ownership)
 5. Look up the purpose's constraints             (purposeConstraints for that purpose)
-6. Generate the object key                       (media/{ownerID}/{uuid} — backend-only)
-7. Request an upload grant                       (StorageProvider.CreateUploadGrant)
-8. Persist the MediaUpload session               (ExpiresAt = the grant's actual expiry)
-9. Return {upload_id, expires_at, upload, constraints}
+6. Check the declared content-type/size against them (apperr.Invalid, 400, if not)
+7. Generate the staging key and final key       (uploads/{uuid} and
+                                                  media/{yyyy}/{mm}/{uuid} — backend-only)
+8. Request an upload grant binding the declared  (StorageProvider.CreateUploadGrant)
+   content-type and size
+9. Persist the MediaUpload session               (ExpiresAt = the grant's actual expiry)
+10. Return {upload_id, expires_at, upload, constraints}
 ```
 
 Notes on ordering vs. what you might expect from the step list above: the
@@ -161,23 +169,26 @@ provider-capped) expiry — not a locally-computed guess. This avoids ever
 persisting a session for which no grant was successfully issued.
 
 The client never supplies the object key — it is always backend-generated
-as `media/{ownerID}/{uuid}`, and never derived from the original filename
-(filenames are not relied on for uniqueness; the `filename` request field is
-optional and unpersisted — schema has no filename column at all).
+as a staging key `uploads/{uuid}`, and never derived from the original
+filename. Staging keys are flat: they are short-lived and never served, so
+date folders would add nothing. The finalized asset lives under a different key — see
+Flow 3, step 8.
 
-**Request** (`POST /restaurants/{id}/images/{slot}/uploads`):
+**Request** (`POST /restaurants/{id}/images/{slot}/uploads`,
+`dto.CreateUploadRequest`):
+
+```json
+{ "content_type": "image/png", "size_bytes": 204800 }
+```
+
+Both fields are required. `content_type` must be one of the purpose's allowed
+types and `size_bytes` must be between 1 and the purpose's max, or the request
+is rejected with 400 before any grant is issued. Both are then bound into the
+presigned URL (see "Storage abstraction" above), so the upload in Flow 2 must
+use exactly this `Content-Type` and a body of exactly `size_bytes`.
 
 There is deliberately no `purpose` field — the route's own `{id}/images/{slot}`
 already determines it.
-
-There is also deliberately no client-declared `content_type` or `size_bytes`:
-a presigned R2 PUT URL doesn't cryptographically bind either one (see
-`r2storage.Provider.CreateUploadGrant`), so a value the client claims ahead of
-time can't be enforced any harder than the purpose's own policy already is at
-consume time (Flow 3, step 7) — the client just needs to know what that
-policy is, which the `constraints` field in the response below provides.
-`filename` is the only field on the request, and it's an optional,
-unpersisted hint (not shown above — the request body is typically empty).
 
 **Response** (`201 Created`, wrapped in the standard `utils.APIResponse`
 envelope):
@@ -190,8 +201,8 @@ envelope):
     "expires_at": "2026-08-16T18:00:00Z",
     "upload": {
       "method": "PUT",
-      "url": "https://<account>.r2.cloudflarestorage.com/media/...&X-Amz-Signature=...",
-      "headers": { "Host": "<account>.r2.cloudflarestorage.com" }
+      "url": "https://<account>.r2.cloudflarestorage.com/media/...&X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost&X-Amz-Signature=...",
+      "headers": { "Content-Type": "image/png" }
     },
     "constraints": {
       "max_size_bytes": 10485760,
@@ -203,9 +214,9 @@ envelope):
 ```
 
 `constraints` is derived from the same per-purpose policy (`purposeConstraints`
-in `MediaService`) that Flow 3 enforces server-side, so the two can never
-drift apart — it exists purely so the client can show/validate limits without
-hardcoding them.
+in `MediaService`) that Flow 1 step 6 enforces server-side, so the
+two can never drift apart — it exists so the client can validate a file
+before requesting an upload without hardcoding limits.
 
 The storage object key is **deliberately never included** in this response
 (`dto.UploadGrant.ObjectKey` is `json:"-"`) — the client never needs it, it
@@ -214,7 +225,12 @@ only ever refers to this upload again by `upload_id`.
 ## Flow 2 — the client uploads (outside this API)
 
 The client issues the HTTP request described by `upload` directly to the
-storage provider (`PUT <url>` with the given headers and the file body).
+storage provider: `PUT <url>` with every header in `upload.headers` and the
+raw file bytes as the body (not multipart/form data). The body must be
+exactly the declared `size_bytes`; the client's HTTP stack sets
+`Content-Length` from it. A mismatching `Content-Type` or length gets a 403
+from R2 and nothing is stored — the upload is still pending, so the client
+can fix the request and PUT again until the grant expires.
 The application server is not involved in this step at all — this is the
 entire point of a presigned-URL flow.
 
@@ -228,26 +244,87 @@ is always a step inside that resource's own flow (e.g. Restaurant's
 the JWT actor is everything `ConsumeUpload` needs.
 
 ```
-1. Load the upload session, scoped to the caller     (MediaUploadRepository.GetByID)
-2. Ownership is folded into step 1 — a session owned by someone
-   else is indistinguishable from one that doesn't exist (apperr.ErrNotFound)
-3. Fast-path check: session still "issued"?          (else apperr.Conflict —
-   "failed" and "consumed" get distinct messages, see below)
-4. Fast-path check: session not past expires_at?      (else apperr.Conflict)
-5. StatObject against the storage provider            (confirms the object exists)
-6. Self-check: the returned object's key matches the session's own key
+1. Load the pending upload, scoped to the caller   (MediaUploadRepository.GetByID)
+   — a foreign, unknown or already-consumed upload all look the same:
+   apperr.ErrNotFound (404), since consuming deletes the row
+2. Fast-path check: not past expires_at?             (else apperr.Conflict)
+3. Fast-path check: purpose matches the caller's      (else apperr.Invalid —
+   expected purpose                                   see Flow 3b)
+4. StatObject against the storage provider            (confirms the object exists)
+5. Self-check: the returned object's key matches the upload's own key
    (an opaque 500 if not — this guards against a bug in our own code or the
    provider, not against anything a client controls)
-7. Compare actual metadata against the purpose's own policy (apperr.Invalid, 400, if not):
-     - size <= the purpose's max
-     - content-type is one of the purpose's allowed content-types
-   Neither check is against a value declared at CreateUpload time — see
-   "Purpose policy" above for why the purpose's own policy is the sole
-   source of truth here, not what the session promised.
-   On failure: clean up (see below), then return the validation error.
-8. MediaUploadRepository.Consume: re-checks issued/not-expired
-   transactionally, creates the MediaAsset, marks the session consumed
+6. Finalize: server-side CopyObject from the staging key to the
+   upload's final_key (MediaService.finalizeObject)
+7. MediaUploadRepository.Consume, in a transaction: conditional DELETE of
+   the upload row (owner + not expired; zero rows → apperr.ErrNotFound),
+   then create the MediaAsset pointing at the *final* key with the
+   content-type/size StatObject reported. If this fails, the copy is left
+   in place (see below).
 ```
+
+### Failed consumes and retries
+
+The final key is chosen in `CreateUpload` and stored on the upload row
+(`final_key`), not generated at consume time. So when consume fails after
+the copy (database error, `attach` error, rollback), nothing is cleaned up
+inline:
+
+- **The client can retry** with the same `upload_id`. The rollback restored
+  the upload row, the staging object is still there, and the retry copies to
+  the same `final_key`, overwriting the earlier copy. Repeated failures never
+  pile up copies.
+- **If the client never retries**, the copy stays recorded on the upload row
+  until the expired-upload sweep deletes both (see "Deferred / not yet done").
+
+A copy under `media/` is therefore always referenced by either a
+`MediaAsset` (consumed) or a `MediaUpload` row (not yet consumed), so the
+sweep can find it without listing the bucket. Deleting the copy inline would
+also be unsafe: if two consumes of the same upload race, the loser's cleanup
+would delete the object the winner's asset now points at.
+
+Accepted edge case: in that same race, the loser's copy can land after the
+winner commits and overwrite the final object with the current staging
+bytes — same Content-Type and size, triggerable only by the upload's owner
+against their own upload.
+
+There is deliberately no content-type/size policy check here. `CreateUpload`
+validated the declared values against the purpose's policy, and the
+presigned grant binds both, so R2 refused any upload that differs (Flow 2).
+Re-checking at consume would only matter for a provider that doesn't enforce
+the signature. The server never inspects the bytes themselves, so there is
+nothing else to validate.
+
+### Why the asset never points at the upload's own key
+
+The presigned grant stays valid until it expires, even after consume, so the
+staging object can still be overwritten (same Content-Type and size, any
+bytes). This is not a security boundary — the uploader already controls what
+they upload — but copying to a separate key buys two things:
+
+- **Automatic cleanup of abandoned uploads.** Uploads that are never
+  consumed (cancelled, tab closed, consume failed) stay under `uploads/`,
+  where an R2 lifecycle rule deletes them — no sweep job, no database check.
+  If consumed assets also lived there, a lifecycle rule would delete them
+  too.
+- **Assets are immutable once consumed.** No grant covers a `media/` key, so
+  an asset's bytes never change after consume. That makes long-lived
+  `Cache-Control: immutable` serving safe, and gives any future processing
+  (thumbnails, content checks) a stable object to work on.
+
+The staging object is **not** deleted on consume. `ConsumeUpload` runs the
+caller's `attach` write (e.g. `RestaurantService.UpdateImage`'s `SetImage`)
+in the same transaction as the consume; if that transaction rolls back, the
+upload row's deletion rolls back with it, and a retry needs the staging
+object to still be there.
+
+`ConsumeUpload` owns its transaction: the storage calls (stat + copy) run
+first, outside any transaction, and only the DB writes — the consume plus
+`attach` — run inside it. Callers must therefore not wrap `ConsumeUpload` in
+their own `WithinTx`; anything that has to commit atomically with the new
+asset goes in `attach`. Staging objects are never served or
+referenced once consumed; they are cleaned up by an R2 lifecycle rule on the
+`uploads/` prefix (see "Deferred / not yet done").
 
 **Return value**: the finalized `dto.MediaAsset` — `id`, `content_type`,
 `size_bytes`, `status`, `create_time`, `update_time` — for the
@@ -256,42 +333,19 @@ caller (e.g. `RestaurantService`) to attach to its own resource.
 `CreateUpload`: the client references media by ID from here on, never by
 the internal storage key.
 
-**Never trust the client's "upload succeeded" report.** Steps 5–7 are the
-entire reason this method exists rather than trusting whatever the frontend
-claims. Two caveats worth knowing:
+**Never trust the client's "upload succeeded" report.** Step 4 confirms an
+object actually exists and reads its real metadata, rather than trusting
+whatever the frontend claims. Two caveats worth knowing:
 
-- The content-type check is an **allow-list membership check, not a
-  security guarantee** — R2's presigned PUT doesn't cryptographically bind
-  content-type (see above), so "actual" is just whatever header the
-  client's PUT happened to send. It catches disallowed types, not
-  adversarial content smuggling within an allowed type.
-- Steps 3–4 are a fast path so an already-settled session fails before ever
-  touching the storage provider. The *authoritative*, race-safe version of
-  the same checks runs again inside `MediaUploadRepository.Consume`'s
-  transaction — see that method's doc comment for how it stays safe under
-  two callers racing to consume the same session.
-
-### Cleanup on rejected uploads
-
-When step 7 rejects the object, `MediaService.rejectUpload`:
-
-1. Deletes the rejected object from storage (`StorageProvider.DeleteObject`)
-   — an invalid upload must not sit in the bucket indefinitely.
-2. Terminally marks the session `failed` (`MediaUploadRepository.Fail`) —
-   the client cannot retry this session; they must call `CreateUpload` again
-   for a fresh key. `Fail` uses the same conditional-`UPDATE`-under-a-race
-   pattern as `Consume` (`Where(status = issued)`), so it can't clobber a
-   session a concurrent call already legitimately consumed.
-
-Both steps are **best-effort**: either one failing is logged
-(`log.Printf`), never surfaced to the client. The client already has the
-real reason (the validation error from step 7) — an unrelated storage/DB
-hiccup during cleanup must not replace or mask that with a confusing 500.
-
-A subsequent call to `ConsumeUpload` against a `failed` session gets a
-distinct, clear message ("was rejected and cannot be retried; request a new
-upload") rather than being lumped in with the generic "already consumed"
-conflict message a `StatusConsumed` session gets.
+- The content-type is a **declared header, not sniffed content** — the
+  signature guarantees the PUT carried the declared `Content-Type`, not that
+  the bytes really are that format. It keeps disallowed types out, not
+  adversarial content smuggled under an allowed type.
+- Steps 1–2 are a fast path so a consumed or expired upload fails before
+  ever touching the storage provider. The *authoritative*, race-safe version
+  runs inside `MediaUploadRepository.Consume`'s conditional `DELETE` — see
+  that method's doc comment for how it stays safe under two callers racing
+  to consume the same upload.
 
 ## Flow 3b — purpose enforcement at consume time
 
@@ -395,13 +449,14 @@ between them.
 ```
 1. AuthorizeOwnership (existing behavior, unchanged)
 2. Resolve the upload via
-   MediaService.ConsumeUpload(ctx, actor, uploadID, expectedPurpose)
+   MediaService.ConsumeUpload(ctx, actor, uploadID, expectedPurpose, attach)
      - this is "resolve/consume" + "verify the object exists" + "create
        MediaAsset" collapsed into one call — see Flow 3 — and enforces the
        matching purpose (restaurant_logo / restaurant_cover_image), same
        protection described in Flow 3b
-3. RestaurantRepository.SetImage persists the new asset ID onto that one
-   slot's column, overwriting whatever was there before
+3. attach — RestaurantRepository.SetImage persists the new asset ID onto
+   that one slot's column, overwriting whatever was there before. It runs
+   inside ConsumeUpload's transaction
 ```
 
 **Whatever was previously assigned to a slot is never touched by
@@ -422,26 +477,26 @@ Concretely:
   consumed and the slot's column is overwritten. Whatever the slot held
   before (if anything) is left exactly as it was — see above.
 - **Consuming the upload fails**: `ConsumeUpload` in step 2 returns an error
-  (content-type/size/purpose mismatch, or an already-consumed/expired
-  conflict) — the function returns immediately; step 3 never runs, so the
-  row is untouched.
+  (purpose mismatch, an expired upload, a missing object, or an
+  already-consumed upload) — the function returns immediately; step 3 never
+  runs, so the row is untouched.
 - **The row write fails after a new upload was consumed**: step 2 and step 3
-  share one transaction, so step 3 failing rolls step 2's asset-create back
-  too — the newly-consumed asset never actually commits, so there is no
-  orphan left to clean up afterward.
+  share one transaction, so step 3 failing rolls back step 2's asset-create
+  and upload-row delete too — the upload is pending again and can be
+  retried. `ConsumeUpload` then deletes the `media/` copy step 2 made, best
+  effort (a failed delete is only logged).
 
 ### Idempotency
 
 - **`DELETE .../images/{slot}`** is idempotent for free — clearing an
   already-nil column is not an error, so a repeated clear of an
   already-empty slot just succeeds again.
-- **`PUT .../images/{slot}`** is not idempotent under retry: `MediaUpload`'s
-  single-use invariant (see "Data model" above) means a session can only
-  ever be consumed once, so retrying the exact same request (same
-  `upload_id`) after an earlier attempt already consumed it surfaces
-  `ConsumeUpload`'s ordinary "already consumed" conflict, even if that
-  earlier attempt's response never reached the client. Clients must request
-  a fresh upload session to retry an image attach.
+- **`PUT .../images/{slot}`** is not idempotent under retry: consuming an
+  upload deletes it (see "Data model" above), so retrying the exact same
+  request (same `upload_id`) after an earlier attempt already consumed it
+  gets 404 "media upload not found", even if that earlier attempt's response
+  never reached the client — the image *is* attached in that case. Clients
+  must request a fresh upload to retry an image attach.
 
 ### Display URLs
 
@@ -487,9 +542,9 @@ resource-owner deletion just because they didn't personally upload the file.
 
 Storage cleanup (actually deleting the R2 object) is explicitly deferred —
 see the doc comment on `MediaAssetRepository.Delete`. Note this is a
-different situation from Flow 3's cleanup: that deletes a *rejected,
-never-finalized* object; this would (eventually) delete a *finalized*
-asset's object after the fact.
+different situation from staging cleanup: the `uploads/` lifecycle rule only
+ever removes never-referenced staging objects; this would (eventually)
+delete a *finalized* asset's object under `media/` after the fact.
 
 ## Error mapping
 
@@ -500,10 +555,10 @@ error content itself:
 
 | Situation | Sentinel | HTTP |
 |-----------|----------|------|
-| Unknown purpose, uploaded object violates the purpose's content-type/size policy (Flow 3, step 7), upload's purpose doesn't match the caller's expected purpose (Flow 3b) | `apperr.ErrInvalid` | 400 |
+| Unknown purpose, declared content-type/size violates the purpose's policy (Flow 1, step 6), upload's purpose doesn't match the caller's expected purpose (Flow 3b) | `apperr.ErrInvalid` | 400 |
 | Malformed upload ID or restaurant ID in the URL path, unrecognized `:slot` (anything other than `logo`/`cover`) | none — handler-level `utils.WriteBadRequest` | 400 |
-| Actor doesn't own the upload session (folded into the `GetByID` lookup) | `apperr.ErrNotFound` | 404 |
-| Session already consumed (by this request or an earlier retry), previously failed/rejected, expired, or no object uploaded yet | `apperr.ErrConflict` | 409 |
+| Upload is unknown, owned by someone else, or already consumed (consuming deletes the row, so all three look the same) | `apperr.ErrNotFound` | 404 |
+| Upload expired, or no object uploaded yet | `apperr.ErrConflict` | 409 |
 | Actor fails `authz.PolicyAuthorizer` (self-ownership check) | `apperr.ErrForbidden` | 404 (never 403 — see error-handling doc) |
 | Missing/invalid `Authorization` header | `apperr.ErrUnauthorized` (via JWT middleware) | 401 |
 | Anything else (provider/network failure, unexpected bug, including the object-key self-check) | none — opaque `error` | 500, generic fallback message; real error only logged server-side |
@@ -549,8 +604,11 @@ future direct client-facing route or other caller that needs to delete a
 
 ## Security properties
 
-- The client can never choose or influence the storage object key — it is
-  always `media/{ownerID}/{uuid}`, generated server-side, never derived from
+- A finalized asset can never be overwritten through a presigned grant —
+  grants only cover `uploads/` staging keys, and the asset is a copy under
+  `media/` (Flow 3, step 7).
+- The client can never choose or influence the storage object key — both
+  staging and final keys are generated server-side, never derived from
   a client-supplied filename. `internal/r2storage/mapping.go`'s `toS3Key`
   additionally rejects any key starting with `/` or containing a `..`
   segment before it reaches an S3 call — defense-in-depth against a bug in
@@ -566,20 +624,28 @@ future direct client-facing route or other caller that needs to delete a
   method/path/status/latency only), so presigned URLs are never written to
   logs by this code path.
 - A client's claim that an upload "succeeded" is never trusted — see Flow 3.
-- A rejected upload's object is deleted from storage and its session
-  permanently barred from retry — see "Cleanup on rejected uploads" in
-  Flow 3.
 
 ## Deferred / not yet done
 
-- **No sweep for expired sessions.** There is no `expired` status; expiry is
-  derived purely from `expires_at`. `ConsumeUpload` handles "issued but past
-  `expires_at`" as a read-time check, and nothing ever sweeps stale `issued`
-  rows out of the table.
+- **Staging cleanup is a bucket lifecycle rule, configured outside the
+  code.** Every upload leaves its `uploads/` staging object behind (consumed
+  or not — see Flow 3). The R2 bucket needs an object lifecycle rule that
+  deletes objects under the `uploads/` prefix after 1 day (R2 lifecycle
+  rules work in whole days, so this is the shortest possible); without it,
+  staging objects accumulate indefinitely.
+
+- **No sweep for abandoned uploads.** Consumed uploads are deleted, but an
+  upload that is never consumed keeps its row past `expires_at` forever,
+  along with any copy a failed consume left at its `final_key`. The sweep
+  should, for each row with `expires_at < now() - 1h` (indexed):
+  `DeleteObject(final_key)` (a no-op if nothing was ever copied), then delete
+  the row. The hour of margin covers a consume that was mid-commit at expiry.
+  Until the sweep exists nothing is lost: every stray copy is still recorded
+  on its upload row.
 - **No storage cleanup on `DeleteMedia`.** `MediaAssetRepository.Delete` only
-  soft-deletes the DB row; the underlying R2 object is left in place. (This
-  is distinct from Flow 3's cleanup, which does delete storage — for a
-  *rejected* object, not a finalized asset being deleted later.)
+  soft-deletes the DB row; the underlying `media/` object is left in place.
+  (The `uploads/` lifecycle rule doesn't cover it — that only removes
+  staging objects.)
 - **`DeleteMedia` has no HTTP route of its own** — see "API surface today".
   It currently has no caller at all; a future direct client-facing route
   would need one added.

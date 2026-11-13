@@ -38,10 +38,12 @@ func (MediaUpload) Fields() []ent.Field {
 			Immutable().
 			Unique().
 			Comment("Provider-neutral storage object key granted for this session"),
-		field.Enum("status").
-			Values("issued", "consumed", "failed").
-			Default("issued").
-			Comment("failed: the uploaded object was rejected at consume time (e.g. content-type/size mismatch) and cleaned up from storage; terminal, never retried. Expiry is not a distinct status — it is derived from expires_at against the current time"),
+		field.String("final_key").
+			NotEmpty().
+			MaxLen(1024).
+			Immutable().
+			Unique().
+			Comment("Key the object is copied to on consume. Fixed up front so a retried consume overwrites the same object, and an unconsumed row always records where a stray copy could be"),
 		field.Time("expires_at").
 			Immutable().
 			Comment("Grant deadline; consuming after this time is rejected"),
@@ -56,17 +58,16 @@ func (MediaUpload) Edges() []ent.Edge {
 			Required().
 			Immutable().
 			Field("owner_id"),
-		edge.To("asset", MediaAsset.Type).
-			Unique(),
 	}
 }
 
-// Indexes support the two access patterns this session type needs: looking up
-// a caller's own sessions by state, and (for a future expiry sweep — not
-// implemented yet, see documentation) scanning issued sessions past expiry.
+// A row only exists while its upload is pending: consuming it deletes the row
+// (see MediaUploadRepository.Consume), so there is no status column. Any row
+// past expires_at is an abandoned upload; the expires_at index supports a
+// future sweep that deletes them (not implemented yet, see documentation).
 func (MediaUpload) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("owner_id", "status"),
-		index.Fields("status", "expires_at"),
+		index.Fields("owner_id"),
+		index.Fields("expires_at"),
 	}
 }

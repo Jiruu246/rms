@@ -9,7 +9,6 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/mediaupload"
 	"github.com/Jiruu246/rms/internal/ent/user"
 	"github.com/google/uuid"
@@ -30,8 +29,8 @@ type MediaUpload struct {
 	Purpose mediaupload.Purpose `json:"purpose,omitempty"`
 	// Provider-neutral storage object key granted for this session
 	ObjectKey string `json:"object_key,omitempty"`
-	// failed: the uploaded object was rejected at consume time (e.g. content-type/size mismatch) and cleaned up from storage; terminal, never retried. Expiry is not a distinct status — it is derived from expires_at against the current time
-	Status mediaupload.Status `json:"status,omitempty"`
+	// Key the object is copied to on consume. Fixed up front so a retried consume overwrites the same object, and an unconsumed row always records where a stray copy could be
+	FinalKey string `json:"final_key,omitempty"`
 	// Grant deadline; consuming after this time is rejected
 	ExpiresAt time.Time `json:"expires_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -44,11 +43,9 @@ type MediaUpload struct {
 type MediaUploadEdges struct {
 	// Owner holds the value of the owner edge.
 	Owner *User `json:"owner,omitempty"`
-	// Asset holds the value of the asset edge.
-	Asset *MediaAsset `json:"asset,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [1]bool
 }
 
 // OwnerOrErr returns the Owner value or an error if the edge
@@ -62,23 +59,12 @@ func (e MediaUploadEdges) OwnerOrErr() (*User, error) {
 	return nil, &NotLoadedError{edge: "owner"}
 }
 
-// AssetOrErr returns the Asset value or an error if the edge
-// was not loaded in eager-loading, or loaded but was not found.
-func (e MediaUploadEdges) AssetOrErr() (*MediaAsset, error) {
-	if e.Asset != nil {
-		return e.Asset, nil
-	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: mediaasset.Label}
-	}
-	return nil, &NotLoadedError{edge: "asset"}
-}
-
 // scanValues returns the types for scanning values from sql.Rows.
 func (*MediaUpload) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case mediaupload.FieldPurpose, mediaupload.FieldObjectKey, mediaupload.FieldStatus:
+		case mediaupload.FieldPurpose, mediaupload.FieldObjectKey, mediaupload.FieldFinalKey:
 			values[i] = new(sql.NullString)
 		case mediaupload.FieldUpdateTime, mediaupload.FieldCreateTime, mediaupload.FieldExpiresAt:
 			values[i] = new(sql.NullTime)
@@ -135,11 +121,11 @@ func (_m *MediaUpload) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ObjectKey = value.String
 			}
-		case mediaupload.FieldStatus:
+		case mediaupload.FieldFinalKey:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field status", values[i])
+				return fmt.Errorf("unexpected type %T for field final_key", values[i])
 			} else if value.Valid {
-				_m.Status = mediaupload.Status(value.String)
+				_m.FinalKey = value.String
 			}
 		case mediaupload.FieldExpiresAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -163,11 +149,6 @@ func (_m *MediaUpload) Value(name string) (ent.Value, error) {
 // QueryOwner queries the "owner" edge of the MediaUpload entity.
 func (_m *MediaUpload) QueryOwner() *UserQuery {
 	return NewMediaUploadClient(_m.config).QueryOwner(_m)
-}
-
-// QueryAsset queries the "asset" edge of the MediaUpload entity.
-func (_m *MediaUpload) QueryAsset() *MediaAssetQuery {
-	return NewMediaUploadClient(_m.config).QueryAsset(_m)
 }
 
 // Update returns a builder for updating this MediaUpload.
@@ -208,8 +189,8 @@ func (_m *MediaUpload) String() string {
 	builder.WriteString("object_key=")
 	builder.WriteString(_m.ObjectKey)
 	builder.WriteString(", ")
-	builder.WriteString("status=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Status))
+	builder.WriteString("final_key=")
+	builder.WriteString(_m.FinalKey)
 	builder.WriteString(", ")
 	builder.WriteString("expires_at=")
 	builder.WriteString(_m.ExpiresAt.Format(time.ANSIC))

@@ -99,9 +99,6 @@ func (_u *MediaAssetUpdate) check() error {
 	if _u.mutation.UploadedByCleared() && len(_u.mutation.UploadedByIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "MediaAsset.uploaded_by"`)
 	}
-	if _u.mutation.UploadCleared() && len(_u.mutation.UploadIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "MediaAsset.upload"`)
-	}
 	return nil
 }
 
@@ -226,9 +223,6 @@ func (_u *MediaAssetUpdateOne) check() error {
 	}
 	if _u.mutation.UploadedByCleared() && len(_u.mutation.UploadedByIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "MediaAsset.uploaded_by"`)
-	}
-	if _u.mutation.UploadCleared() && len(_u.mutation.UploadIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "MediaAsset.upload"`)
 	}
 	return nil
 }

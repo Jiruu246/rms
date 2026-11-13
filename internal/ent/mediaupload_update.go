@@ -11,10 +11,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/mediaupload"
 	"github.com/Jiruu246/rms/internal/ent/predicate"
-	"github.com/google/uuid"
 )
 
 // MediaUploadUpdate is the builder for updating MediaUpload entities.
@@ -36,48 +34,9 @@ func (_u *MediaUploadUpdate) SetUpdateTime(v time.Time) *MediaUploadUpdate {
 	return _u
 }
 
-// SetStatus sets the "status" field.
-func (_u *MediaUploadUpdate) SetStatus(v mediaupload.Status) *MediaUploadUpdate {
-	_u.mutation.SetStatus(v)
-	return _u
-}
-
-// SetNillableStatus sets the "status" field if the given value is not nil.
-func (_u *MediaUploadUpdate) SetNillableStatus(v *mediaupload.Status) *MediaUploadUpdate {
-	if v != nil {
-		_u.SetStatus(*v)
-	}
-	return _u
-}
-
-// SetAssetID sets the "asset" edge to the MediaAsset entity by ID.
-func (_u *MediaUploadUpdate) SetAssetID(id uuid.UUID) *MediaUploadUpdate {
-	_u.mutation.SetAssetID(id)
-	return _u
-}
-
-// SetNillableAssetID sets the "asset" edge to the MediaAsset entity by ID if the given value is not nil.
-func (_u *MediaUploadUpdate) SetNillableAssetID(id *uuid.UUID) *MediaUploadUpdate {
-	if id != nil {
-		_u = _u.SetAssetID(*id)
-	}
-	return _u
-}
-
-// SetAsset sets the "asset" edge to the MediaAsset entity.
-func (_u *MediaUploadUpdate) SetAsset(v *MediaAsset) *MediaUploadUpdate {
-	return _u.SetAssetID(v.ID)
-}
-
 // Mutation returns the MediaUploadMutation object of the builder.
 func (_u *MediaUploadUpdate) Mutation() *MediaUploadMutation {
 	return _u.mutation
-}
-
-// ClearAsset clears the "asset" edge to the MediaAsset entity.
-func (_u *MediaUploadUpdate) ClearAsset() *MediaUploadUpdate {
-	_u.mutation.ClearAsset()
-	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -118,11 +77,6 @@ func (_u *MediaUploadUpdate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *MediaUploadUpdate) check() error {
-	if v, ok := _u.mutation.Status(); ok {
-		if err := mediaupload.StatusValidator(v); err != nil {
-			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "MediaUpload.status": %w`, err)}
-		}
-	}
 	if _u.mutation.OwnerCleared() && len(_u.mutation.OwnerIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "MediaUpload.owner"`)
 	}
@@ -143,38 +97,6 @@ func (_u *MediaUploadUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if value, ok := _u.mutation.UpdateTime(); ok {
 		_spec.SetField(mediaupload.FieldUpdateTime, field.TypeTime, value)
-	}
-	if value, ok := _u.mutation.Status(); ok {
-		_spec.SetField(mediaupload.FieldStatus, field.TypeEnum, value)
-	}
-	if _u.mutation.AssetCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   mediaupload.AssetTable,
-			Columns: []string{mediaupload.AssetColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(mediaasset.FieldID, field.TypeUUID),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.AssetIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   mediaupload.AssetTable,
-			Columns: []string{mediaupload.AssetColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(mediaasset.FieldID, field.TypeUUID),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -202,48 +124,9 @@ func (_u *MediaUploadUpdateOne) SetUpdateTime(v time.Time) *MediaUploadUpdateOne
 	return _u
 }
 
-// SetStatus sets the "status" field.
-func (_u *MediaUploadUpdateOne) SetStatus(v mediaupload.Status) *MediaUploadUpdateOne {
-	_u.mutation.SetStatus(v)
-	return _u
-}
-
-// SetNillableStatus sets the "status" field if the given value is not nil.
-func (_u *MediaUploadUpdateOne) SetNillableStatus(v *mediaupload.Status) *MediaUploadUpdateOne {
-	if v != nil {
-		_u.SetStatus(*v)
-	}
-	return _u
-}
-
-// SetAssetID sets the "asset" edge to the MediaAsset entity by ID.
-func (_u *MediaUploadUpdateOne) SetAssetID(id uuid.UUID) *MediaUploadUpdateOne {
-	_u.mutation.SetAssetID(id)
-	return _u
-}
-
-// SetNillableAssetID sets the "asset" edge to the MediaAsset entity by ID if the given value is not nil.
-func (_u *MediaUploadUpdateOne) SetNillableAssetID(id *uuid.UUID) *MediaUploadUpdateOne {
-	if id != nil {
-		_u = _u.SetAssetID(*id)
-	}
-	return _u
-}
-
-// SetAsset sets the "asset" edge to the MediaAsset entity.
-func (_u *MediaUploadUpdateOne) SetAsset(v *MediaAsset) *MediaUploadUpdateOne {
-	return _u.SetAssetID(v.ID)
-}
-
 // Mutation returns the MediaUploadMutation object of the builder.
 func (_u *MediaUploadUpdateOne) Mutation() *MediaUploadMutation {
 	return _u.mutation
-}
-
-// ClearAsset clears the "asset" edge to the MediaAsset entity.
-func (_u *MediaUploadUpdateOne) ClearAsset() *MediaUploadUpdateOne {
-	_u.mutation.ClearAsset()
-	return _u
 }
 
 // Where appends a list predicates to the MediaUploadUpdate builder.
@@ -297,11 +180,6 @@ func (_u *MediaUploadUpdateOne) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *MediaUploadUpdateOne) check() error {
-	if v, ok := _u.mutation.Status(); ok {
-		if err := mediaupload.StatusValidator(v); err != nil {
-			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "MediaUpload.status": %w`, err)}
-		}
-	}
 	if _u.mutation.OwnerCleared() && len(_u.mutation.OwnerIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "MediaUpload.owner"`)
 	}
@@ -339,38 +217,6 @@ func (_u *MediaUploadUpdateOne) sqlSave(ctx context.Context) (_node *MediaUpload
 	}
 	if value, ok := _u.mutation.UpdateTime(); ok {
 		_spec.SetField(mediaupload.FieldUpdateTime, field.TypeTime, value)
-	}
-	if value, ok := _u.mutation.Status(); ok {
-		_spec.SetField(mediaupload.FieldStatus, field.TypeEnum, value)
-	}
-	if _u.mutation.AssetCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   mediaupload.AssetTable,
-			Columns: []string{mediaupload.AssetColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(mediaasset.FieldID, field.TypeUUID),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.AssetIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   mediaupload.AssetTable,
-			Columns: []string{mediaupload.AssetColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(mediaasset.FieldID, field.TypeUUID),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_node = &MediaUpload{config: _u.config}
 	_spec.Assign = _node.assignValues

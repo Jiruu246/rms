@@ -161,28 +161,23 @@ func SetupMediaUploadForOwner(client *ent.Client, ctx context.Context, ownerID u
 		SetOwnerID(ownerID).
 		SetPurpose(mediaupload.PurposeMenuItemImage).
 		SetObjectKey(fmt.Sprintf("uploads/%s", uuid.NewString())).
+		SetFinalKey(fmt.Sprintf("media/%s", uuid.NewString())).
 		SetExpiresAt(time.Now().Add(time.Hour)).
 		Save(ctx)
 }
 
-// SetupMediaAsset creates a consumed upload and its resulting asset directly
-// (bypassing MediaUploadRepository.Consume), for tests that only need an
-// existing asset fixture rather than exercising the finalize flow itself.
+// SetupMediaAsset creates an asset directly (bypassing
+// MediaUploadRepository.Consume), for tests that only need an existing asset
+// fixture rather than exercising the finalize flow itself.
 func SetupMediaAsset(client *ent.Client, ctx context.Context) (*ent.MediaAsset, error) {
-	upload, err := SetupMediaUpload(client, ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	upload, err = upload.Update().SetStatus(mediaupload.StatusConsumed).Save(ctx)
+	user, err := SetupUser(client, ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	return client.MediaAsset.Create().
-		SetUploadedByUserID(upload.OwnerID).
-		SetUploadID(upload.ID).
-		SetStorageKey(upload.ObjectKey).
+		SetUploadedByUserID(user.ID).
+		SetStorageKey(fmt.Sprintf("media/%s", uuid.NewString())).
 		SetContentType("image/png").
 		SetSizeBytes(1024).
 		Save(ctx)

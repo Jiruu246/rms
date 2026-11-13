@@ -11,7 +11,6 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/Jiruu246/rms/internal/ent/mediaasset"
-	"github.com/Jiruu246/rms/internal/ent/mediaupload"
 	"github.com/Jiruu246/rms/internal/ent/user"
 	"github.com/google/uuid"
 )
@@ -54,12 +53,6 @@ func (_c *MediaAssetCreate) SetNillableCreateTime(v *time.Time) *MediaAssetCreat
 // SetUploadedByUserID sets the "uploaded_by_user_id" field.
 func (_c *MediaAssetCreate) SetUploadedByUserID(v uuid.UUID) *MediaAssetCreate {
 	_c.mutation.SetUploadedByUserID(v)
-	return _c
-}
-
-// SetUploadID sets the "upload_id" field.
-func (_c *MediaAssetCreate) SetUploadID(v uuid.UUID) *MediaAssetCreate {
-	_c.mutation.SetUploadID(v)
 	return _c
 }
 
@@ -118,11 +111,6 @@ func (_c *MediaAssetCreate) SetUploadedByID(id uuid.UUID) *MediaAssetCreate {
 // SetUploadedBy sets the "uploaded_by" edge to the User entity.
 func (_c *MediaAssetCreate) SetUploadedBy(v *User) *MediaAssetCreate {
 	return _c.SetUploadedByID(v.ID)
-}
-
-// SetUpload sets the "upload" edge to the MediaUpload entity.
-func (_c *MediaAssetCreate) SetUpload(v *MediaUpload) *MediaAssetCreate {
-	return _c.SetUploadID(v.ID)
 }
 
 // Mutation returns the MediaAssetMutation object of the builder.
@@ -189,9 +177,6 @@ func (_c *MediaAssetCreate) check() error {
 	if _, ok := _c.mutation.UploadedByUserID(); !ok {
 		return &ValidationError{Name: "uploaded_by_user_id", err: errors.New(`ent: missing required field "MediaAsset.uploaded_by_user_id"`)}
 	}
-	if _, ok := _c.mutation.UploadID(); !ok {
-		return &ValidationError{Name: "upload_id", err: errors.New(`ent: missing required field "MediaAsset.upload_id"`)}
-	}
 	if _, ok := _c.mutation.StorageKey(); !ok {
 		return &ValidationError{Name: "storage_key", err: errors.New(`ent: missing required field "MediaAsset.storage_key"`)}
 	}
@@ -226,9 +211,6 @@ func (_c *MediaAssetCreate) check() error {
 	}
 	if len(_c.mutation.UploadedByIDs()) == 0 {
 		return &ValidationError{Name: "uploaded_by", err: errors.New(`ent: missing required edge "MediaAsset.uploaded_by"`)}
-	}
-	if len(_c.mutation.UploadIDs()) == 0 {
-		return &ValidationError{Name: "upload", err: errors.New(`ent: missing required edge "MediaAsset.upload"`)}
 	}
 	return nil
 }
@@ -304,23 +286,6 @@ func (_c *MediaAssetCreate) createSpec() (*MediaAsset, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.UploadedByUserID = nodes[0]
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.UploadIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: true,
-			Table:   mediaasset.UploadTable,
-			Columns: []string{mediaasset.UploadColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(mediaupload.FieldID, field.TypeUUID),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_node.UploadID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

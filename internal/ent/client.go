@@ -595,22 +595,6 @@ func (c *MediaAssetClient) QueryUploadedBy(_m *MediaAsset) *UserQuery {
 	return query
 }
 
-// QueryUpload queries the upload edge of a MediaAsset.
-func (c *MediaAssetClient) QueryUpload(_m *MediaAsset) *MediaUploadQuery {
-	query := (&MediaUploadClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(mediaasset.Table, mediaasset.FieldID, id),
-			sqlgraph.To(mediaupload.Table, mediaupload.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, true, mediaasset.UploadTable, mediaasset.UploadColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
 // Hooks returns the client hooks.
 func (c *MediaAssetClient) Hooks() []Hook {
 	return c.hooks.MediaAsset
@@ -753,22 +737,6 @@ func (c *MediaUploadClient) QueryOwner(_m *MediaUpload) *UserQuery {
 			sqlgraph.From(mediaupload.Table, mediaupload.FieldID, id),
 			sqlgraph.To(user.Table, user.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, mediaupload.OwnerTable, mediaupload.OwnerColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryAsset queries the asset edge of a MediaUpload.
-func (c *MediaUploadClient) QueryAsset(_m *MediaUpload) *MediaAssetQuery {
-	query := (&MediaAssetClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(mediaupload.Table, mediaupload.FieldID, id),
-			sqlgraph.To(mediaasset.Table, mediaasset.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, mediaupload.AssetTable, mediaupload.AssetColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil

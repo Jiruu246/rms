@@ -76,6 +76,11 @@ func ObjectKey(v string) predicate.MediaUpload {
 	return predicate.MediaUpload(sql.FieldEQ(FieldObjectKey, v))
 }
 
+// FinalKey applies equality check predicate on the "final_key" field. It's identical to FinalKeyEQ.
+func FinalKey(v string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldEQ(FieldFinalKey, v))
+}
+
 // ExpiresAt applies equality check predicate on the "expires_at" field. It's identical to ExpiresAtEQ.
 func ExpiresAt(v time.Time) predicate.MediaUpload {
 	return predicate.MediaUpload(sql.FieldEQ(FieldExpiresAt, v))
@@ -266,24 +271,69 @@ func ObjectKeyContainsFold(v string) predicate.MediaUpload {
 	return predicate.MediaUpload(sql.FieldContainsFold(FieldObjectKey, v))
 }
 
-// StatusEQ applies the EQ predicate on the "status" field.
-func StatusEQ(v Status) predicate.MediaUpload {
-	return predicate.MediaUpload(sql.FieldEQ(FieldStatus, v))
+// FinalKeyEQ applies the EQ predicate on the "final_key" field.
+func FinalKeyEQ(v string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldEQ(FieldFinalKey, v))
 }
 
-// StatusNEQ applies the NEQ predicate on the "status" field.
-func StatusNEQ(v Status) predicate.MediaUpload {
-	return predicate.MediaUpload(sql.FieldNEQ(FieldStatus, v))
+// FinalKeyNEQ applies the NEQ predicate on the "final_key" field.
+func FinalKeyNEQ(v string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldNEQ(FieldFinalKey, v))
 }
 
-// StatusIn applies the In predicate on the "status" field.
-func StatusIn(vs ...Status) predicate.MediaUpload {
-	return predicate.MediaUpload(sql.FieldIn(FieldStatus, vs...))
+// FinalKeyIn applies the In predicate on the "final_key" field.
+func FinalKeyIn(vs ...string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldIn(FieldFinalKey, vs...))
 }
 
-// StatusNotIn applies the NotIn predicate on the "status" field.
-func StatusNotIn(vs ...Status) predicate.MediaUpload {
-	return predicate.MediaUpload(sql.FieldNotIn(FieldStatus, vs...))
+// FinalKeyNotIn applies the NotIn predicate on the "final_key" field.
+func FinalKeyNotIn(vs ...string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldNotIn(FieldFinalKey, vs...))
+}
+
+// FinalKeyGT applies the GT predicate on the "final_key" field.
+func FinalKeyGT(v string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldGT(FieldFinalKey, v))
+}
+
+// FinalKeyGTE applies the GTE predicate on the "final_key" field.
+func FinalKeyGTE(v string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldGTE(FieldFinalKey, v))
+}
+
+// FinalKeyLT applies the LT predicate on the "final_key" field.
+func FinalKeyLT(v string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldLT(FieldFinalKey, v))
+}
+
+// FinalKeyLTE applies the LTE predicate on the "final_key" field.
+func FinalKeyLTE(v string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldLTE(FieldFinalKey, v))
+}
+
+// FinalKeyContains applies the Contains predicate on the "final_key" field.
+func FinalKeyContains(v string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldContains(FieldFinalKey, v))
+}
+
+// FinalKeyHasPrefix applies the HasPrefix predicate on the "final_key" field.
+func FinalKeyHasPrefix(v string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldHasPrefix(FieldFinalKey, v))
+}
+
+// FinalKeyHasSuffix applies the HasSuffix predicate on the "final_key" field.
+func FinalKeyHasSuffix(v string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldHasSuffix(FieldFinalKey, v))
+}
+
+// FinalKeyEqualFold applies the EqualFold predicate on the "final_key" field.
+func FinalKeyEqualFold(v string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldEqualFold(FieldFinalKey, v))
+}
+
+// FinalKeyContainsFold applies the ContainsFold predicate on the "final_key" field.
+func FinalKeyContainsFold(v string) predicate.MediaUpload {
+	return predicate.MediaUpload(sql.FieldContainsFold(FieldFinalKey, v))
 }
 
 // ExpiresAtEQ applies the EQ predicate on the "expires_at" field.
@@ -341,29 +391,6 @@ func HasOwner() predicate.MediaUpload {
 func HasOwnerWith(preds ...predicate.User) predicate.MediaUpload {
 	return predicate.MediaUpload(func(s *sql.Selector) {
 		step := newOwnerStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasAsset applies the HasEdge predicate on the "asset" edge.
-func HasAsset() predicate.MediaUpload {
-	return predicate.MediaUpload(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, AssetTable, AssetColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasAssetWith applies the HasEdge predicate on the "asset" edge with a given conditions (other predicates).
-func HasAssetWith(preds ...predicate.MediaAsset) predicate.MediaUpload {
-	return predicate.MediaUpload(func(s *sql.Selector) {
-		step := newAssetStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

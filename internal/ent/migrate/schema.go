@@ -49,7 +49,6 @@ var (
 		{Name: "content_type", Type: field.TypeString, Size: 255},
 		{Name: "size_bytes", Type: field.TypeInt64},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"active", "deleted"}, Default: "active"},
-		{Name: "upload_id", Type: field.TypeUUID, Unique: true},
 		{Name: "uploaded_by_user_id", Type: field.TypeUUID},
 	}
 	// MediaAssetsTable holds the schema information for the "media_assets" table.
@@ -59,14 +58,8 @@ var (
 		PrimaryKey: []*schema.Column{MediaAssetsColumns[0]},
 		ForeignKeys: []*schema.ForeignKey{
 			{
-				Symbol:     "media_assets_media_uploads_asset",
-				Columns:    []*schema.Column{MediaAssetsColumns[7]},
-				RefColumns: []*schema.Column{MediaUploadsColumns[0]},
-				OnDelete:   schema.NoAction,
-			},
-			{
 				Symbol:     "media_assets_users_uploaded_media_assets",
-				Columns:    []*schema.Column{MediaAssetsColumns[8]},
+				Columns:    []*schema.Column{MediaAssetsColumns[7]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -75,7 +68,7 @@ var (
 			{
 				Name:    "mediaasset_uploaded_by_user_id",
 				Unique:  false,
-				Columns: []*schema.Column{MediaAssetsColumns[8]},
+				Columns: []*schema.Column{MediaAssetsColumns[7]},
 			},
 		},
 	}
@@ -86,7 +79,7 @@ var (
 		{Name: "create_time", Type: field.TypeTime},
 		{Name: "purpose", Type: field.TypeEnum, Enums: []string{"menu_item_image", "restaurant_logo", "restaurant_cover_image"}},
 		{Name: "object_key", Type: field.TypeString, Unique: true, Size: 1024},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"issued", "consumed", "failed"}, Default: "issued"},
+		{Name: "final_key", Type: field.TypeString, Unique: true, Size: 1024},
 		{Name: "expires_at", Type: field.TypeTime},
 		{Name: "owner_id", Type: field.TypeUUID},
 	}
@@ -105,14 +98,14 @@ var (
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "mediaupload_owner_id_status",
+				Name:    "mediaupload_owner_id",
 				Unique:  false,
-				Columns: []*schema.Column{MediaUploadsColumns[7], MediaUploadsColumns[5]},
+				Columns: []*schema.Column{MediaUploadsColumns[7]},
 			},
 			{
-				Name:    "mediaupload_status_expires_at",
+				Name:    "mediaupload_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{MediaUploadsColumns[5], MediaUploadsColumns[6]},
+				Columns: []*schema.Column{MediaUploadsColumns[6]},
 			},
 		},
 	}
@@ -454,8 +447,7 @@ var (
 
 func init() {
 	CategoriesTable.ForeignKeys[0].RefTable = RestaurantsTable
-	MediaAssetsTable.ForeignKeys[0].RefTable = MediaUploadsTable
-	MediaAssetsTable.ForeignKeys[1].RefTable = UsersTable
+	MediaAssetsTable.ForeignKeys[0].RefTable = UsersTable
 	MediaUploadsTable.ForeignKeys[0].RefTable = UsersTable
 	MenuItemsTable.ForeignKeys[0].RefTable = CategoriesTable
 	MenuItemsTable.ForeignKeys[1].RefTable = ModifiersTable

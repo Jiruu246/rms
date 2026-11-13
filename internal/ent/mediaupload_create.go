@@ -10,7 +10,6 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/mediaupload"
 	"github.com/Jiruu246/rms/internal/ent/user"
 	"github.com/google/uuid"
@@ -69,17 +68,9 @@ func (_c *MediaUploadCreate) SetObjectKey(v string) *MediaUploadCreate {
 	return _c
 }
 
-// SetStatus sets the "status" field.
-func (_c *MediaUploadCreate) SetStatus(v mediaupload.Status) *MediaUploadCreate {
-	_c.mutation.SetStatus(v)
-	return _c
-}
-
-// SetNillableStatus sets the "status" field if the given value is not nil.
-func (_c *MediaUploadCreate) SetNillableStatus(v *mediaupload.Status) *MediaUploadCreate {
-	if v != nil {
-		_c.SetStatus(*v)
-	}
+// SetFinalKey sets the "final_key" field.
+func (_c *MediaUploadCreate) SetFinalKey(v string) *MediaUploadCreate {
+	_c.mutation.SetFinalKey(v)
 	return _c
 }
 
@@ -106,25 +97,6 @@ func (_c *MediaUploadCreate) SetNillableID(v *uuid.UUID) *MediaUploadCreate {
 // SetOwner sets the "owner" edge to the User entity.
 func (_c *MediaUploadCreate) SetOwner(v *User) *MediaUploadCreate {
 	return _c.SetOwnerID(v.ID)
-}
-
-// SetAssetID sets the "asset" edge to the MediaAsset entity by ID.
-func (_c *MediaUploadCreate) SetAssetID(id uuid.UUID) *MediaUploadCreate {
-	_c.mutation.SetAssetID(id)
-	return _c
-}
-
-// SetNillableAssetID sets the "asset" edge to the MediaAsset entity by ID if the given value is not nil.
-func (_c *MediaUploadCreate) SetNillableAssetID(id *uuid.UUID) *MediaUploadCreate {
-	if id != nil {
-		_c = _c.SetAssetID(*id)
-	}
-	return _c
-}
-
-// SetAsset sets the "asset" edge to the MediaAsset entity.
-func (_c *MediaUploadCreate) SetAsset(v *MediaAsset) *MediaUploadCreate {
-	return _c.SetAssetID(v.ID)
 }
 
 // Mutation returns the MediaUploadMutation object of the builder.
@@ -170,10 +142,6 @@ func (_c *MediaUploadCreate) defaults() {
 		v := mediaupload.DefaultCreateTime()
 		_c.mutation.SetCreateTime(v)
 	}
-	if _, ok := _c.mutation.Status(); !ok {
-		v := mediaupload.DefaultStatus
-		_c.mutation.SetStatus(v)
-	}
 	if _, ok := _c.mutation.ID(); !ok {
 		v := mediaupload.DefaultID()
 		_c.mutation.SetID(v)
@@ -207,12 +175,12 @@ func (_c *MediaUploadCreate) check() error {
 			return &ValidationError{Name: "object_key", err: fmt.Errorf(`ent: validator failed for field "MediaUpload.object_key": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.Status(); !ok {
-		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "MediaUpload.status"`)}
+	if _, ok := _c.mutation.FinalKey(); !ok {
+		return &ValidationError{Name: "final_key", err: errors.New(`ent: missing required field "MediaUpload.final_key"`)}
 	}
-	if v, ok := _c.mutation.Status(); ok {
-		if err := mediaupload.StatusValidator(v); err != nil {
-			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "MediaUpload.status": %w`, err)}
+	if v, ok := _c.mutation.FinalKey(); ok {
+		if err := mediaupload.FinalKeyValidator(v); err != nil {
+			return &ValidationError{Name: "final_key", err: fmt.Errorf(`ent: validator failed for field "MediaUpload.final_key": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.ExpiresAt(); !ok {
@@ -272,9 +240,9 @@ func (_c *MediaUploadCreate) createSpec() (*MediaUpload, *sqlgraph.CreateSpec) {
 		_spec.SetField(mediaupload.FieldObjectKey, field.TypeString, value)
 		_node.ObjectKey = value
 	}
-	if value, ok := _c.mutation.Status(); ok {
-		_spec.SetField(mediaupload.FieldStatus, field.TypeEnum, value)
-		_node.Status = value
+	if value, ok := _c.mutation.FinalKey(); ok {
+		_spec.SetField(mediaupload.FieldFinalKey, field.TypeString, value)
+		_node.FinalKey = value
 	}
 	if value, ok := _c.mutation.ExpiresAt(); ok {
 		_spec.SetField(mediaupload.FieldExpiresAt, field.TypeTime, value)
@@ -295,22 +263,6 @@ func (_c *MediaUploadCreate) createSpec() (*MediaUpload, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.OwnerID = nodes[0]
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.AssetIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   mediaupload.AssetTable,
-			Columns: []string{mediaupload.AssetColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(mediaasset.FieldID, field.TypeUUID),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

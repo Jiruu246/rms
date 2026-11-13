@@ -10,7 +10,6 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/Jiruu246/rms/internal/ent/mediaasset"
-	"github.com/Jiruu246/rms/internal/ent/mediaupload"
 	"github.com/Jiruu246/rms/internal/ent/user"
 	"github.com/google/uuid"
 )
@@ -26,8 +25,6 @@ type MediaAsset struct {
 	CreateTime time.Time `json:"create_time,omitempty"`
 	// User who performed the upload; provenance only, not an ACL
 	UploadedByUserID uuid.UUID `json:"uploaded_by_user_id,omitempty"`
-	// The media upload session that produced this asset; at most one asset per session
-	UploadID uuid.UUID `json:"upload_id,omitempty"`
 	// Provider-neutral storage object key
 	StorageKey string `json:"storage_key,omitempty"`
 	// ContentType holds the value of the "content_type" field.
@@ -46,11 +43,9 @@ type MediaAsset struct {
 type MediaAssetEdges struct {
 	// UploadedBy holds the value of the uploaded_by edge.
 	UploadedBy *User `json:"uploaded_by,omitempty"`
-	// Upload holds the value of the upload edge.
-	Upload *MediaUpload `json:"upload,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [1]bool
 }
 
 // UploadedByOrErr returns the UploadedBy value or an error if the edge
@@ -64,17 +59,6 @@ func (e MediaAssetEdges) UploadedByOrErr() (*User, error) {
 	return nil, &NotLoadedError{edge: "uploaded_by"}
 }
 
-// UploadOrErr returns the Upload value or an error if the edge
-// was not loaded in eager-loading, or loaded but was not found.
-func (e MediaAssetEdges) UploadOrErr() (*MediaUpload, error) {
-	if e.Upload != nil {
-		return e.Upload, nil
-	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: mediaupload.Label}
-	}
-	return nil, &NotLoadedError{edge: "upload"}
-}
-
 // scanValues returns the types for scanning values from sql.Rows.
 func (*MediaAsset) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
@@ -86,7 +70,7 @@ func (*MediaAsset) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullString)
 		case mediaasset.FieldUpdateTime, mediaasset.FieldCreateTime:
 			values[i] = new(sql.NullTime)
-		case mediaasset.FieldID, mediaasset.FieldUploadedByUserID, mediaasset.FieldUploadID:
+		case mediaasset.FieldID, mediaasset.FieldUploadedByUserID:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -126,12 +110,6 @@ func (_m *MediaAsset) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field uploaded_by_user_id", values[i])
 			} else if value != nil {
 				_m.UploadedByUserID = *value
-			}
-		case mediaasset.FieldUploadID:
-			if value, ok := values[i].(*uuid.UUID); !ok {
-				return fmt.Errorf("unexpected type %T for field upload_id", values[i])
-			} else if value != nil {
-				_m.UploadID = *value
 			}
 		case mediaasset.FieldStorageKey:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -175,11 +153,6 @@ func (_m *MediaAsset) QueryUploadedBy() *UserQuery {
 	return NewMediaAssetClient(_m.config).QueryUploadedBy(_m)
 }
 
-// QueryUpload queries the "upload" edge of the MediaAsset entity.
-func (_m *MediaAsset) QueryUpload() *MediaUploadQuery {
-	return NewMediaAssetClient(_m.config).QueryUpload(_m)
-}
-
 // Update returns a builder for updating this MediaAsset.
 // Note that you need to call MediaAsset.Unwrap() before calling this method if this MediaAsset
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -211,9 +184,6 @@ func (_m *MediaAsset) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("uploaded_by_user_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.UploadedByUserID))
-	builder.WriteString(", ")
-	builder.WriteString("upload_id=")
-	builder.WriteString(fmt.Sprintf("%v", _m.UploadID))
 	builder.WriteString(", ")
 	builder.WriteString("storage_key=")
 	builder.WriteString(_m.StorageKey)

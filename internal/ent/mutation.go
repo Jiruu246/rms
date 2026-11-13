@@ -899,8 +899,6 @@ type MediaAssetMutation struct {
 	clearedFields      map[string]struct{}
 	uploaded_by        *uuid.UUID
 	cleareduploaded_by bool
-	upload             *uuid.UUID
-	clearedupload      bool
 	done               bool
 	oldValue           func(context.Context) (*MediaAsset, error)
 	predicates         []predicate.MediaAsset
@@ -1118,42 +1116,6 @@ func (m *MediaAssetMutation) ResetUploadedByUserID() {
 	m.uploaded_by = nil
 }
 
-// SetUploadID sets the "upload_id" field.
-func (m *MediaAssetMutation) SetUploadID(u uuid.UUID) {
-	m.upload = &u
-}
-
-// UploadID returns the value of the "upload_id" field in the mutation.
-func (m *MediaAssetMutation) UploadID() (r uuid.UUID, exists bool) {
-	v := m.upload
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUploadID returns the old "upload_id" field's value of the MediaAsset entity.
-// If the MediaAsset object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaAssetMutation) OldUploadID(ctx context.Context) (v uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUploadID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUploadID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUploadID: %w", err)
-	}
-	return oldValue.UploadID, nil
-}
-
-// ResetUploadID resets all changes to the "upload_id" field.
-func (m *MediaAssetMutation) ResetUploadID() {
-	m.upload = nil
-}
-
 // SetStorageKey sets the "storage_key" field.
 func (m *MediaAssetMutation) SetStorageKey(s string) {
 	m.storage_key = &s
@@ -1358,33 +1320,6 @@ func (m *MediaAssetMutation) ResetUploadedBy() {
 	m.cleareduploaded_by = false
 }
 
-// ClearUpload clears the "upload" edge to the MediaUpload entity.
-func (m *MediaAssetMutation) ClearUpload() {
-	m.clearedupload = true
-	m.clearedFields[mediaasset.FieldUploadID] = struct{}{}
-}
-
-// UploadCleared reports if the "upload" edge to the MediaUpload entity was cleared.
-func (m *MediaAssetMutation) UploadCleared() bool {
-	return m.clearedupload
-}
-
-// UploadIDs returns the "upload" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// UploadID instead. It exists only for internal usage by the builders.
-func (m *MediaAssetMutation) UploadIDs() (ids []uuid.UUID) {
-	if id := m.upload; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetUpload resets all changes to the "upload" edge.
-func (m *MediaAssetMutation) ResetUpload() {
-	m.upload = nil
-	m.clearedupload = false
-}
-
 // Where appends a list predicates to the MediaAssetMutation builder.
 func (m *MediaAssetMutation) Where(ps ...predicate.MediaAsset) {
 	m.predicates = append(m.predicates, ps...)
@@ -1419,7 +1354,7 @@ func (m *MediaAssetMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MediaAssetMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 7)
 	if m.update_time != nil {
 		fields = append(fields, mediaasset.FieldUpdateTime)
 	}
@@ -1428,9 +1363,6 @@ func (m *MediaAssetMutation) Fields() []string {
 	}
 	if m.uploaded_by != nil {
 		fields = append(fields, mediaasset.FieldUploadedByUserID)
-	}
-	if m.upload != nil {
-		fields = append(fields, mediaasset.FieldUploadID)
 	}
 	if m.storage_key != nil {
 		fields = append(fields, mediaasset.FieldStorageKey)
@@ -1458,8 +1390,6 @@ func (m *MediaAssetMutation) Field(name string) (ent.Value, bool) {
 		return m.CreateTime()
 	case mediaasset.FieldUploadedByUserID:
 		return m.UploadedByUserID()
-	case mediaasset.FieldUploadID:
-		return m.UploadID()
 	case mediaasset.FieldStorageKey:
 		return m.StorageKey()
 	case mediaasset.FieldContentType:
@@ -1483,8 +1413,6 @@ func (m *MediaAssetMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldCreateTime(ctx)
 	case mediaasset.FieldUploadedByUserID:
 		return m.OldUploadedByUserID(ctx)
-	case mediaasset.FieldUploadID:
-		return m.OldUploadID(ctx)
 	case mediaasset.FieldStorageKey:
 		return m.OldStorageKey(ctx)
 	case mediaasset.FieldContentType:
@@ -1522,13 +1450,6 @@ func (m *MediaAssetMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUploadedByUserID(v)
-		return nil
-	case mediaasset.FieldUploadID:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUploadID(v)
 		return nil
 	case mediaasset.FieldStorageKey:
 		v, ok := value.(string)
@@ -1631,9 +1552,6 @@ func (m *MediaAssetMutation) ResetField(name string) error {
 	case mediaasset.FieldUploadedByUserID:
 		m.ResetUploadedByUserID()
 		return nil
-	case mediaasset.FieldUploadID:
-		m.ResetUploadID()
-		return nil
 	case mediaasset.FieldStorageKey:
 		m.ResetStorageKey()
 		return nil
@@ -1652,12 +1570,9 @@ func (m *MediaAssetMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *MediaAssetMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 1)
 	if m.uploaded_by != nil {
 		edges = append(edges, mediaasset.EdgeUploadedBy)
-	}
-	if m.upload != nil {
-		edges = append(edges, mediaasset.EdgeUpload)
 	}
 	return edges
 }
@@ -1670,17 +1585,13 @@ func (m *MediaAssetMutation) AddedIDs(name string) []ent.Value {
 		if id := m.uploaded_by; id != nil {
 			return []ent.Value{*id}
 		}
-	case mediaasset.EdgeUpload:
-		if id := m.upload; id != nil {
-			return []ent.Value{*id}
-		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *MediaAssetMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -1692,12 +1603,9 @@ func (m *MediaAssetMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *MediaAssetMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 1)
 	if m.cleareduploaded_by {
 		edges = append(edges, mediaasset.EdgeUploadedBy)
-	}
-	if m.clearedupload {
-		edges = append(edges, mediaasset.EdgeUpload)
 	}
 	return edges
 }
@@ -1708,8 +1616,6 @@ func (m *MediaAssetMutation) EdgeCleared(name string) bool {
 	switch name {
 	case mediaasset.EdgeUploadedBy:
 		return m.cleareduploaded_by
-	case mediaasset.EdgeUpload:
-		return m.clearedupload
 	}
 	return false
 }
@@ -1721,9 +1627,6 @@ func (m *MediaAssetMutation) ClearEdge(name string) error {
 	case mediaasset.EdgeUploadedBy:
 		m.ClearUploadedBy()
 		return nil
-	case mediaasset.EdgeUpload:
-		m.ClearUpload()
-		return nil
 	}
 	return fmt.Errorf("unknown MediaAsset unique edge %s", name)
 }
@@ -1734,9 +1637,6 @@ func (m *MediaAssetMutation) ResetEdge(name string) error {
 	switch name {
 	case mediaasset.EdgeUploadedBy:
 		m.ResetUploadedBy()
-		return nil
-	case mediaasset.EdgeUpload:
-		m.ResetUpload()
 		return nil
 	}
 	return fmt.Errorf("unknown MediaAsset edge %s", name)
@@ -1752,13 +1652,11 @@ type MediaUploadMutation struct {
 	create_time   *time.Time
 	purpose       *mediaupload.Purpose
 	object_key    *string
-	status        *mediaupload.Status
+	final_key     *string
 	expires_at    *time.Time
 	clearedFields map[string]struct{}
 	owner         *uuid.UUID
 	clearedowner  bool
-	asset         *uuid.UUID
-	clearedasset  bool
 	done          bool
 	oldValue      func(context.Context) (*MediaUpload, error)
 	predicates    []predicate.MediaUpload
@@ -2048,40 +1946,40 @@ func (m *MediaUploadMutation) ResetObjectKey() {
 	m.object_key = nil
 }
 
-// SetStatus sets the "status" field.
-func (m *MediaUploadMutation) SetStatus(value mediaupload.Status) {
-	m.status = &value
+// SetFinalKey sets the "final_key" field.
+func (m *MediaUploadMutation) SetFinalKey(s string) {
+	m.final_key = &s
 }
 
-// Status returns the value of the "status" field in the mutation.
-func (m *MediaUploadMutation) Status() (r mediaupload.Status, exists bool) {
-	v := m.status
+// FinalKey returns the value of the "final_key" field in the mutation.
+func (m *MediaUploadMutation) FinalKey() (r string, exists bool) {
+	v := m.final_key
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldStatus returns the old "status" field's value of the MediaUpload entity.
+// OldFinalKey returns the old "final_key" field's value of the MediaUpload entity.
 // If the MediaUpload object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaUploadMutation) OldStatus(ctx context.Context) (v mediaupload.Status, err error) {
+func (m *MediaUploadMutation) OldFinalKey(ctx context.Context) (v string, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+		return v, errors.New("OldFinalKey is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldStatus requires an ID field in the mutation")
+		return v, errors.New("OldFinalKey requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+		return v, fmt.Errorf("querying old value for OldFinalKey: %w", err)
 	}
-	return oldValue.Status, nil
+	return oldValue.FinalKey, nil
 }
 
-// ResetStatus resets all changes to the "status" field.
-func (m *MediaUploadMutation) ResetStatus() {
-	m.status = nil
+// ResetFinalKey resets all changes to the "final_key" field.
+func (m *MediaUploadMutation) ResetFinalKey() {
+	m.final_key = nil
 }
 
 // SetExpiresAt sets the "expires_at" field.
@@ -2147,45 +2045,6 @@ func (m *MediaUploadMutation) ResetOwner() {
 	m.clearedowner = false
 }
 
-// SetAssetID sets the "asset" edge to the MediaAsset entity by id.
-func (m *MediaUploadMutation) SetAssetID(id uuid.UUID) {
-	m.asset = &id
-}
-
-// ClearAsset clears the "asset" edge to the MediaAsset entity.
-func (m *MediaUploadMutation) ClearAsset() {
-	m.clearedasset = true
-}
-
-// AssetCleared reports if the "asset" edge to the MediaAsset entity was cleared.
-func (m *MediaUploadMutation) AssetCleared() bool {
-	return m.clearedasset
-}
-
-// AssetID returns the "asset" edge ID in the mutation.
-func (m *MediaUploadMutation) AssetID() (id uuid.UUID, exists bool) {
-	if m.asset != nil {
-		return *m.asset, true
-	}
-	return
-}
-
-// AssetIDs returns the "asset" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// AssetID instead. It exists only for internal usage by the builders.
-func (m *MediaUploadMutation) AssetIDs() (ids []uuid.UUID) {
-	if id := m.asset; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetAsset resets all changes to the "asset" edge.
-func (m *MediaUploadMutation) ResetAsset() {
-	m.asset = nil
-	m.clearedasset = false
-}
-
 // Where appends a list predicates to the MediaUploadMutation builder.
 func (m *MediaUploadMutation) Where(ps ...predicate.MediaUpload) {
 	m.predicates = append(m.predicates, ps...)
@@ -2236,8 +2095,8 @@ func (m *MediaUploadMutation) Fields() []string {
 	if m.object_key != nil {
 		fields = append(fields, mediaupload.FieldObjectKey)
 	}
-	if m.status != nil {
-		fields = append(fields, mediaupload.FieldStatus)
+	if m.final_key != nil {
+		fields = append(fields, mediaupload.FieldFinalKey)
 	}
 	if m.expires_at != nil {
 		fields = append(fields, mediaupload.FieldExpiresAt)
@@ -2260,8 +2119,8 @@ func (m *MediaUploadMutation) Field(name string) (ent.Value, bool) {
 		return m.Purpose()
 	case mediaupload.FieldObjectKey:
 		return m.ObjectKey()
-	case mediaupload.FieldStatus:
-		return m.Status()
+	case mediaupload.FieldFinalKey:
+		return m.FinalKey()
 	case mediaupload.FieldExpiresAt:
 		return m.ExpiresAt()
 	}
@@ -2283,8 +2142,8 @@ func (m *MediaUploadMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldPurpose(ctx)
 	case mediaupload.FieldObjectKey:
 		return m.OldObjectKey(ctx)
-	case mediaupload.FieldStatus:
-		return m.OldStatus(ctx)
+	case mediaupload.FieldFinalKey:
+		return m.OldFinalKey(ctx)
 	case mediaupload.FieldExpiresAt:
 		return m.OldExpiresAt(ctx)
 	}
@@ -2331,12 +2190,12 @@ func (m *MediaUploadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetObjectKey(v)
 		return nil
-	case mediaupload.FieldStatus:
-		v, ok := value.(mediaupload.Status)
+	case mediaupload.FieldFinalKey:
+		v, ok := value.(string)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetStatus(v)
+		m.SetFinalKey(v)
 		return nil
 	case mediaupload.FieldExpiresAt:
 		v, ok := value.(time.Time)
@@ -2409,8 +2268,8 @@ func (m *MediaUploadMutation) ResetField(name string) error {
 	case mediaupload.FieldObjectKey:
 		m.ResetObjectKey()
 		return nil
-	case mediaupload.FieldStatus:
-		m.ResetStatus()
+	case mediaupload.FieldFinalKey:
+		m.ResetFinalKey()
 		return nil
 	case mediaupload.FieldExpiresAt:
 		m.ResetExpiresAt()
@@ -2421,12 +2280,9 @@ func (m *MediaUploadMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *MediaUploadMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 1)
 	if m.owner != nil {
 		edges = append(edges, mediaupload.EdgeOwner)
-	}
-	if m.asset != nil {
-		edges = append(edges, mediaupload.EdgeAsset)
 	}
 	return edges
 }
@@ -2439,17 +2295,13 @@ func (m *MediaUploadMutation) AddedIDs(name string) []ent.Value {
 		if id := m.owner; id != nil {
 			return []ent.Value{*id}
 		}
-	case mediaupload.EdgeAsset:
-		if id := m.asset; id != nil {
-			return []ent.Value{*id}
-		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *MediaUploadMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -2461,12 +2313,9 @@ func (m *MediaUploadMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *MediaUploadMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 1)
 	if m.clearedowner {
 		edges = append(edges, mediaupload.EdgeOwner)
-	}
-	if m.clearedasset {
-		edges = append(edges, mediaupload.EdgeAsset)
 	}
 	return edges
 }
@@ -2477,8 +2326,6 @@ func (m *MediaUploadMutation) EdgeCleared(name string) bool {
 	switch name {
 	case mediaupload.EdgeOwner:
 		return m.clearedowner
-	case mediaupload.EdgeAsset:
-		return m.clearedasset
 	}
 	return false
 }
@@ -2490,9 +2337,6 @@ func (m *MediaUploadMutation) ClearEdge(name string) error {
 	case mediaupload.EdgeOwner:
 		m.ClearOwner()
 		return nil
-	case mediaupload.EdgeAsset:
-		m.ClearAsset()
-		return nil
 	}
 	return fmt.Errorf("unknown MediaUpload unique edge %s", name)
 }
@@ -2503,9 +2347,6 @@ func (m *MediaUploadMutation) ResetEdge(name string) error {
 	switch name {
 	case mediaupload.EdgeOwner:
 		m.ResetOwner()
-		return nil
-	case mediaupload.EdgeAsset:
-		m.ResetAsset()
 		return nil
 	}
 	return fmt.Errorf("unknown MediaUpload edge %s", name)

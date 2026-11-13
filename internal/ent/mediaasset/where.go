@@ -71,11 +71,6 @@ func UploadedByUserID(v uuid.UUID) predicate.MediaAsset {
 	return predicate.MediaAsset(sql.FieldEQ(FieldUploadedByUserID, v))
 }
 
-// UploadID applies equality check predicate on the "upload_id" field. It's identical to UploadIDEQ.
-func UploadID(v uuid.UUID) predicate.MediaAsset {
-	return predicate.MediaAsset(sql.FieldEQ(FieldUploadID, v))
-}
-
 // StorageKey applies equality check predicate on the "storage_key" field. It's identical to StorageKeyEQ.
 func StorageKey(v string) predicate.MediaAsset {
 	return predicate.MediaAsset(sql.FieldEQ(FieldStorageKey, v))
@@ -189,26 +184,6 @@ func UploadedByUserIDIn(vs ...uuid.UUID) predicate.MediaAsset {
 // UploadedByUserIDNotIn applies the NotIn predicate on the "uploaded_by_user_id" field.
 func UploadedByUserIDNotIn(vs ...uuid.UUID) predicate.MediaAsset {
 	return predicate.MediaAsset(sql.FieldNotIn(FieldUploadedByUserID, vs...))
-}
-
-// UploadIDEQ applies the EQ predicate on the "upload_id" field.
-func UploadIDEQ(v uuid.UUID) predicate.MediaAsset {
-	return predicate.MediaAsset(sql.FieldEQ(FieldUploadID, v))
-}
-
-// UploadIDNEQ applies the NEQ predicate on the "upload_id" field.
-func UploadIDNEQ(v uuid.UUID) predicate.MediaAsset {
-	return predicate.MediaAsset(sql.FieldNEQ(FieldUploadID, v))
-}
-
-// UploadIDIn applies the In predicate on the "upload_id" field.
-func UploadIDIn(vs ...uuid.UUID) predicate.MediaAsset {
-	return predicate.MediaAsset(sql.FieldIn(FieldUploadID, vs...))
-}
-
-// UploadIDNotIn applies the NotIn predicate on the "upload_id" field.
-func UploadIDNotIn(vs ...uuid.UUID) predicate.MediaAsset {
-	return predicate.MediaAsset(sql.FieldNotIn(FieldUploadID, vs...))
 }
 
 // StorageKeyEQ applies the EQ predicate on the "storage_key" field.
@@ -416,29 +391,6 @@ func HasUploadedBy() predicate.MediaAsset {
 func HasUploadedByWith(preds ...predicate.User) predicate.MediaAsset {
 	return predicate.MediaAsset(func(s *sql.Selector) {
 		step := newUploadedByStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasUpload applies the HasEdge predicate on the "upload" edge.
-func HasUpload() predicate.MediaAsset {
-	return predicate.MediaAsset(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, true, UploadTable, UploadColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasUploadWith applies the HasEdge predicate on the "upload" edge with a given conditions (other predicates).
-func HasUploadWith(preds ...predicate.MediaUpload) predicate.MediaAsset {
-	return predicate.MediaAsset(func(s *sql.Selector) {
-		step := newUploadStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

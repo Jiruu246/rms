@@ -33,10 +33,10 @@ func (s *MediaUploadRepositoryTestSuite) TestCreateAndGetByID() {
 		OwnerID:   user.ID,
 		Purpose:   mediaupload.PurposeMenuItemImage,
 		ObjectKey: "uploads/" + uuid.NewString(),
+		FinalKey:  "media/" + uuid.NewString(),
 		ExpiresAt: time.Now().Add(time.Hour),
 	})
 	s.Require().NoError(err)
-	s.Equal(mediaupload.StatusIssued, created.Status)
 
 	fetched, err := repo.GetByID(s.T().Context(), user.ID, created.ID)
 	s.Require().NoError(err)
@@ -55,6 +55,7 @@ func (s *MediaUploadRepositoryTestSuite) TestCreate_DuplicateObjectKey_Conflict(
 		OwnerID:   user.ID,
 		Purpose:   mediaupload.PurposeMenuItemImage,
 		ObjectKey: key,
+		FinalKey:  "media/" + uuid.NewString(),
 		ExpiresAt: time.Now().Add(time.Hour),
 	})
 	s.Require().NoError(err)
@@ -63,6 +64,7 @@ func (s *MediaUploadRepositoryTestSuite) TestCreate_DuplicateObjectKey_Conflict(
 		OwnerID:   user.ID,
 		Purpose:   mediaupload.PurposeMenuItemImage,
 		ObjectKey: key,
+		FinalKey:  "media/" + uuid.NewString(),
 		ExpiresAt: time.Now().Add(time.Hour),
 	})
 	s.Require().Error(err)
@@ -86,35 +88,38 @@ func (s *MediaUploadRepositoryTestSuite) TestConsume_Success() {
 	upload, err := SetupMediaUpload(s.client, s.T().Context())
 	s.Require().NoError(err)
 
+	finalKey := "media/" + uuid.NewString()
 	repo := repos.NewEntMediaUploadRepository(s.client)
 	asset, err := repo.Consume(s.T().Context(), upload.OwnerID, upload.ID, repos.ConsumeMediaUploadParams{
+		StorageKey:  finalKey,
 		ContentType: "image/png",
 		SizeBytes:   4096,
 	})
 	s.Require().NoError(err)
-	s.Equal(upload.ID, asset.UploadID)
-	s.Equal(upload.ObjectKey, asset.StorageKey)
+	s.Equal(finalKey, asset.StorageKey)
+	s.NotEqual(upload.ObjectKey, asset.StorageKey)
 	s.Equal(upload.OwnerID, asset.UploadedByUserID)
 	s.Equal(int64(4096), asset.SizeBytes)
 
-	updatedUpload, err := s.client.MediaUpload.Get(s.T().Context(), upload.ID)
+	// Consuming deletes the upload row, which is what makes it single-use.
+	exists, err := s.client.MediaUpload.Query().Where(mediaupload.ID(upload.ID)).Exist(s.T().Context())
 	s.Require().NoError(err)
-	s.Equal(mediaupload.StatusConsumed, updatedUpload.Status)
+	s.False(exists)
 }
 
-func (s *MediaUploadRepositoryTestSuite) TestConsume_Twice_Conflict() {
+func (s *MediaUploadRepositoryTestSuite) TestConsume_Twice_NotFound() {
 	upload, err := SetupMediaUpload(s.client, s.T().Context())
 	s.Require().NoError(err)
 
 	repo := repos.NewEntMediaUploadRepository(s.client)
-	params := repos.ConsumeMediaUploadParams{ContentType: "image/png", SizeBytes: 1024}
+	params := repos.ConsumeMediaUploadParams{StorageKey: "media/" + uuid.NewString(), ContentType: "image/png", SizeBytes: 1024}
 
 	_, err = repo.Consume(s.T().Context(), upload.OwnerID, upload.ID, params)
 	s.Require().NoError(err)
 
 	_, err = repo.Consume(s.T().Context(), upload.OwnerID, upload.ID, params)
 	s.Require().Error(err)
-	s.ErrorIs(err, apperr.ErrConflict)
+	s.ErrorIs(err, apperr.ErrNotFound)
 }
 
 func (s *MediaUploadRepositoryTestSuite) TestConsume_WrongOwner_NotFound() {
@@ -126,20 +131,21 @@ func (s *MediaUploadRepositoryTestSuite) TestConsume_WrongOwner_NotFound() {
 
 	repo := repos.NewEntMediaUploadRepository(s.client)
 	_, err = repo.Consume(s.T().Context(), otherUser.ID, upload.ID, repos.ConsumeMediaUploadParams{
+		StorageKey:  "media/" + uuid.NewString(),
 		ContentType: "image/png",
 		SizeBytes:   1024,
 	})
 	s.Require().Error(err)
 	s.ErrorIs(err, apperr.ErrNotFound)
 
-	// The session must still be issued — a failed consume attempt by a
-	// non-owner must not affect its state.
-	unchanged, err := s.client.MediaUpload.Get(s.T().Context(), upload.ID)
+	// The upload must still be pending — a failed consume attempt by a
+	// non-owner must not delete it.
+	exists, err := s.client.MediaUpload.Query().Where(mediaupload.ID(upload.ID)).Exist(s.T().Context())
 	s.Require().NoError(err)
-	s.Equal(mediaupload.StatusIssued, unchanged.Status)
+	s.True(exists)
 }
 
-func (s *MediaUploadRepositoryTestSuite) TestConsume_Expired_Conflict() {
+func (s *MediaUploadRepositoryTestSuite) TestConsume_Expired_NotFound() {
 	user, err := SetupUser(s.client, s.T().Context())
 	s.Require().NoError(err)
 
@@ -147,66 +153,17 @@ func (s *MediaUploadRepositoryTestSuite) TestConsume_Expired_Conflict() {
 		SetOwnerID(user.ID).
 		SetPurpose(mediaupload.PurposeMenuItemImage).
 		SetObjectKey("uploads/" + uuid.NewString()).
+		SetFinalKey("media/" + uuid.NewString()).
 		SetExpiresAt(time.Now().Add(-time.Hour)).
 		Save(s.T().Context())
 	s.Require().NoError(err)
 
 	repo := repos.NewEntMediaUploadRepository(s.client)
 	_, err = repo.Consume(s.T().Context(), user.ID, expired.ID, repos.ConsumeMediaUploadParams{
+		StorageKey:  "media/" + uuid.NewString(),
 		ContentType: "image/png",
 		SizeBytes:   1024,
 	})
-	s.Require().Error(err)
-	s.ErrorIs(err, apperr.ErrConflict)
-}
-
-func (s *MediaUploadRepositoryTestSuite) TestFail_Success() {
-	upload, err := SetupMediaUpload(s.client, s.T().Context())
-	s.Require().NoError(err)
-
-	repo := repos.NewEntMediaUploadRepository(s.client)
-	err = repo.Fail(s.T().Context(), upload.OwnerID, upload.ID)
-	s.Require().NoError(err)
-
-	updated, err := s.client.MediaUpload.Get(s.T().Context(), upload.ID)
-	s.Require().NoError(err)
-	s.Equal(mediaupload.StatusFailed, updated.Status)
-}
-
-func (s *MediaUploadRepositoryTestSuite) TestFail_AlreadyConsumed_Conflict() {
-	upload, err := SetupMediaUpload(s.client, s.T().Context())
-	s.Require().NoError(err)
-
-	repo := repos.NewEntMediaUploadRepository(s.client)
-	_, err = repo.Consume(s.T().Context(), upload.OwnerID, upload.ID, repos.ConsumeMediaUploadParams{
-		ContentType: "image/png",
-		SizeBytes:   1024,
-	})
-	s.Require().NoError(err)
-
-	err = repo.Fail(s.T().Context(), upload.OwnerID, upload.ID)
-	s.Require().Error(err)
-	s.ErrorIs(err, apperr.ErrConflict)
-
-	// A losing Fail attempt must not clobber the already-consumed status.
-	unchanged, err := s.client.MediaUpload.Get(s.T().Context(), upload.ID)
-	s.Require().NoError(err)
-	s.Equal(mediaupload.StatusConsumed, unchanged.Status)
-}
-
-func (s *MediaUploadRepositoryTestSuite) TestFail_WrongOwner_NotFound() {
-	upload, err := SetupMediaUpload(s.client, s.T().Context())
-	s.Require().NoError(err)
-
-	otherUser, err := SetupUser(s.client, s.T().Context())
-	s.Require().NoError(err)
-
-	repo := repos.NewEntMediaUploadRepository(s.client)
-	err = repo.Fail(s.T().Context(), otherUser.ID, upload.ID)
 	s.Require().Error(err)
 	s.ErrorIs(err, apperr.ErrNotFound)
-
-	unchanged, err := s.client.MediaUpload.Get(s.T().Context(), upload.ID)
-	s.Require().NoError(err)
-	s.Equal(mediaupload.StatusIssued, unchanged.Status)
 }

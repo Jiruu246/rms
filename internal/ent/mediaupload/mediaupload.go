@@ -26,14 +26,12 @@ const (
 	FieldPurpose = "purpose"
 	// FieldObjectKey holds the string denoting the object_key field in the database.
 	FieldObjectKey = "object_key"
-	// FieldStatus holds the string denoting the status field in the database.
-	FieldStatus = "status"
+	// FieldFinalKey holds the string denoting the final_key field in the database.
+	FieldFinalKey = "final_key"
 	// FieldExpiresAt holds the string denoting the expires_at field in the database.
 	FieldExpiresAt = "expires_at"
 	// EdgeOwner holds the string denoting the owner edge name in mutations.
 	EdgeOwner = "owner"
-	// EdgeAsset holds the string denoting the asset edge name in mutations.
-	EdgeAsset = "asset"
 	// Table holds the table name of the mediaupload in the database.
 	Table = "media_uploads"
 	// OwnerTable is the table that holds the owner relation/edge.
@@ -43,13 +41,6 @@ const (
 	OwnerInverseTable = "users"
 	// OwnerColumn is the table column denoting the owner relation/edge.
 	OwnerColumn = "owner_id"
-	// AssetTable is the table that holds the asset relation/edge.
-	AssetTable = "media_assets"
-	// AssetInverseTable is the table name for the MediaAsset entity.
-	// It exists in this package in order to avoid circular dependency with the "mediaasset" package.
-	AssetInverseTable = "media_assets"
-	// AssetColumn is the table column denoting the asset relation/edge.
-	AssetColumn = "upload_id"
 )
 
 // Columns holds all SQL columns for mediaupload fields.
@@ -60,7 +51,7 @@ var Columns = []string{
 	FieldOwnerID,
 	FieldPurpose,
 	FieldObjectKey,
-	FieldStatus,
+	FieldFinalKey,
 	FieldExpiresAt,
 }
 
@@ -83,6 +74,8 @@ var (
 	DefaultCreateTime func() time.Time
 	// ObjectKeyValidator is a validator for the "object_key" field. It is called by the builders before save.
 	ObjectKeyValidator func(string) error
+	// FinalKeyValidator is a validator for the "final_key" field. It is called by the builders before save.
+	FinalKeyValidator func(string) error
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
@@ -108,33 +101,6 @@ func PurposeValidator(pu Purpose) error {
 		return nil
 	default:
 		return fmt.Errorf("mediaupload: invalid enum value for purpose field: %q", pu)
-	}
-}
-
-// Status defines the type for the "status" enum field.
-type Status string
-
-// StatusIssued is the default value of the Status enum.
-const DefaultStatus = StatusIssued
-
-// Status values.
-const (
-	StatusIssued   Status = "issued"
-	StatusConsumed Status = "consumed"
-	StatusFailed   Status = "failed"
-)
-
-func (s Status) String() string {
-	return string(s)
-}
-
-// StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
-func StatusValidator(s Status) error {
-	switch s {
-	case StatusIssued, StatusConsumed, StatusFailed:
-		return nil
-	default:
-		return fmt.Errorf("mediaupload: invalid enum value for status field: %q", s)
 	}
 }
 
@@ -171,9 +137,9 @@ func ByObjectKey(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldObjectKey, opts...).ToFunc()
 }
 
-// ByStatus orders the results by the status field.
-func ByStatus(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldStatus, opts...).ToFunc()
+// ByFinalKey orders the results by the final_key field.
+func ByFinalKey(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFinalKey, opts...).ToFunc()
 }
 
 // ByExpiresAt orders the results by the expires_at field.
@@ -187,24 +153,10 @@ func ByOwnerField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newOwnerStep(), sql.OrderByField(field, opts...))
 	}
 }
-
-// ByAssetField orders the results by asset field.
-func ByAssetField(field string, opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newAssetStep(), sql.OrderByField(field, opts...))
-	}
-}
 func newOwnerStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(OwnerInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, OwnerTable, OwnerColumn),
-	)
-}
-func newAssetStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(AssetInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2O, false, AssetTable, AssetColumn),
 	)
 }

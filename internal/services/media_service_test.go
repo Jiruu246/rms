@@ -113,25 +113,12 @@ func (m *MockMediaUploadRepository) Consume(ctx context.Context, ownerID, id uui
 	return args.Get(0).(*ent.MediaAsset), args.Error(1)
 }
 
-func (m *MockMediaUploadRepository) Fail(ctx context.Context, ownerID, id uuid.UUID) error {
-	args := m.Called(ctx, ownerID, id)
-	return args.Error(0)
-}
-
 type MockMediaAssetRepository struct {
 	mock.Mock
 }
 
 func (m *MockMediaAssetRepository) GetByID(ctx context.Context, id uuid.UUID) (*ent.MediaAsset, error) {
 	args := m.Called(ctx, id)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*ent.MediaAsset), args.Error(1)
-}
-
-func (m *MockMediaAssetRepository) GetByUploadID(ctx context.Context, uploadID uuid.UUID) (*ent.MediaAsset, error) {
-	args := m.Called(ctx, uploadID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
@@ -156,9 +143,10 @@ func TestMediaService_CreateUpload(t *testing.T) {
 		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
 
 		uploadID := uuid.New()
-		var storedKey string
+		var storedKey, storedFinalKey string
 		mockUploadRepo.On("Create", mock.Anything, mock.MatchedBy(func(p repos.CreateMediaUploadParams) bool {
 			storedKey = p.ObjectKey
+			storedFinalKey = p.FinalKey
 			return p.OwnerID == actor.UserID &&
 				p.Purpose == mediaupload.PurposeMenuItemImage
 		})).Return(&ent.MediaUpload{ID: uploadID}, nil)
@@ -178,11 +166,18 @@ func TestMediaService_CreateUpload(t *testing.T) {
 			assert.Equal(t, int64(2048), provider.grantReqs[0].SizeBytes)
 		}
 
-		const dir = "media/2026/02/"
+		const prefix = "uploads/"
 		key := result.Upload.ObjectKey
-		assert.True(t, strings.HasPrefix(key, dir), "object key %q should start with %q", key, dir)
-		_, parseErr := uuid.Parse(strings.TrimPrefix(key, dir))
+		assert.True(t, strings.HasPrefix(key, prefix), "object key %q should start with %q", key, prefix)
+		_, parseErr := uuid.Parse(strings.TrimPrefix(key, prefix))
 		assert.NoError(t, parseErr, "object key %q should end with a UUID", key)
+
+		// The final key is decided up front, dated by the upload's creation
+		// time in UTC (08:00 UTC+10 on 1 March is still February in UTC).
+		const finalDir = "media/2026/02/"
+		assert.True(t, strings.HasPrefix(storedFinalKey, finalDir), "final key %q should start with %q", storedFinalKey, finalDir)
+		_, parseErr = uuid.Parse(strings.TrimPrefix(storedFinalKey, finalDir))
+		assert.NoError(t, parseErr, "final key %q should end with a UUID", storedFinalKey)
 
 		assert.False(t, result.ExpiresAt.IsZero())
 		mockUploadRepo.AssertExpectations(t)
@@ -241,18 +236,20 @@ func TestMediaService_CreateUpload(t *testing.T) {
 }
 
 func TestMediaService_ConsumeUpload(t *testing.T) {
-	newIssuedUpload := func(actor authz.Actor, uploadID uuid.UUID, objectKey string) *ent.MediaUpload {
+	newPendingUpload := func(actor authz.Actor, uploadID uuid.UUID, objectKey string) *ent.MediaUpload {
 		return &ent.MediaUpload{
 			ID:        uploadID,
 			OwnerID:   actor.UserID,
 			Purpose:   mediaupload.PurposeMenuItemImage,
 			ObjectKey: objectKey,
-			Status:    mediaupload.StatusIssued,
+			FinalKey:  "media/2026/10/" + uuid.NewString(),
 			ExpiresAt: time.Now().Add(10 * time.Minute),
 		}
 	}
 
-	t.Run("ownership failure", func(t *testing.T) {
+	// A foreign upload and an already-consumed one (its row is deleted on
+	// consume) look the same: GetByID reports not found.
+	t.Run("foreign or already-consumed upload is not found", func(t *testing.T) {
 		actor := authz.Actor{UserID: uuid.New()}
 		uploadID := uuid.New()
 
@@ -276,30 +273,8 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		uploadID := uuid.New()
 		objectKey := "media/" + actor.UserID.String() + "/" + uuid.NewString()
 
-		upload := newIssuedUpload(actor, uploadID, objectKey)
+		upload := newPendingUpload(actor, uploadID, objectKey)
 		upload.ExpiresAt = time.Now().Add(-time.Minute)
-
-		mockUploadRepo := new(MockMediaUploadRepository)
-		mockAssetRepo := new(MockMediaAssetRepository)
-		provider := newFakeStorageProvider()
-		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
-
-		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
-
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "")
-
-		assert.Nil(t, result)
-		assert.ErrorIs(t, err, apperr.ErrConflict)
-		mockUploadRepo.AssertNotCalled(t, "Consume")
-	})
-
-	t.Run("duplicate consumption", func(t *testing.T) {
-		actor := authz.Actor{UserID: uuid.New()}
-		uploadID := uuid.New()
-		objectKey := "media/" + actor.UserID.String() + "/" + uuid.NewString()
-
-		upload := newIssuedUpload(actor, uploadID, objectKey)
-		upload.Status = mediaupload.StatusConsumed
 
 		mockUploadRepo := new(MockMediaUploadRepository)
 		mockAssetRepo := new(MockMediaAssetRepository)
@@ -320,7 +295,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		uploadID := uuid.New()
 		objectKey := "media/" + actor.UserID.String() + "/" + uuid.NewString()
 
-		upload := newIssuedUpload(actor, uploadID, objectKey)
+		upload := newPendingUpload(actor, uploadID, objectKey)
 
 		mockUploadRepo := new(MockMediaUploadRepository)
 		mockAssetRepo := new(MockMediaAssetRepository)
@@ -336,121 +311,12 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		mockUploadRepo.AssertNotCalled(t, "Consume")
 	})
 
-	t.Run("content type mismatch", func(t *testing.T) {
-		actor := authz.Actor{UserID: uuid.New()}
-		uploadID := uuid.New()
-		objectKey := "media/" + actor.UserID.String() + "/" + uuid.NewString()
-
-		upload := newIssuedUpload(actor, uploadID, objectKey)
-
-		mockUploadRepo := new(MockMediaUploadRepository)
-		mockAssetRepo := new(MockMediaAssetRepository)
-		provider := newFakeStorageProvider()
-		provider.putObject(storage.ObjectKey(objectKey), storage.ObjectMetadata{
-			SizeBytes:   2048,
-			ContentType: "application/pdf", // not in menu_item_image's allowed set
-		})
-		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
-
-		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
-		mockUploadRepo.On("Fail", mock.Anything, actor.UserID, uploadID).Return(nil)
-
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "")
-
-		assert.Nil(t, result)
-		assert.ErrorIs(t, err, apperr.ErrInvalid)
-		mockUploadRepo.AssertNotCalled(t, "Consume")
-		mockUploadRepo.AssertExpectations(t)
-		_, stillExists := provider.objects[storage.ObjectKey(objectKey)]
-		assert.False(t, stillExists, "rejected object should have been deleted from storage")
-	})
-
-	t.Run("size exceeds purpose limit", func(t *testing.T) {
-		actor := authz.Actor{UserID: uuid.New()}
-		uploadID := uuid.New()
-		objectKey := "media/" + actor.UserID.String() + "/" + uuid.NewString()
-
-		upload := newIssuedUpload(actor, uploadID, objectKey)
-
-		mockUploadRepo := new(MockMediaUploadRepository)
-		mockAssetRepo := new(MockMediaAssetRepository)
-		provider := newFakeStorageProvider()
-		provider.putObject(storage.ObjectKey(objectKey), storage.ObjectMetadata{
-			SizeBytes:   11 << 20, // menu_item_image caps at 10 MiB
-			ContentType: "image/png",
-		})
-		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
-
-		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
-		mockUploadRepo.On("Fail", mock.Anything, actor.UserID, uploadID).Return(nil)
-
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "")
-
-		assert.Nil(t, result)
-		assert.ErrorIs(t, err, apperr.ErrInvalid)
-		mockUploadRepo.AssertNotCalled(t, "Consume")
-		mockUploadRepo.AssertExpectations(t)
-		_, stillExists := provider.objects[storage.ObjectKey(objectKey)]
-		assert.False(t, stillExists, "rejected object should have been deleted from storage")
-	})
-
-	t.Run("cleanup failures do not mask the validation error", func(t *testing.T) {
-		actor := authz.Actor{UserID: uuid.New()}
-		uploadID := uuid.New()
-		objectKey := "media/" + actor.UserID.String() + "/" + uuid.NewString()
-
-		upload := newIssuedUpload(actor, uploadID, objectKey)
-
-		mockUploadRepo := new(MockMediaUploadRepository)
-		mockAssetRepo := new(MockMediaAssetRepository)
-		provider := newFakeStorageProvider()
-		provider.putObject(storage.ObjectKey(objectKey), storage.ObjectMetadata{
-			SizeBytes:   2048,
-			ContentType: "application/pdf", // upload expects image/png
-		})
-		provider.deleteErr = assert.AnError
-		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
-
-		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
-		mockUploadRepo.On("Fail", mock.Anything, actor.UserID, uploadID).Return(assert.AnError)
-
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "")
-
-		assert.Nil(t, result)
-		assert.ErrorIs(t, err, apperr.ErrInvalid)
-		assert.Contains(t, err.Error(), "content type")
-		mockUploadRepo.AssertExpectations(t)
-	})
-
-	t.Run("previously rejected upload cannot be retried", func(t *testing.T) {
-		actor := authz.Actor{UserID: uuid.New()}
-		uploadID := uuid.New()
-		objectKey := "media/" + actor.UserID.String() + "/" + uuid.NewString()
-
-		upload := newIssuedUpload(actor, uploadID, objectKey)
-		upload.Status = mediaupload.StatusFailed
-
-		mockUploadRepo := new(MockMediaUploadRepository)
-		mockAssetRepo := new(MockMediaAssetRepository)
-		provider := newFakeStorageProvider()
-		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
-
-		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
-
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "")
-
-		assert.Nil(t, result)
-		assert.ErrorIs(t, err, apperr.ErrConflict)
-		mockUploadRepo.AssertNotCalled(t, "Consume")
-		mockUploadRepo.AssertNotCalled(t, "Fail")
-	})
-
 	t.Run("successful consumption", func(t *testing.T) {
 		actor := authz.Actor{UserID: uuid.New()}
 		uploadID := uuid.New()
 		objectKey := "media/" + actor.UserID.String() + "/" + uuid.NewString()
 
-		upload := newIssuedUpload(actor, uploadID, objectKey)
+		upload := newPendingUpload(actor, uploadID, objectKey)
 
 		mockUploadRepo := new(MockMediaUploadRepository)
 		mockAssetRepo := new(MockMediaAssetRepository)
@@ -464,29 +330,77 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
 
 		assetID := uuid.New()
-		expectedAsset := &ent.MediaAsset{
-			ID:               assetID,
-			UploadedByUserID: actor.UserID,
-			UploadID:         uploadID,
-			StorageKey:       objectKey,
-			ContentType:      "image/png",
-			SizeBytes:        2048,
-			Status:           mediaasset.StatusActive,
-		}
-		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, repos.ConsumeMediaUploadParams{
-			ContentType: "image/png",
-			SizeBytes:   2048,
-		}).Return(expectedAsset, nil)
+		var params repos.ConsumeMediaUploadParams
+		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.MatchedBy(func(p repos.ConsumeMediaUploadParams) bool {
+			params = p
+			return true
+		})).Return(&ent.MediaAsset{ID: assetID, Status: mediaasset.StatusActive}, nil)
 
 		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "")
 
 		assert.NoError(t, err)
 		assert.Equal(t, assetID, result.ID)
-		assert.Equal(t, objectKey, result.StorageKey)
-		assert.Equal(t, "image/png", result.ContentType)
-		assert.Equal(t, int64(2048), result.SizeBytes)
+		assert.Equal(t, "image/png", params.ContentType)
+		assert.Equal(t, int64(2048), params.SizeBytes)
 		assert.Equal(t, "active", result.Status)
 		mockUploadRepo.AssertExpectations(t)
+
+		// The asset points at the upload's final key, never at the staging key
+		// the presigned grant can still write to.
+		assert.Equal(t, upload.FinalKey, params.StorageKey)
+		finalMeta, copied := provider.objects[storage.ObjectKey(params.StorageKey)]
+		assert.True(t, copied, "the staging object should have been copied to the final key")
+		assert.Equal(t, "image/png", finalMeta.ContentType)
+
+		// The staging object survives consume, so a caller whose transaction
+		// rolls back can still retry.
+		_, stagingKept := provider.objects[storage.ObjectKey(objectKey)]
+		assert.True(t, stagingKept)
+	})
+
+	// A failed consume leaves its copy at the upload's final key rather than
+	// deleting it: the retry overwrites that same key, so failures never
+	// accumulate copies, and an upload that is never retried is left for the
+	// expired-upload sweep.
+	t.Run("retry after a failed consume reuses the same final key", func(t *testing.T) {
+		actor := authz.Actor{UserID: uuid.New()}
+		uploadID := uuid.New()
+		objectKey := "uploads/" + uuid.NewString()
+
+		upload := newPendingUpload(actor, uploadID, objectKey)
+
+		mockUploadRepo := new(MockMediaUploadRepository)
+		mockAssetRepo := new(MockMediaAssetRepository)
+		provider := newFakeStorageProvider()
+		provider.putObject(storage.ObjectKey(objectKey), storage.ObjectMetadata{
+			SizeBytes:   2048,
+			ContentType: "image/png",
+		})
+		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
+
+		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
+		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.Anything).
+			Return(nil, assert.AnError).Once()
+
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "")
+
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, assert.AnError)
+		_, copyKept := provider.objects[storage.ObjectKey(upload.FinalKey)]
+		assert.True(t, copyKept, "the copy should stay at the final key for a retry or the sweep")
+
+		var params repos.ConsumeMediaUploadParams
+		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.MatchedBy(func(p repos.ConsumeMediaUploadParams) bool {
+			params = p
+			return true
+		})).Return(&ent.MediaAsset{ID: uuid.New(), Status: mediaasset.StatusActive}, nil).Once()
+
+		result, err = service.ConsumeUpload(t.Context(), actor, uploadID, "")
+
+		assert.NoError(t, err)
+		assert.NotNil(t, result)
+		assert.Equal(t, upload.FinalKey, params.StorageKey)
+		assert.Len(t, provider.objects, 2, "only the staging object and the one final copy should exist")
 	})
 
 	t.Run("matching expected purpose succeeds", func(t *testing.T) {
@@ -494,7 +408,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		uploadID := uuid.New()
 		objectKey := "media/" + actor.UserID.String() + "/" + uuid.NewString()
 
-		upload := newIssuedUpload(actor, uploadID, objectKey)
+		upload := newPendingUpload(actor, uploadID, objectKey)
 		upload.Purpose = mediaupload.PurposeRestaurantLogo
 
 		mockUploadRepo := new(MockMediaUploadRepository)
@@ -527,7 +441,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		// this must be rejected without ever consulting the storage
 		// provider, since it's a caller-side mismatch, not anything about
 		// the object itself.
-		upload := newIssuedUpload(actor, uploadID, objectKey)
+		upload := newPendingUpload(actor, uploadID, objectKey)
 
 		mockUploadRepo := new(MockMediaUploadRepository)
 		mockAssetRepo := new(MockMediaAssetRepository)
@@ -541,7 +455,6 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		assert.Nil(t, result)
 		assert.ErrorIs(t, err, apperr.ErrInvalid)
 		mockUploadRepo.AssertNotCalled(t, "Consume")
-		mockUploadRepo.AssertNotCalled(t, "Fail")
 	})
 }
 

@@ -22,8 +22,6 @@ const (
 	FieldCreateTime = "create_time"
 	// FieldUploadedByUserID holds the string denoting the uploaded_by_user_id field in the database.
 	FieldUploadedByUserID = "uploaded_by_user_id"
-	// FieldUploadID holds the string denoting the upload_id field in the database.
-	FieldUploadID = "upload_id"
 	// FieldStorageKey holds the string denoting the storage_key field in the database.
 	FieldStorageKey = "storage_key"
 	// FieldContentType holds the string denoting the content_type field in the database.
@@ -34,8 +32,6 @@ const (
 	FieldStatus = "status"
 	// EdgeUploadedBy holds the string denoting the uploaded_by edge name in mutations.
 	EdgeUploadedBy = "uploaded_by"
-	// EdgeUpload holds the string denoting the upload edge name in mutations.
-	EdgeUpload = "upload"
 	// Table holds the table name of the mediaasset in the database.
 	Table = "media_assets"
 	// UploadedByTable is the table that holds the uploaded_by relation/edge.
@@ -45,13 +41,6 @@ const (
 	UploadedByInverseTable = "users"
 	// UploadedByColumn is the table column denoting the uploaded_by relation/edge.
 	UploadedByColumn = "uploaded_by_user_id"
-	// UploadTable is the table that holds the upload relation/edge.
-	UploadTable = "media_assets"
-	// UploadInverseTable is the table name for the MediaUpload entity.
-	// It exists in this package in order to avoid circular dependency with the "mediaupload" package.
-	UploadInverseTable = "media_uploads"
-	// UploadColumn is the table column denoting the upload relation/edge.
-	UploadColumn = "upload_id"
 )
 
 // Columns holds all SQL columns for mediaasset fields.
@@ -60,7 +49,6 @@ var Columns = []string{
 	FieldUpdateTime,
 	FieldCreateTime,
 	FieldUploadedByUserID,
-	FieldUploadID,
 	FieldStorageKey,
 	FieldContentType,
 	FieldSizeBytes,
@@ -143,11 +131,6 @@ func ByUploadedByUserID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUploadedByUserID, opts...).ToFunc()
 }
 
-// ByUploadID orders the results by the upload_id field.
-func ByUploadID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldUploadID, opts...).ToFunc()
-}
-
 // ByStorageKey orders the results by the storage_key field.
 func ByStorageKey(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldStorageKey, opts...).ToFunc()
@@ -174,24 +157,10 @@ func ByUploadedByField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newUploadedByStep(), sql.OrderByField(field, opts...))
 	}
 }
-
-// ByUploadField orders the results by upload field.
-func ByUploadField(field string, opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newUploadStep(), sql.OrderByField(field, opts...))
-	}
-}
 func newUploadedByStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(UploadedByInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, UploadedByTable, UploadedByColumn),
-	)
-}
-func newUploadStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(UploadInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2O, true, UploadTable, UploadColumn),
 	)
 }

@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/Jiruu246/rms/internal/apperr"
-	"github.com/Jiruu246/rms/internal/ent"
 	"github.com/Jiruu246/rms/internal/repos"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/suite"
@@ -21,7 +20,7 @@ func TestMediaAssetRepositoryTestSuite(t *testing.T) {
 	suite.Run(t, new(MediaAssetRepositoryTestSuite))
 }
 
-func (s *MediaAssetRepositoryTestSuite) TestGetByIDAndGetByUploadID() {
+func (s *MediaAssetRepositoryTestSuite) TestGetByID() {
 	asset, err := SetupMediaAsset(s.client, s.T().Context())
 	s.Require().NoError(err)
 
@@ -30,10 +29,6 @@ func (s *MediaAssetRepositoryTestSuite) TestGetByIDAndGetByUploadID() {
 	byID, err := repo.GetByID(s.T().Context(), asset.ID)
 	s.Require().NoError(err)
 	s.Equal(asset.StorageKey, byID.StorageKey)
-
-	byUpload, err := repo.GetByUploadID(s.T().Context(), asset.UploadID)
-	s.Require().NoError(err)
-	s.Equal(asset.ID, byUpload.ID)
 }
 
 func (s *MediaAssetRepositoryTestSuite) TestGetByID_NotFound() {
@@ -72,33 +67,4 @@ func (s *MediaAssetRepositoryTestSuite) TestDelete_AlreadyDeleted_NotFound() {
 	err = repo.Delete(s.T().Context(), asset.ID)
 	s.Require().Error(err)
 	s.ErrorIs(err, apperr.ErrNotFound)
-}
-
-// TestUploadIDUniqueConstraint verifies the DB-level guard directly: even
-// bypassing MediaUploadRepository.Consume (which never issues a second
-// insert for the same upload because the status check happens first), the
-// unique index on upload_id independently rejects a second media_assets row
-// referencing the same upload.
-func (s *MediaAssetRepositoryTestSuite) TestUploadIDUniqueConstraint() {
-	upload, err := SetupMediaUpload(s.client, s.T().Context())
-	s.Require().NoError(err)
-
-	_, err = s.client.MediaAsset.Create().
-		SetUploadedByUserID(upload.OwnerID).
-		SetUploadID(upload.ID).
-		SetStorageKey(upload.ObjectKey).
-		SetContentType("image/png").
-		SetSizeBytes(1024).
-		Save(s.T().Context())
-	s.Require().NoError(err)
-
-	_, err = s.client.MediaAsset.Create().
-		SetUploadedByUserID(upload.OwnerID).
-		SetUploadID(upload.ID).
-		SetStorageKey("uploads/"+upload.ID.String()+"-duplicate").
-		SetContentType("image/png").
-		SetSizeBytes(1024).
-		Save(s.T().Context())
-	s.Require().Error(err)
-	s.True(ent.IsConstraintError(err))
 }

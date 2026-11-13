@@ -33,10 +33,6 @@ func (MediaAsset) Fields() []ent.Field {
 		field.UUID("uploaded_by_user_id", uuid.UUID{}).
 			Immutable().
 			Comment("User who performed the upload; provenance only, not an ACL"),
-		field.UUID("upload_id", uuid.UUID{}).
-			Immutable().
-			Unique().
-			Comment("The media upload session that produced this asset; at most one asset per session"),
 		field.String("storage_key").
 			NotEmpty().
 			MaxLen(1024).
@@ -64,12 +60,6 @@ func (MediaAsset) Edges() []ent.Edge {
 			Required().
 			Immutable().
 			Field("uploaded_by_user_id"),
-		edge.From("upload", MediaUpload.Type).
-			Ref("asset").
-			Unique().
-			Required().
-			Immutable().
-			Field("upload_id"),
 	}
 }
 

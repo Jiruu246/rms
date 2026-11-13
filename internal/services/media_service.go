@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"sort"
 	"time"
 
@@ -17,6 +16,11 @@ import (
 	"github.com/Jiruu246/rms/internal/ent/mediaupload"
 	"github.com/Jiruu246/rms/internal/repos"
 	"github.com/Jiruu246/rms/pkg/storage"
+)
+
+const (
+	stagingKeyPrefix = "uploads"
+	mediaKeyPrefix   = "media"
 )
 
 // uploadConstraints is the per-purpose policy a requested upload is checked
@@ -88,6 +92,16 @@ type MediaService interface {
 	DeleteMedia(ctx context.Context, actor authz.Actor, mediaID uuid.UUID) error
 }
 
+// preparedUpload is an upload that has been validated and whose object has
+// been copied to its final key, but that has not been written to the
+// database yet.
+type preparedUpload struct {
+	uploadID    uuid.UUID
+	finalKey    storage.ObjectKey
+	contentType string
+	sizeBytes   int64
+}
+
 type mediaService struct {
 	uploadRepo        repos.MediaUploadRepository
 	assetRepo         repos.MediaAssetRepository
@@ -121,8 +135,9 @@ func (s *mediaService) CreateUpload(ctx context.Context, actor authz.Actor, purp
 		return nil, err
 	}
 
+	key := storage.ObjectKey(fmt.Sprintf("%s/%s", stagingKeyPrefix, uuid.New()))
 	createdTime = createdTime.UTC()
-	key := storage.ObjectKey(fmt.Sprintf("media/%04d/%02d/%s", createdTime.Year(), createdTime.Month(), uuid.New()))
+	finalKey := storage.ObjectKey(fmt.Sprintf("%s/%04d/%02d/%s", mediaKeyPrefix, createdTime.Year(), createdTime.Month(), uuid.New()))
 
 	grantReq := storage.UploadRequest{
 		Key:         key,
@@ -139,6 +154,7 @@ func (s *mediaService) CreateUpload(ctx context.Context, actor authz.Actor, purp
 		OwnerID:   actor.UserID,
 		Purpose:   purpose,
 		ObjectKey: string(key),
+		FinalKey:  string(finalKey),
 		ExpiresAt: grant.ExpiresAt,
 	})
 	if err != nil {
@@ -166,7 +182,36 @@ func (s *mediaService) resolveConstraints(purpose mediaupload.Purpose) (uploadCo
 	return constraints, nil
 }
 
+// ConsumeUpload turns a completed upload into a MediaAsset stored under the
+// upload's final key.
 func (s *mediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose) (*dto.MediaAsset, error) {
+	prepared, err := s.prepareUpload(ctx, actor, uploadID, expectedPurpose)
+	if err != nil {
+		return nil, err
+	}
+
+	asset, err := repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*ent.MediaAsset, error) {
+		return s.uploadRepo.Consume(ctx, actor.UserID, prepared.uploadID, repos.ConsumeMediaUploadParams{
+			StorageKey:  string(prepared.finalKey),
+			ContentType: prepared.contentType,
+			SizeBytes:   prepared.sizeBytes,
+		})
+	})
+	if err != nil {
+		// The copy is deliberately not deleted here. The rollback restored the
+		// upload row, which records the copy's key: a retry overwrites that same
+		// object, and if the upload is never retried, the expired-upload sweep
+		// deletes it. Deleting here instead would race a concurrent consume of
+		// the same upload that committed while this one failed.
+		return nil, err
+	}
+
+	return dto.NewMediaAsset(asset), nil
+}
+
+// prepareUpload does the storage-provider half of consuming an upload: it
+// checks the staged object exists and copies it to its final key.
+func (s *mediaService) prepareUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose) (*preparedUpload, error) {
 	upload, err := s.uploadRepo.GetByID(ctx, actor.UserID, uploadID)
 	if err != nil {
 		return nil, err
@@ -176,47 +221,42 @@ func (s *mediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, upl
 		return nil, err
 	}
 
-	obj, err := s.provider.StatObject(ctx, storage.ObjectKey(upload.ObjectKey))
+	stagedObj, err := s.provider.StatObject(ctx, storage.ObjectKey(upload.ObjectKey))
 	if err != nil {
 		if errors.Is(err, apperr.ErrNotFound) {
 			return nil, apperr.Conflict("no object has been uploaded for media upload %s", uploadID)
 		}
 		return nil, err
 	}
-	if obj.Key != storage.ObjectKey(upload.ObjectKey) {
-		return nil, fmt.Errorf("media service: storage provider returned object for key %q, expected %q", obj.Key, upload.ObjectKey)
+	if stagedObj.Key != storage.ObjectKey(upload.ObjectKey) {
+		return nil, fmt.Errorf("media service: storage provider returned object for key %q, expected %q", stagedObj.Key, upload.ObjectKey)
 	}
 
-	if err := s.validateUploadedObject(upload, obj.Metadata); err != nil {
-		s.rejectUpload(ctx, actor.UserID, uploadID, obj.Key)
+	finalKey := storage.ObjectKey(upload.FinalKey)
+	if err := s.finalizeObject(ctx, uploadID, stagedObj.Key, finalKey); err != nil {
 		return nil, err
 	}
 
-	asset, err := repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*ent.MediaAsset, error) {
-		return s.uploadRepo.Consume(ctx, actor.UserID, uploadID, repos.ConsumeMediaUploadParams{
-			ContentType: obj.Metadata.ContentType,
-			SizeBytes:   obj.Metadata.SizeBytes,
-		})
-	})
-	if err != nil {
-		return nil, err
-	}
+	return &preparedUpload{
+		uploadID:    uploadID,
+		finalKey:    finalKey,
+		contentType: stagedObj.Metadata.ContentType,
+		sizeBytes:   stagedObj.Metadata.SizeBytes,
+	}, nil
+}
 
-	return dto.NewMediaAsset(asset), nil
+// finalizeObject copies the staging object to the upload's final key.
+func (s *mediaService) finalizeObject(ctx context.Context, uploadID uuid.UUID, staged, finalKey storage.ObjectKey) error {
+	if err := s.provider.CopyObject(ctx, staged, finalKey); err != nil {
+		if errors.Is(err, apperr.ErrNotFound) {
+			return apperr.Conflict("no object has been uploaded for media upload %s", uploadID)
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *mediaService) validateConsumedUpload(upload *ent.MediaUpload, expectedPurpose mediaupload.Purpose) error {
-	switch upload.Status {
-	case mediaupload.StatusIssued:
-		// good to go
-	case mediaupload.StatusFailed:
-		return apperr.Conflict("media upload %s was rejected and cannot be consumed; request a new upload", upload.ID)
-	case mediaupload.StatusConsumed:
-		return apperr.Conflict("media upload %s has already been consumed", upload.ID)
-	default:
-		return apperr.Invalid("media upload %s has unexpected status %q", upload.ID, upload.Status)
-	}
-
 	if !upload.ExpiresAt.After(time.Now()) {
 		return apperr.Conflict("media upload %s has expired", upload.ID)
 	}
@@ -226,32 +266,6 @@ func (s *mediaService) validateConsumedUpload(upload *ent.MediaUpload, expectedP
 	}
 
 	return nil
-}
-
-func (s *mediaService) validateUploadedObject(upload *ent.MediaUpload, actual storage.ObjectMetadata) error {
-	constraints := purposeConstraints[upload.Purpose]
-	if actual.SizeBytes <= 0 || actual.SizeBytes > constraints.MaxSizeBytes {
-		return apperr.Invalid("uploaded object size %d exceeds allowed %d bytes", actual.SizeBytes, constraints.MaxSizeBytes)
-	}
-	if _, ok := constraints.AllowedContentTypes[actual.ContentType]; !ok {
-		return apperr.Invalid("uploaded object content type %q is not allowed for this upload purpose", actual.ContentType)
-	}
-	return nil
-}
-
-func (s *mediaService) rejectUpload(ctx context.Context, ownerID, uploadID uuid.UUID, key storage.ObjectKey) {
-	if err := s.provider.DeleteObject(ctx, key); err != nil {
-		//TODO: Using outbox pattern to delete the object
-		log.Printf("media service: failed to delete rejected object %q for upload %s: %v", key, uploadID, err)
-	}
-	// This is use the same transaction as the upload consumption, so if it fails the upload will remain in "issued" state and can be retried. This is a risk,\
-	//  but I think it's acceptable
-	if err := s.uploadRepo.Fail(ctx, ownerID, uploadID); err != nil {
-		// Similar with the above
-		// Risk: if we failed then the upload session will remain in the "issued" state and can be retried
-		// I think it's fine, we can just treat it as an app error and would require the user to retry
-		log.Printf("media service: failed to mark upload %s failed: %v", uploadID, err)
-	}
 }
 
 func (s *mediaService) DeleteMedia(ctx context.Context, _ authz.Actor, mediaID uuid.UUID) error {

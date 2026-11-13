@@ -12,7 +12,6 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/Jiruu246/rms/internal/ent/mediaasset"
-	"github.com/Jiruu246/rms/internal/ent/mediaupload"
 	"github.com/Jiruu246/rms/internal/ent/predicate"
 	"github.com/Jiruu246/rms/internal/ent/user"
 	"github.com/google/uuid"
@@ -26,7 +25,6 @@ type MediaAssetQuery struct {
 	inters         []Interceptor
 	predicates     []predicate.MediaAsset
 	withUploadedBy *UserQuery
-	withUpload     *MediaUploadQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -78,28 +76,6 @@ func (_q *MediaAssetQuery) QueryUploadedBy() *UserQuery {
 			sqlgraph.From(mediaasset.Table, mediaasset.FieldID, selector),
 			sqlgraph.To(user.Table, user.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, mediaasset.UploadedByTable, mediaasset.UploadedByColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryUpload chains the current query on the "upload" edge.
-func (_q *MediaAssetQuery) QueryUpload() *MediaUploadQuery {
-	query := (&MediaUploadClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(mediaasset.Table, mediaasset.FieldID, selector),
-			sqlgraph.To(mediaupload.Table, mediaupload.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, true, mediaasset.UploadTable, mediaasset.UploadColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -300,7 +276,6 @@ func (_q *MediaAssetQuery) Clone() *MediaAssetQuery {
 		inters:         append([]Interceptor{}, _q.inters...),
 		predicates:     append([]predicate.MediaAsset{}, _q.predicates...),
 		withUploadedBy: _q.withUploadedBy.Clone(),
-		withUpload:     _q.withUpload.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -315,17 +290,6 @@ func (_q *MediaAssetQuery) WithUploadedBy(opts ...func(*UserQuery)) *MediaAssetQ
 		opt(query)
 	}
 	_q.withUploadedBy = query
-	return _q
-}
-
-// WithUpload tells the query-builder to eager-load the nodes that are connected to
-// the "upload" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *MediaAssetQuery) WithUpload(opts ...func(*MediaUploadQuery)) *MediaAssetQuery {
-	query := (&MediaUploadClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withUpload = query
 	return _q
 }
 
@@ -407,9 +371,8 @@ func (_q *MediaAssetQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*M
 	var (
 		nodes       = []*MediaAsset{}
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [1]bool{
 			_q.withUploadedBy != nil,
-			_q.withUpload != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -433,12 +396,6 @@ func (_q *MediaAssetQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*M
 	if query := _q.withUploadedBy; query != nil {
 		if err := _q.loadUploadedBy(ctx, query, nodes, nil,
 			func(n *MediaAsset, e *User) { n.Edges.UploadedBy = e }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withUpload; query != nil {
-		if err := _q.loadUpload(ctx, query, nodes, nil,
-			func(n *MediaAsset, e *MediaUpload) { n.Edges.Upload = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -474,35 +431,6 @@ func (_q *MediaAssetQuery) loadUploadedBy(ctx context.Context, query *UserQuery,
 	}
 	return nil
 }
-func (_q *MediaAssetQuery) loadUpload(ctx context.Context, query *MediaUploadQuery, nodes []*MediaAsset, init func(*MediaAsset), assign func(*MediaAsset, *MediaUpload)) error {
-	ids := make([]uuid.UUID, 0, len(nodes))
-	nodeids := make(map[uuid.UUID][]*MediaAsset)
-	for i := range nodes {
-		fk := nodes[i].UploadID
-		if _, ok := nodeids[fk]; !ok {
-			ids = append(ids, fk)
-		}
-		nodeids[fk] = append(nodeids[fk], nodes[i])
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	query.Where(mediaupload.IDIn(ids...))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		nodes, ok := nodeids[n.ID]
-		if !ok {
-			return fmt.Errorf(`unexpected foreign-key "upload_id" returned %v`, n.ID)
-		}
-		for i := range nodes {
-			assign(nodes[i], n)
-		}
-	}
-	return nil
-}
 
 func (_q *MediaAssetQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
@@ -531,9 +459,6 @@ func (_q *MediaAssetQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withUploadedBy != nil {
 			_spec.Node.AddColumnOnce(mediaasset.FieldUploadedByUserID)
-		}
-		if _q.withUpload != nil {
-			_spec.Node.AddColumnOnce(mediaasset.FieldUploadID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

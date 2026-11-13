@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -261,7 +262,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).
 			Return(nil, apperr.NotFound("media upload %s", uploadID))
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "")
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", nil)
 
 		assert.Nil(t, result)
 		assert.ErrorIs(t, err, apperr.ErrNotFound)
@@ -283,7 +284,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 
 		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "")
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", nil)
 
 		assert.Nil(t, result)
 		assert.ErrorIs(t, err, apperr.ErrConflict)
@@ -304,7 +305,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 
 		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "")
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", nil)
 
 		assert.Nil(t, result)
 		assert.ErrorIs(t, err, apperr.ErrConflict)
@@ -336,7 +337,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 			return true
 		})).Return(&ent.MediaAsset{ID: assetID, Status: mediaasset.StatusActive}, nil)
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "")
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", nil)
 
 		assert.NoError(t, err)
 		assert.Equal(t, assetID, result.ID)
@@ -382,7 +383,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.Anything).
 			Return(nil, assert.AnError).Once()
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "")
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", nil)
 
 		assert.Nil(t, result)
 		assert.ErrorIs(t, err, assert.AnError)
@@ -395,12 +396,79 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 			return true
 		})).Return(&ent.MediaAsset{ID: uuid.New(), Status: mediaasset.StatusActive}, nil).Once()
 
-		result, err = service.ConsumeUpload(t.Context(), actor, uploadID, "")
+		result, err = service.ConsumeUpload(t.Context(), actor, uploadID, "", nil)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, upload.FinalKey, params.StorageKey)
 		assert.Len(t, provider.objects, 2, "only the staging object and the one final copy should exist")
+	})
+
+	t.Run("attach receives the created asset", func(t *testing.T) {
+		actor := authz.Actor{UserID: uuid.New()}
+		uploadID := uuid.New()
+		objectKey := "uploads/" + uuid.NewString()
+
+		upload := newPendingUpload(actor, uploadID, objectKey)
+
+		mockUploadRepo := new(MockMediaUploadRepository)
+		mockAssetRepo := new(MockMediaAssetRepository)
+		provider := newFakeStorageProvider()
+		provider.putObject(storage.ObjectKey(objectKey), storage.ObjectMetadata{
+			SizeBytes:   2048,
+			ContentType: "image/png",
+		})
+		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
+
+		assetID := uuid.New()
+		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
+		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.Anything).
+			Return(&ent.MediaAsset{ID: assetID, Status: mediaasset.StatusActive}, nil)
+
+		var attached *dto.MediaAsset
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(_ context.Context, asset *dto.MediaAsset) error {
+			attached = asset
+			return nil
+		})
+
+		assert.NoError(t, err)
+		assert.Equal(t, assetID, result.ID)
+		if assert.NotNil(t, attached) {
+			assert.Equal(t, assetID, attached.ID)
+		}
+	})
+
+	t.Run("attach failure fails the consume and keeps the copy for a retry", func(t *testing.T) {
+		actor := authz.Actor{UserID: uuid.New()}
+		uploadID := uuid.New()
+		objectKey := "uploads/" + uuid.NewString()
+
+		upload := newPendingUpload(actor, uploadID, objectKey)
+
+		mockUploadRepo := new(MockMediaUploadRepository)
+		mockAssetRepo := new(MockMediaAssetRepository)
+		provider := newFakeStorageProvider()
+		provider.putObject(storage.ObjectKey(objectKey), storage.ObjectMetadata{
+			SizeBytes:   2048,
+			ContentType: "image/png",
+		})
+		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
+
+		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
+		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.Anything).
+			Return(&ent.MediaAsset{ID: uuid.New(), Status: mediaasset.StatusActive}, nil)
+
+		attachErr := errors.New("attach failed")
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(context.Context, *dto.MediaAsset) error {
+			return attachErr
+		})
+
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, attachErr)
+		_, stagingKept := provider.objects[storage.ObjectKey(objectKey)]
+		assert.True(t, stagingKept)
+		_, copyKept := provider.objects[storage.ObjectKey(upload.FinalKey)]
+		assert.True(t, copyKept)
 	})
 
 	t.Run("matching expected purpose succeeds", func(t *testing.T) {
@@ -424,7 +492,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.Anything).
 			Return(&ent.MediaAsset{ID: uuid.New(), Status: mediaasset.StatusActive}, nil)
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, mediaupload.PurposeRestaurantLogo)
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, mediaupload.PurposeRestaurantLogo, nil)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, result)
@@ -450,7 +518,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 
 		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, mediaupload.PurposeRestaurantLogo)
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, mediaupload.PurposeRestaurantLogo, nil)
 
 		assert.Nil(t, result)
 		assert.ErrorIs(t, err, apperr.ErrInvalid)

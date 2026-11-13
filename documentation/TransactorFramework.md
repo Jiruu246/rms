@@ -58,6 +58,24 @@ Concretely:
 4. **One shared client/DB only.** This only works for in-process calls
    sharing one Ent client / database connection. It cannot span separate
    services over the network or separate databases.
+5. **No external side effects inside `WithinTx`.** Network, storage, email —
+   anything that isn't a DB write through this client — runs before the
+   transaction opens or after it finishes, never inside the closure. A
+   transaction held open across a network round trip pins a pooled
+   connection (and any row locks it took) for as long as the remote end
+   takes to answer, and the side effect can't be rolled back anyway.
+6. **A nested `WithinTx` is not the commit point.** When it runs inline, its
+   return only means "my part succeeded", not "committed". Code that reacts
+   to the outcome of a `WithinTx` — compensating deletes, publishing events —
+   is only correct at the outermost boundary; nested inside a caller's
+   transaction, it runs before the real commit and misses a later rollback.
+7. **Don't wrap a transaction around a call you can't see into.** To decide
+   that another service's method belongs inside your `WithinTx`, you have to
+   know it only does DB work — rule 5 — which defeats it being a black box.
+   When a caller needs its own write to commit atomically with another
+   service's, the other service owns the transaction and takes the caller's
+   write as a callback, run inside it. See "A service that owns the
+   transaction" below.
 
 ## Sample usage
 
@@ -159,3 +177,55 @@ it would silently run in its own separate transaction — a failure there
 would no longer roll back the order. This is the one failure mode the
 "context propagation is mandatory" rule in the behavior contract above
 exists to prevent.
+
+**A service that owns the transaction.** `MediaService.ConsumeUpload` has to
+call the storage provider (stat + copy) before it can create a `MediaAsset`,
+so per rule 5 it can't run inside a caller's transaction. Instead it does its
+storage work first, then opens the transaction itself and runs the caller's
+write inside it through an `attach` callback:
+
+```go
+func (s *mediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose, attach AttachMediaFunc) (*dto.MediaAsset, error) {
+	prepared, err := s.prepareUpload(ctx, actor, uploadID, expectedPurpose) // network calls, no tx
+	if err != nil {
+		return nil, err
+	}
+
+	asset, err := repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*dto.MediaAsset, error) {
+		// ... uploadRepo.Consume ...
+		if attach != nil {
+			if err := attach(ctx, asset); err != nil {
+				return nil, err
+			}
+		}
+		return asset, nil
+	})
+	if err != nil {
+		// Outermost boundary (rule 6), so the rollback is real: safe to
+		// compensate for the storage side effect here.
+		_ = s.provider.DeleteObject(ctx, prepared.finalKey)
+		return nil, err
+	}
+	return asset, nil
+}
+```
+
+The caller passes its write in and opens no transaction of its own, so it
+stays unaware of storage entirely:
+
+```go
+var restaurant *dto.Restaurant
+_, err = s.mediaService.ConsumeUpload(ctx, actor, uploadID, purpose, func(ctx context.Context, asset *dto.MediaAsset) error {
+	var err error
+	restaurant, err = s.repo.SetImage(ctx, &dto.SetRestaurantImageData{
+		RestaurantID: id,
+		Slot:         slot,
+		MediaAssetID: asset.ID,
+	})
+	return err
+})
+```
+
+Because `ConsumeUpload` makes network calls, it must never itself be called
+inside a `WithinTx` — that would put those calls back inside a transaction
+and turn its rollback cleanup into a nested, premature one (rule 6).

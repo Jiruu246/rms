@@ -88,9 +88,15 @@ var purposeConstraints = map[mediaupload.Purpose]uploadConstraints{
 
 type MediaService interface {
 	CreateUpload(ctx context.Context, actor authz.Actor, purpose mediaupload.Purpose, req *dto.CreateUploadRequest, now time.Time) (*dto.CreateUploadResult, error)
-	ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose) (*dto.MediaAsset, error)
+	ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose, attach AttachMediaFunc) (*dto.MediaAsset, error)
 	DeleteMedia(ctx context.Context, actor authz.Actor, mediaID uuid.UUID) error
 }
+
+// AttachMediaFunc is the caller's write that references a newly created
+// asset (e.g. pointing a restaurant's logo column at it). ConsumeUpload runs
+// it inside the same transaction that creates the asset, so either both
+// commit or neither does.
+type AttachMediaFunc func(ctx context.Context, asset *dto.MediaAsset) error
 
 // preparedUpload is an upload that has been validated and whose object has
 // been copied to its final key, but that has not been written to the
@@ -182,20 +188,33 @@ func (s *mediaService) resolveConstraints(purpose mediaupload.Purpose) (uploadCo
 	return constraints, nil
 }
 
-// ConsumeUpload turns a completed upload into a MediaAsset stored under the
-// upload's final key.
-func (s *mediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose) (*dto.MediaAsset, error) {
+// ConsumeUpload turns a completed upload into a MediaAsset and hands it to
+// attach, all in one transaction. Storage calls happen before that
+// transaction opens, so ConsumeUpload must not itself be called inside one.
+// attach may be nil when the caller has nothing to write alongside the asset.
+func (s *mediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose, attach AttachMediaFunc) (*dto.MediaAsset, error) {
 	prepared, err := s.prepareUpload(ctx, actor, uploadID, expectedPurpose)
 	if err != nil {
 		return nil, err
 	}
 
-	asset, err := repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*ent.MediaAsset, error) {
-		return s.uploadRepo.Consume(ctx, actor.UserID, prepared.uploadID, repos.ConsumeMediaUploadParams{
+	asset, err := repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*dto.MediaAsset, error) {
+		created, err := s.uploadRepo.Consume(ctx, actor.UserID, prepared.uploadID, repos.ConsumeMediaUploadParams{
 			StorageKey:  string(prepared.finalKey),
 			ContentType: prepared.contentType,
 			SizeBytes:   prepared.sizeBytes,
 		})
+		if err != nil {
+			return nil, err
+		}
+
+		asset := dto.NewMediaAsset(created)
+		if attach != nil {
+			if err := attach(ctx, asset); err != nil {
+				return nil, err
+			}
+		}
+		return asset, nil
 	})
 	if err != nil {
 		// The copy is deliberately not deleted here. The rollback restored the
@@ -206,7 +225,7 @@ func (s *mediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, upl
 		return nil, err
 	}
 
-	return dto.NewMediaAsset(asset), nil
+	return asset, nil
 }
 
 // prepareUpload does the storage-provider half of consuming an upload: it

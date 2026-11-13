@@ -90,12 +90,20 @@ func (m *MockMediaService) CreateUpload(ctx context.Context, actor authz.Actor, 
 	return args.Get(0).(*dto.CreateUploadResult), args.Error(1)
 }
 
-func (m *MockMediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose) (*dto.MediaAsset, error) {
+// ConsumeUpload mirrors the real contract: on success it hands the asset to
+// attach and fails with attach's error, so callers' attach logic is exercised.
+func (m *MockMediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose, attach AttachMediaFunc) (*dto.MediaAsset, error) {
 	args := m.Called(ctx, actor, uploadID, expectedPurpose)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(*dto.MediaAsset), args.Error(1)
+	asset := args.Get(0).(*dto.MediaAsset)
+	if attach != nil {
+		if err := attach(ctx, asset); err != nil {
+			return nil, err
+		}
+	}
+	return asset, args.Error(1)
 }
 
 func (m *MockMediaService) DeleteMedia(ctx context.Context, actor authz.Actor, mediaID uuid.UUID) error {

@@ -105,14 +105,10 @@ func (s *restaurantService) UpdateImage(ctx context.Context, actor authz.Actor, 
 		return nil, err
 	}
 
-	return repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*dto.Restaurant, error) {
-		//TODO: design a clean up job to clean up orphaned media assets that are no longer referenced by any restaurant image slot.
-		// make it media service's responsibility to clean up orphaned media assets after a new assets replace
-		asset, err := s.mediaService.ConsumeUpload(ctx, actor, uploadID, purpose)
-		if err != nil {
-			return nil, err
-		}
-
+	//TODO: design a clean up job to clean up orphaned media assets that are no longer referenced by any restaurant image slot.
+	// make it media service's responsibility to clean up orphaned media assets after a new assets replace
+	var restaurant *dto.Restaurant
+	_, err = s.mediaService.ConsumeUpload(ctx, actor, uploadID, purpose, func(ctx context.Context, asset *dto.MediaAsset) error {
 		// Whatever asset (if any) was previously in this slot is deliberately
 		// left completely alone from here on — not soft-deleted, not touched
 		// in storage. Once SetImage below repoints the column at the new
@@ -120,12 +116,18 @@ func (s *restaurantService) UpdateImage(ctx context.Context, actor authz.Actor, 
 		// (and its R2 object) nothing references anymore. Reconciling
 		// orphaned assets is deferred to a later iteration — see
 		// documentation/MediaUploadFramework.md.
-		return s.repo.SetImage(ctx, &dto.SetRestaurantImageData{
+		var err error
+		restaurant, err = s.repo.SetImage(ctx, &dto.SetRestaurantImageData{
 			RestaurantID: id,
 			Slot:         slot,
 			MediaAssetID: asset.ID,
 		})
+		return err
 	})
+	if err != nil {
+		return nil, err
+	}
+	return restaurant, nil
 }
 
 func (s *restaurantService) ClearImage(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot) (*dto.Restaurant, error) {

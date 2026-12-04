@@ -602,6 +602,28 @@ atomically (see Flow 4). It remains on `MediaService`'s interface for a
 future direct client-facing route or other caller that needs to delete a
 `MediaAsset` outright.
 
+## Edge cases and error handling
+
+What happens at each point the upload flow can go off the happy path. The
+details live in the flows above; this is the index.
+
+| Scenario | What happens |
+|----------|--------------|
+| Declared `content_type`/`size_bytes` outside the purpose's policy | `CreateUpload` rejects with 400; no grant, no row (Flow 1). |
+| Client never uses the presigned URL | The `media_uploads` row stays past `expires_at`; consume is refused (409 from the expiry check, or 404 if it expires mid-consume). The row is clutter until the expired-upload sweep exists (see "Deferred / not yet done"). |
+| PUT with a different Content-Type or size than declared | R2 refuses it (403) because both are signed into the URL; nothing is stored. A consume then returns 409 "no object has been uploaded". The client can PUT again correctly while the URL is valid, or request a new upload. |
+| PUT with the declared Content-Type and size but bytes that aren't that type | **Not caught.** R2 checks only the headers and the server never reads the bytes, so the asset is created. See "No content verification" under "Deferred / not yet done". |
+| Consume called before anything was uploaded | `StatObject` finds nothing; 409. The upload stays pending and can be consumed once the PUT lands. |
+| Upload consumed against the wrong purpose (e.g. a logo upload into the cover slot) | 400, before any storage call (Flow 3b). |
+| Someone other than the owner consumes the upload | 404, indistinguishable from an unknown upload. |
+| Consume called twice | The first consume deletes the row, so the second gets 404. |
+| Two consumes race | Both copy to the same `final_key`; only one conditional `DELETE` matches the row, the other gets 404 and rolls back. See the accepted overwrite edge case under "Failed consumes and retries". |
+| Consume fails after the copy (DB error, `attach` error) | The transaction rolls back and the row comes back; the copy stays at `final_key`. A retry overwrites the same key. If never retried, the copy waits for the sweep (Flow 3, "Failed consumes and retries"). |
+| Client PUTs to the staging key again after consuming | Allowed until the grant expires, but harmless: the asset is a separate copy under `media/` (see "Why the asset never points at the upload's own key"). |
+| Uploaded but never consumed | The row behaves as in the unused-URL case; the staging object is removed by the `uploads/` lifecycle rule, if the bucket has one. |
+| Successfully consumed | The upload row is deleted. The staging object is left behind for the lifecycle rule. |
+| Restaurant image replaced or cleared | The previous asset and its R2 object are left in place, unreferenced (Flow 4). |
+
 ## Security properties
 
 - A finalized asset can never be overwritten through a presigned grant —
@@ -632,7 +654,15 @@ future direct client-facing route or other caller that needs to delete a
   or not — see Flow 3). The R2 bucket needs an object lifecycle rule that
   deletes objects under the `uploads/` prefix after 1 day (R2 lifecycle
   rules work in whole days, so this is the shortest possible); without it,
-  staging objects accumulate indefinitely.
+  staging objects accumulate indefinitely. Nothing in the code checks that
+  the rule exists, so confirm it on each bucket (dev and production alike).
+
+- **No content verification.** `Content-Type` is whatever the client
+  declared, and R2 only checks the header, so a client can upload any bytes
+  labelled `image/png` at the declared size. Nothing on the server reads the
+  bytes. A fix would read the first bytes of the staging object on consume
+  (a ranged GET) and check them with `http.DetectContentType` against the
+  declared type before copying.
 
 - **No sweep for abandoned uploads.** Consumed uploads are deleted, but an
   upload that is never consumed keeps its row past `expires_at` forever,

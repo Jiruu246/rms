@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"net/url"
 	"time"
 
 	"github.com/spf13/viper"
@@ -45,7 +46,7 @@ func NewR2Config(configurator *viper.Viper) R2Config {
 }
 
 // Validate reports whether cfg has everything required to build an R2
-// client. PublicBaseURL is intentionally not required.
+// client. PublicBaseURL is optional, but must be an absolute URL when set.
 func (cfg R2Config) Validate() error {
 	if cfg.AccountID == "" {
 		return errors.New("r2: account id must not be empty")
@@ -64,6 +65,14 @@ func (cfg R2Config) Validate() error {
 	}
 	if cfg.UploadGrantExpiry <= 0 {
 		return errors.New("r2: upload grant expiry must be positive")
+	}
+	if cfg.PublicBaseURL != "" {
+		// Without a scheme the browser treats the display URL as a path on the
+		// page's own origin, so every image silently 404s.
+		u, err := url.Parse(cfg.PublicBaseURL)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			return errors.New("r2: public base url must be an absolute http(s) url, e.g. https://pub-xxx.r2.dev")
+		}
 	}
 	return nil
 }

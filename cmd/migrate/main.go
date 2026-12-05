@@ -122,6 +122,12 @@ func migrateUp(ctx context.Context, client *ent.Client, db *sql.DB) error {
 	if err := backfillRestaurantOwnerID(ctx, db); err != nil {
 		return fmt.Errorf("failed to backfill restaurants.owner_id: %w", err)
 	}
+	// TODO: one-off fixup for the media_uploads status -> final_key change.
+	// Remove together with clearLegacyMediaUploads once every environment has
+	// run apply past this point.
+	if err := clearLegacyMediaUploads(ctx, db); err != nil {
+		return fmt.Errorf("failed to clear legacy media_uploads rows: %w", err)
+	}
 	return client.Schema.Create(ctx,
 		migrate.WithDropColumn(true),
 		migrate.WithDropIndex(true),
@@ -176,6 +182,57 @@ func backfillRestaurantOwnerID(ctx context.Context, db *sql.DB) error {
 
 	if _, err := tx.ExecContext(ctx, `ALTER TABLE restaurants ALTER COLUMN owner_id SET NOT NULL`); err != nil {
 		return fmt.Errorf("failed to enforce owner_id NOT NULL: %w", err)
+	}
+
+	return tx.Commit()
+}
+
+// clearLegacyMediaUploads deletes media_uploads rows created by the old
+// status-based upload flow, before ent's auto-migration adds final_key as
+// NOT NULL — otherwise that ALTER TABLE fails on any pre-existing row.
+//
+// Those rows cannot be carried forward: consumed/failed rows have no meaning
+// now that consuming deletes the row, and issued rows were granted without the
+// content-type/size enforcement the new consume relies on, and have no final
+// key. Their media_assets.upload_id FK (also removed from the schema) is
+// dropped first so the delete is not blocked.
+// It is a no-op once final_key exists, so it is safe to run on every apply.
+func clearLegacyMediaUploads(ctx context.Context, db *sql.DB) error {
+	var needsFixup bool
+	if err := db.QueryRowContext(ctx, `SELECT
+		EXISTS (
+			SELECT 1 FROM information_schema.tables
+			WHERE table_name = 'media_uploads'
+		) AND NOT EXISTS (
+			SELECT 1 FROM information_schema.columns
+			WHERE table_name = 'media_uploads' AND column_name = 'final_key'
+		)`).Scan(&needsFixup); err != nil {
+		return fmt.Errorf("failed to check for media_uploads.final_key: %w", err)
+	}
+	if !needsFixup {
+		return nil
+	}
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to begin media_uploads fixup transaction: %w", err)
+	}
+	defer func() {
+		if err := tx.Rollback(); err != nil && err != sql.ErrTxDone {
+			log.Printf("failed to rollback media_uploads fixup transaction: %v", err)
+		}
+	}()
+
+	if _, err := tx.ExecContext(ctx, `ALTER TABLE media_assets DROP COLUMN IF EXISTS upload_id`); err != nil {
+		return fmt.Errorf("failed to drop media_assets.upload_id: %w", err)
+	}
+
+	res, err := tx.ExecContext(ctx, `DELETE FROM media_uploads`)
+	if err != nil {
+		return fmt.Errorf("failed to delete legacy media_uploads rows: %w", err)
+	}
+	if n, err := res.RowsAffected(); err == nil {
+		log.Printf("deleted %d legacy media_uploads rows", n)
 	}
 
 	return tx.Commit()

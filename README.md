@@ -67,6 +67,13 @@ docker compose -f docker-compose.local.yml up --build -d
 ```
 If your Go source code changes, the Docker image must be rebuilt so the new binary gets copied into the image.
 
+If updating the env file, env_file: .env is read only when the container is created
+restarting the container from Docker Desktop, keeps the old environment. Rebuild and
+recreate it
+```
+docker compose -f docker-compose.local.yml up -d --build --force-recreate api-service
+```
+
 
 ## Subsequent runs (no code changes)
 

@@ -301,43 +301,6 @@ func (s *RestaurantTestSuite) TestUpdateRestaurant() {
 	}
 }
 
-func (s *RestaurantTestSuite) TestDeleteRestaurant() {
-	initialRestaurant, err := SetupRestaurant(s.client, s.T().Context())
-	s.Require().NoError(err)
-
-	tests := []struct {
-		testName string
-		url      string
-		expected int
-	}{
-		{
-			testName: "DeleteRestaurant",
-			url:      path.Join(restaurantAPIBase, initialRestaurant.ID.String()),
-			expected: http.StatusNoContent,
-		},
-	}
-
-	mockMiddlewares := DefaultMiddleware()
-	mockMiddlewares.JWTMiddleware = func(secretKey []byte) gin.HandlerFunc {
-		return func(c *gin.Context) {
-			c.Set("claims", utils.JWTClaims{UserID: initialRestaurant.OwnerID})
-			c.Next()
-		}
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.testName, func() {
-			req := httptest.NewRequest(http.MethodDelete, tt.url, nil)
-			req.Header.Set("Content-Type", "application/json")
-			w := httptest.NewRecorder()
-
-			server := s.CreateServerWithMiddleware(mockMiddlewares)
-			server.Engine().ServeHTTP(w, req)
-			s.Equal(tt.expected, w.Code)
-		})
-	}
-}
-
 // TestRestaurantValidation tests input validation
 func (s *RestaurantTestSuite) TestRestaurantValidation() {
 	tests := []struct {
@@ -355,13 +318,6 @@ func (s *RestaurantTestSuite) TestRestaurantValidation() {
 			expected: http.StatusBadRequest,
 		},
 		{
-			testName: "CreateRestaurant_InvalidData_EmptyPhone",
-			method:   http.MethodPost,
-			url:      "/api/restaurants",
-			body:     `{"name": "Test Restaurant", "phone": "", "email": "test@test.com", "address": "123 Test St", "city": "Test", "state": "Test", "zip_code": "12345", "country": "Test", "currency": "USD"}`,
-			expected: http.StatusBadRequest,
-		},
-		{
 			testName: "CreateRestaurant_InvalidData_InvalidEmail",
 			method:   http.MethodPost,
 			url:      "/api/restaurants",
@@ -369,25 +325,11 @@ func (s *RestaurantTestSuite) TestRestaurantValidation() {
 			expected: http.StatusBadRequest,
 		},
 		{
-			testName: "CreateRestaurant_InvalidData_EmptyAddress",
+			testName: "CreateRestaurant_NameOnly_Succeeds",
 			method:   http.MethodPost,
 			url:      "/api/restaurants",
-			body:     `{"name": "Test Restaurant", "phone": "+1234567890", "email": "test@test.com", "address": "", "city": "Test", "state": "Test", "zip_code": "12345", "country": "Test", "currency": "USD"}`,
-			expected: http.StatusBadRequest,
-		},
-		{
-			testName: "CreateRestaurant_InvalidData_EmptyCurrency",
-			method:   http.MethodPost,
-			url:      "/api/restaurants",
-			body:     `{"name": "Test Restaurant", "phone": "+1234567890", "email": "test@test.com", "address": "123 Test St", "city": "Test", "state": "Test", "zip_code": "12345", "country": "Test", "currency": ""}`,
-			expected: http.StatusBadRequest,
-		},
-		{
-			testName: "CreateRestaurant_InvalidData_InvalidStatus",
-			method:   http.MethodPost,
-			url:      "/api/restaurants",
-			body:     `{"name": "Test Restaurant", "phone": "+1234567890", "email": "test@test.com", "address": "123 Test St", "city": "Test", "state": "Test", "zip_code": "12345", "country": "Test", "currency": "USD", "status": "invalid_status"}`,
-			expected: http.StatusBadRequest,
+			body:     `{"name": "Test Restaurant", "phone": "", "email": "", "address": "", "currency": ""}`,
+			expected: http.StatusCreated,
 		},
 		{
 			testName: "CreateRestaurant_MalformedJSON",

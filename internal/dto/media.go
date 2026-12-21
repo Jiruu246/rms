@@ -3,7 +3,6 @@ package dto
 import (
 	"time"
 
-	"github.com/Jiruu246/rms/internal/ent"
 	"github.com/Jiruu246/rms/pkg/storage"
 	"github.com/google/uuid"
 )
@@ -44,27 +43,4 @@ func NewUploadGrant(g *storage.UploadGrant) UploadGrant {
 		ObjectKey: string(g.ObjectKey),
 		ExpiresAt: g.ExpiresAt,
 	}
-}
-
-type MediaAsset struct {
-	ID          uuid.UUID `json:"id"`
-	StorageKey  string    `json:"-"`
-	ContentType string    `json:"content_type"`
-	SizeBytes   int64     `json:"size_bytes"`
-	Status      string    `json:"status"`
-	CreateTime  time.Time `json:"create_time"`
-	UpdateTime  time.Time `json:"update_time"`
-}
-
-func NewMediaAsset(a *ent.MediaAsset) *MediaAsset {
-	asset := &MediaAsset{
-		ID:          a.ID,
-		StorageKey:  a.StorageKey,
-		ContentType: a.ContentType,
-		SizeBytes:   a.SizeBytes,
-		Status:      a.Status.String(),
-		CreateTime:  a.CreateTime,
-		UpdateTime:  a.UpdateTime,
-	}
-	return asset
 }

@@ -61,9 +61,8 @@ in place, since there is no sweep job yet (see "Deferred / not yet done");
 because only pending/abandoned rows exist, such a sweep would simply be
 `DELETE WHERE expires_at < now()`.
 
-`MediaAsset.status`: `active` -> `deleted` (soft delete; storage cleanup for
-deleted assets is a later stage — see `MediaAssetRepository.Delete`'s doc
-comment).
+`MediaAsset.status`: `active` -> `deleted` (soft delete). An asset's object
+is deleted from storage before its row is soft-deleted (see Flow 5).
 
 Key invariants encoded in the schema, not just in application code:
 
@@ -78,8 +77,8 @@ Key invariants encoded in the schema, not just in application code:
 - `MediaAsset.uploaded_by_user_id` is **provenance only, not an ACL** — once
   an asset is attached to a resource (a menu item, a restaurant), that
   resource's own ownership/restaurant scope governs access, not who
-  originally uploaded the file. `MediaService.DeleteMedia` reflects this: it
-  performs no authorization check of its own (see below).
+  originally uploaded the file. `MediaService.ClearMedia` reflects this: it
+  performs no authorization check of its own (see Flow 5).
 
 ## Purpose policy
 
@@ -267,7 +266,7 @@ the JWT actor is everything `ConsumeUpload` needs.
 
 The final key is chosen in `CreateUpload` and stored on the upload row
 (`final_key`), not generated at consume time. So when consume fails after
-the copy (database error, `attach` error, rollback), nothing is cleaned up
+the copy (database error, `write` error, rollback), nothing is cleaned up
 inline:
 
 - **The client can retry** with the same `upload_id`. The rollback restored
@@ -313,25 +312,31 @@ they upload — but copying to a separate key buys two things:
   (thumbnails, content checks) a stable object to work on.
 
 The staging object is **not** deleted on consume. `ConsumeUpload` runs the
-caller's `attach` write (e.g. `RestaurantService.UpdateImage`'s `SetImage`)
-in the same transaction as the consume; if that transaction rolls back, the
+caller's `write` (e.g. `RestaurantRepository.SwapImage`, via
+`RestaurantService.UpdateImage`) in the same transaction as the consume; if that transaction rolls back, the
 upload row's deletion rolls back with it, and a retry needs the staging
 object to still be there.
 
 `ConsumeUpload` owns its transaction: the storage calls (stat + copy) run
-first, outside any transaction, and only the DB writes — the consume plus
-`attach` — run inside it. Callers must therefore not wrap `ConsumeUpload` in
-their own `WithinTx`; anything that has to commit atomically with the new
-asset goes in `attach`. Staging objects are never served or
+first, outside any transaction, and only the DB writes — the consume,
+`write`, and retiring whatever `write` displaced — run inside it. Callers
+must therefore not wrap `ConsumeUpload` in their own `WithinTx`; anything
+that has to commit atomically with the new asset goes in `write`. Staging objects are never served or
 referenced once consumed; they are cleaned up by an R2 lifecycle rule on the
 `uploads/` prefix (see "Deferred / not yet done").
 
-**Return value**: the finalized `dto.MediaAsset` — `id`, `content_type`,
-`size_bytes`, `status`, `create_time`, `update_time` — for the
-caller (e.g. `RestaurantService`) to attach to its own resource.
-`storage_key` is **not** serialized (`json:"-"`) — same rule as
-`CreateUpload`: the client references media by ID from here on, never by
-the internal storage key.
+**Return value**: the new asset's ID — the same ID `write` receives. The
+asset ID is the only thing a caller ever stores (e.g. in a restaurant's
+image column); the storage key, content type and the rest stay inside
+`MediaService`.
+
+**The `MediaFieldWriter` contract.** `ConsumeUpload` and `ClearMedia` (Flow 5)
+take the same callback, `MediaFieldWriter(ctx, newID) (displaced, err)`: the
+caller sets its own field to `newID` (nil clears it) and returns the asset
+the field held before. The caller only reports what it displaced;
+`MediaService` decides what happens to that asset, and retires it (Flow 5).
+So no resource ever deletes media itself, and a new resource can't forget
+to.
 
 **Never trust the client's "upload succeeded" report.** Step 4 confirms an
 object actually exists and reads its real metadata, rather than trusting
@@ -386,8 +391,9 @@ arbitrary client-supplied column name:
   never supplied by the client.
 - `PUT /restaurants/{id}/images/{slot}` — assign the asset resolved from
   `upload_id` to that slot.
-- `DELETE /restaurants/{id}/images/{slot}` — clear whatever is assigned to
-  that slot.
+- `DELETE /restaurants/{id}/images/{slot}` — delete the asset assigned to
+  that slot: its object is removed from storage, the slot is cleared, and
+  the asset is soft-deleted.
 
 Both live entirely outside `PATCH /restaurants/{id}`: an image assignment
 and a plain-attribute update never share a request or a failure boundary.
@@ -437,60 +443,72 @@ one column:
   `RestaurantHandler.DeleteRestaurantImage` → `RestaurantService.ClearImage`
 
 Attaching a restaurant's first-ever logo and replacing an existing one go
-through the exact same `UpdateImage` call — the operation is a plain
-overwrite of the column, so there is no "first attach" special case.
+through the exact same `UpdateImage` call. Replacing simply displaces an
+asset where a first attach displaces nothing, so there is no "first attach"
+special case.
 Because each call only ever writes its own slot's column, calling both slots
 concurrently against the same restaurant (e.g. the logo and cover image
 uploaded independently) is safe — there's no read-modify-write overlap
 between them.
 
+Both go through one writer, `RestaurantService.imageSlotWriter(id, slot)`,
+which calls `RestaurantRepository.SwapImage(ctx, id, slot, newID)`: it reads
+what the slot holds, writes `newID` (or clears it for nil), and returns the
+previous asset. The restaurant knows its slots and columns; it never
+deletes media.
+
 `UpdateImage`:
 
 ```
-1. AuthorizeOwnership (existing behavior, unchanged)
-2. Resolve the upload via
-   MediaService.ConsumeUpload(ctx, actor, uploadID, expectedPurpose, attach)
-     - this is "resolve/consume" + "verify the object exists" + "create
-       MediaAsset" collapsed into one call — see Flow 3 — and enforces the
-       matching purpose (restaurant_logo / restaurant_cover_image), same
-       protection described in Flow 3b
-3. attach — RestaurantRepository.SetImage persists the new asset ID onto
-   that one slot's column, overwriting whatever was there before. It runs
-   inside ConsumeUpload's transaction
+1. AuthorizeOwnership
+2. MediaService.ConsumeUpload(ctx, actor, uploadID, expectedPurpose, writer)
+     - resolves and checks the upload, verifies the object, copies it to its
+       final key, and enforces the matching purpose (Flow 3, Flow 3b)
+     - in one transaction: create the asset, run writer (SwapImage to the
+       new asset), soft-delete the asset it displaced
+     - after commit: delete the displaced asset's object, best effort
+3. GetByID to return the updated restaurant
 ```
 
-**Whatever was previously assigned to a slot is never touched by
-`UpdateImage` or `ClearImage` — not deleted from storage, not even
-soft-deleted in the database.** Once step 3 repoints (or, for `ClearImage`,
-clears) the column, the old `MediaAsset` row becomes an orphan: an `active`
-row (and its R2 object) that nothing references anymore. This is a
-deliberate scope cut for this iteration, not an oversight — reconciling
-these orphans (soft-delete, then eventually the R2 object itself) is left
-for a later pass; see "Deferred / not yet done" below.
+`ClearImage`:
 
-Concretely:
+```
+1. AuthorizeOwnership
+2. MediaService.ClearMedia(ctx, writer) — Flow 5
+     - in one transaction: run writer (SwapImage to nil), soft-delete the
+       asset it displaced
+     - after commit: delete that asset's object, best effort
+3. GetByID to return the updated restaurant
+```
+
+Clearing an empty slot displaces nothing, so it just succeeds.
+
+How each failure point plays out:
 
 - **Plain-attribute update**: `PATCH /restaurants/{id}` never touches an
-  image slot — `MediaService` is never called from that path, regardless of
-  what either slot currently holds.
-- **First image attach / image replacement succeeds**: the new asset is
-  consumed and the slot's column is overwritten. Whatever the slot held
-  before (if anything) is left exactly as it was — see above.
-- **Consuming the upload fails**: `ConsumeUpload` in step 2 returns an error
-  (purpose mismatch, an expired upload, a missing object, or an
-  already-consumed upload) — the function returns immediately; step 3 never
-  runs, so the row is untouched.
-- **The row write fails after a new upload was consumed**: step 2 and step 3
-  share one transaction, so step 3 failing rolls back step 2's asset-create
-  and upload-row delete too — the upload is pending again and can be
-  retried. `ConsumeUpload` then deletes the `media/` copy step 2 made, best
-  effort (a failed delete is only logged).
+  image slot, and `MediaService` is never called from that path.
+- **Consuming the upload fails** (purpose mismatch, an expired upload, a
+  missing object, an already-consumed upload): nothing is written; the slot
+  keeps its current image.
+- **The transaction fails** (database error, restaurant not found): it rolls
+  back as a whole. The slot keeps its current image and that asset stays
+  active. For `UpdateImage` the upload is pending again and can be retried;
+  the `media/` copy is kept and a retry overwrites it (Flow 3, "Failed
+  consumes and retries").
+- **Deleting the displaced object fails after commit**: the request still
+  succeeds, because the slot change is already committed. The error is
+  logged, and the object is left in R2 with its asset row soft-deleted, so
+  it can be found and removed later (see "Deferred / not yet done").
+- **Two writes to the same slot at the same time**: accepted, not guarded.
+  `SwapImage` doesn't lock the row, so both can report the same previous
+  asset; that asset is retired once, and the asset written by the swap that
+  commits first is left unreferenced but still active. Images are rarely
+  changed, and only by the owner. See the comment on `SwapImage`.
 
 ### Idempotency
 
-- **`DELETE .../images/{slot}`** is idempotent for free — clearing an
-  already-nil column is not an error, so a repeated clear of an
-  already-empty slot just succeeds again.
+- **`DELETE .../images/{slot}`** is idempotent: clearing an already-empty
+  slot displaces nothing and returns the restaurant unchanged.
 - **`PUT .../images/{slot}`** is not idempotent under retry: consuming an
   upload deletes it (see "Data model" above), so retrying the exact same
   request (same `upload_id`) after an earlier attempt already consumed it
@@ -503,19 +521,17 @@ Concretely:
 `dto.Restaurant` exposes only derived, read-only `logo_url` /
 `cover_image_url` strings — never the asset ID and never the storage key.
 The client has no use for the `MediaAsset` ID itself, only the image it
-resolves to, so `LogoMediaAssetID`/`CoverImageMediaAssetID` on the Go struct
-are `json:"-"`: they exist purely so `RestaurantService` can read the
-currently-attached asset off the same response type (e.g. to check an image
-update against it for idempotency, see above) without ever putting it on
-the wire. `RestaurantRepository` builds the URLs from `R2Config.PublicBaseURL`
+resolves to, so `dto.Restaurant` doesn't carry the asset IDs at all. Which
+column stores which slot is known only to `RestaurantRepository` (its
+`imageSlotColumns` table); `SwapImage` is the only method that reads or
+writes a slot's asset ID.
+`RestaurantRepository` builds the URLs from `R2Config.PublicBaseURL`
 plus the attached `MediaAsset.StorageKey`,
 loaded via ent's `WithLogoAsset()`/`WithCoverImageAsset()` edge
-eager-loading on every read path (`GetByID`, `GetAllForUser`, and the
-re-read `Create`/`Update`/`SetImage`/`ClearImage` do after writing). If
-`PublicBaseURL` isn't configured, both URL fields are simply omitted — this
-mirrors `dto.MediaAsset`'s own doc comment, which left "resolving the
-storage key to a servable URL" to whatever attaches the asset to a
-resource.
+eager-loading on every read path (`GetByID`, `GetAllForUser`, the re-read
+`Create`/`Update` do after writing, and the `GetByID` that `UpdateImage` /
+`ClearImage` return). If
+`PublicBaseURL` isn't configured, both URL fields are simply omitted.
 
 ### Schema migration note
 
@@ -525,12 +541,41 @@ columns. `cmd/migrate apply` uses ent's declarative schema sync with
 `migrate.WithDropColumn(true)`, so running it against a database that still
 has the old columns will drop them along with any data in them.
 
-## Flow 5 — `DeleteMedia` — service only, no HTTP route yet
+## Flow 5 — retiring displaced media (`ClearMedia`, and replace in `ConsumeUpload`)
 
-`MediaService.DeleteMedia(ctx, actor, mediaID)` soft-deletes a `MediaAsset`
-(`MediaAssetRepository.Delete`) and performs **no authorization check of its
-own**. `actor` is accepted only for audit/logging symmetry with the other
-two methods.
+Whenever a caller's `MediaFieldWriter` reports a displaced asset — a clear
+through `MediaService.ClearMedia(ctx, write)`, or a replace through
+`ConsumeUpload` — `MediaService` retires it the same way:
+
+```
+In the caller's write transaction:
+  1. displaced := write(ctx, newID)         (newID is nil for ClearMedia)
+  2. if displaced: MediaAssetRepository.GetByID(displaced)
+       - missing or already deleted → skip; nothing to retire
+  3. MediaAssetRepository.Delete(displaced) — soft-delete (status = deleted)
+After commit (best effort, request cancellation ignored):
+  4. StorageProvider.DeleteObject(displaced's storage key)
+       - on failure: log it and still succeed
+```
+
+Neither method may be called inside another transaction (the transactor
+rules: no external side effects inside `WithinTx`).
+
+**Why storage goes last.** For a replace there's no other safe order:
+deleting the old object before the new asset is committed would leave a
+broken image if the attach then failed. Clear follows the same order so the
+feature has one rule. The database is always consistent: a displaced asset
+is soft-deleted in the same transaction that stops referencing it, so there
+are never active-but-unreferenced rows from a successful write. The only
+thing a failure can leave behind is an object in R2 whose asset row is
+already soft-deleted. Users never see it, and it is easy to find later
+(soft-deleted rows whose object still exists). Step 4 drops the request's
+cancellation so a client disconnecting right after the commit doesn't cut
+the cleanup short.
+
+`ClearMedia` performs **no authorization check of its own**, and takes no
+`actor`: there is nowhere to record who deleted an asset, and the caller has
+already authorized the request.
 
 This is deliberate, not an oversight: callers reach a specific asset through
 a resource (a menu item, a restaurant) that has already authorized the actor
@@ -540,11 +585,9 @@ a redundant uploader-ownership check here would be actively wrong once
 assets are shared/reassigned across resources — it would block a legitimate
 resource-owner deletion just because they didn't personally upload the file.
 
-Storage cleanup (actually deleting the R2 object) is explicitly deferred —
-see the doc comment on `MediaAssetRepository.Delete`. Note this is a
-different situation from staging cleanup: the `uploads/` lifecycle rule only
-ever removes never-referenced staging objects; this would (eventually)
-delete a *finalized* asset's object under `media/` after the fact.
+Note this is a different situation from staging cleanup: the `uploads/`
+lifecycle rule only removes staging objects, while retiring an asset deletes
+a *finalized* asset's object under `media/`.
 
 ## Error mapping
 
@@ -593,14 +636,8 @@ a presigned grant for that slot, `PUT` assigns (replacing whatever was
 there, consuming the upload as part of the same request), `DELETE`
 detaches — see Flow 4.
 
-`DeleteMedia` has no HTTP route of its own and, as of this iteration, is not
-called from anywhere in the codebase — `UpdateImage` and `ClearImage` never
-retire the asset a slot previously held (see "Whatever was previously
-assigned..." in Flow 4), and the Restaurant image flow no longer needs a
-compensating delete now that `ConsumeUpload` and `SetImage` commit
-atomically (see Flow 4). It remains on `MediaService`'s interface for a
-future direct client-facing route or other caller that needs to delete a
-`MediaAsset` outright.
+`ClearMedia` has no HTTP route of its own. Its only caller is
+`RestaurantService.ClearImage`, behind `DELETE .../images/{slot}`.
 
 ## Edge cases and error handling
 
@@ -618,11 +655,14 @@ details live in the flows above; this is the index.
 | Someone other than the owner consumes the upload | 404, indistinguishable from an unknown upload. |
 | Consume called twice | The first consume deletes the row, so the second gets 404. |
 | Two consumes race | Both copy to the same `final_key`; only one conditional `DELETE` matches the row, the other gets 404 and rolls back. See the accepted overwrite edge case under "Failed consumes and retries". |
-| Consume fails after the copy (DB error, `attach` error) | The transaction rolls back and the row comes back; the copy stays at `final_key`. A retry overwrites the same key. If never retried, the copy waits for the sweep (Flow 3, "Failed consumes and retries"). |
+| Consume fails after the copy (DB error, `write` error) | The transaction rolls back and the row comes back; the copy stays at `final_key`. A retry overwrites the same key. If never retried, the copy waits for the sweep (Flow 3, "Failed consumes and retries"). |
 | Client PUTs to the staging key again after consuming | Allowed until the grant expires, but harmless: the asset is a separate copy under `media/` (see "Why the asset never points at the upload's own key"). |
 | Uploaded but never consumed | The row behaves as in the unused-URL case; the staging object is removed by the `uploads/` lifecycle rule, if the bucket has one. |
 | Successfully consumed | The upload row is deleted. The staging object is left behind for the lifecycle rule. |
-| Restaurant image replaced or cleared | The previous asset and its R2 object are left in place, unreferenced (Flow 4). |
+| Restaurant image replaced or cleared | The slot is written and the displaced asset soft-deleted in one transaction; its object is deleted from R2 after commit (Flow 4, Flow 5). |
+| Deleting the displaced object fails after commit | The request still succeeds. The error is logged; the object stays in R2 with its asset row soft-deleted (Flow 5). |
+| Two writes to the same slot at the same time | Accepted, not guarded: the asset written by the swap that commits first is left unreferenced but still active (Flow 4). |
+| Restaurant deleted | Its assets stay `active` and their objects stay in R2 (see "Deferred / not yet done"). |
 
 ## Security properties
 
@@ -672,24 +712,17 @@ details live in the flows above; this is the index.
   the row. The hour of margin covers a consume that was mid-commit at expiry.
   Until the sweep exists nothing is lost: every stray copy is still recorded
   on its upload row.
-- **No storage cleanup on `DeleteMedia`.** `MediaAssetRepository.Delete` only
-  soft-deletes the DB row; the underlying `media/` object is left in place.
-  (The `uploads/` lifecycle rule doesn't cover it — that only removes
-  staging objects.)
-- **`DeleteMedia` has no HTTP route of its own** — see "API surface today".
-  It currently has no caller at all; a future direct client-facing route
-  would need one added.
-- **Replaced/cleared Restaurant images are not reconciled at all.**
-  `UpdateImage`/`ClearImage` (Flow 4) never soft-delete, let alone actually
-  delete from storage, whatever asset a slot previously held — they simply
-  overwrite or clear the column. Every image replacement or clear leaves
-  behind an orphaned, still-`active` `MediaAsset` row (and its R2 object),
-  with neither a synchronous step nor a background sweep to reconcile it.
-  Explicitly deferred to the next iteration.
-- **No async cleanup / sweep for orphaned assets generally.** There is no
-  background job that finds and retires orphaned `MediaAsset` rows (e.g. from
-  the image-slot replace/clear case above) — deliberately out of scope for
-  this stage.
+- **No retry for objects whose delete failed after commit.** A failed
+  storage delete in Flow 5 step 4 is only logged; the object stays in R2
+  with its asset row soft-deleted. A sweep over `status = deleted` rows
+  could retry those deletes.
+- **Deleting a restaurant leaves its assets behind.** Restaurant delete
+  needs to retire its logo and cover assets the same way: a writer that
+  removes the row and reports both image IDs as displaced (TODO on
+  `RestaurantService`).
+- **No sweep for orphaned active assets.** The accepted concurrent-swap race
+  (Flow 4) can leave an active asset nothing references. Nothing finds
+  these yet.
 - **Only Restaurant is integrated.** `MenuItem.image_url` (and any future
   resource) still stores/accepts a raw URL and does not go through this
   framework — migrating it would repeat Flow 4's schema-change + service

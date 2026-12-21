@@ -28,7 +28,8 @@ func NewEntMediaAssetRepository(client *ent.Client) MediaAssetRepository {
 }
 
 func (r *mediaAssetRepository) GetByID(ctx context.Context, id uuid.UUID) (*ent.MediaAsset, error) {
-	asset, err := r.client.MediaAsset.
+	c := clientFromContext(ctx, r.client)
+	asset, err := c.MediaAsset.
 		Query().
 		Where(mediaasset.ID(id), mediaasset.StatusEQ(mediaasset.StatusActive)).
 		Only(ctx)
@@ -43,7 +44,8 @@ func (r *mediaAssetRepository) GetByID(ctx context.Context, id uuid.UUID) (*ent.
 }
 
 func (r *mediaAssetRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	err := r.client.MediaAsset.
+	c := clientFromContext(ctx, r.client)
+	err := c.MediaAsset.
 		UpdateOneID(id).
 		Where(mediaasset.StatusEQ(mediaasset.StatusActive)).
 		SetStatus(mediaasset.StatusDeleted).

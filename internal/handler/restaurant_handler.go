@@ -204,8 +204,6 @@ func (h *RestaurantHandler) CreateRestaurantImageUpload(c *gin.Context) {
 //	@Description	Consumes the given upload (see
 //	@Description	POST /restaurants/{id}/images/{slot}/uploads) and assigns
 //	@Description	the resulting media asset to the named image slot.
-//	@Description	Whatever was previously assigned to this slot, if
-//	@Description	anything, is left in storage untouched by this call.
 //	@Tags			restaurants
 //	@Accept			json
 //	@Produce		json
@@ -253,10 +251,8 @@ func (h *RestaurantHandler) UpdateRestaurantImage(c *gin.Context) {
 // DeleteRestaurantImage handles DELETE /api/restaurants/{id}/images/{slot}
 //
 //	@Summary		Clear a restaurant image slot
-//	@Description	Detaches whatever media asset is assigned to the named
-//	@Description	slot. Idempotent: clearing an already-empty slot succeeds.
-//	@Description	The detached asset, if any, is left in storage untouched
-//	@Description	by this call.
+//	@Description	Clears the image in the named slot.
+//	@Description	Idempotent: clearing an already-empty slot succeeds.
 //	@Tags			restaurants
 //	@Produce		json
 //	@Security		BearerAuth
@@ -270,8 +266,7 @@ func (h *RestaurantHandler) UpdateRestaurantImage(c *gin.Context) {
 func (h *RestaurantHandler) DeleteRestaurantImage(c *gin.Context) {
 	claims := c.MustGet("claims").(utils.JWTClaims)
 
-	idStr := c.Param("id")
-	id, err := uuid.Parse(idStr)
+	restaurantId, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		utils.WriteBadRequest(c.Writer, errInvalidRestaurantIDFormat)
 		return
@@ -283,39 +278,11 @@ func (h *RestaurantHandler) DeleteRestaurantImage(c *gin.Context) {
 		return
 	}
 
-	updated, err := h.service.ClearImage(c.Request.Context(), authz.NewActorFromClaims(claims), id, slot)
+	updated, err := h.service.ClearImage(c.Request.Context(), authz.NewActorFromClaims(claims), restaurantId, slot)
 	if err != nil {
 		apperr.WriteHTTPError(c.Writer, err, "Failed to clear restaurant image")
 		return
 	}
 
 	utils.WriteSuccess(c.Writer, updated)
-}
-
-// DeleteRestaurant handles DELETE /api/restaurants/{id}
-//
-//	@Summary		Delete a restaurant
-//	@Tags			restaurants
-//	@Security		BearerAuth
-//	@Param			id	path	string	true	"Restaurant ID"	format(uuid)
-//	@Success		204	"No Content"
-//	@Failure		400	{object}	utils.APIResponse[any]
-//	@Failure		404	{object}	utils.APIResponse[any]
-//	@Router			/restaurants/{id} [delete]
-func (h *RestaurantHandler) DeleteRestaurant(c *gin.Context) {
-	claims := c.MustGet("claims").(utils.JWTClaims)
-
-	idStr := c.Param("id")
-	id, err := uuid.Parse(idStr)
-	if err != nil {
-		utils.WriteBadRequest(c.Writer, errInvalidRestaurantIDFormat)
-		return
-	}
-
-	if err := h.service.Delete(c.Request.Context(), authz.NewActorFromClaims(claims), id); err != nil {
-		apperr.WriteHTTPError(c.Writer, err, "Failed to delete restaurant")
-		return
-	}
-
-	utils.WriteNoContent(c.Writer)
 }

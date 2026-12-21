@@ -13,6 +13,35 @@ import (
 	"github.com/google/uuid"
 )
 
+var imageSlotColumns = map[dto.RestaurantImageSlot]imageSlotColumn{
+	dto.RestaurantImageSlotLogo: {
+		get:   func(r *ent.Restaurant) *uuid.UUID { return r.LogoMediaAssetID },
+		set:   (*ent.RestaurantMutation).SetLogoMediaAssetID,
+		clear: (*ent.RestaurantMutation).ClearLogoMediaAssetID,
+	},
+	dto.RestaurantImageSlotCover: {
+		get:   func(r *ent.Restaurant) *uuid.UUID { return r.CoverImageMediaAssetID },
+		set:   (*ent.RestaurantMutation).SetCoverImageMediaAssetID,
+		clear: (*ent.RestaurantMutation).ClearCoverImageMediaAssetID,
+	},
+}
+
+// set and clear act on the mutation rather than a specific builder, so they
+// work with any update builder.
+type imageSlotColumn struct {
+	get   func(*ent.Restaurant) *uuid.UUID
+	set   func(*ent.RestaurantMutation, uuid.UUID)
+	clear func(*ent.RestaurantMutation)
+}
+
+func columnForSlot(slot dto.RestaurantImageSlot) (imageSlotColumn, error) {
+	col, ok := imageSlotColumns[slot]
+	if !ok {
+		return imageSlotColumn{}, fmt.Errorf("restaurant repo: no column registered for image slot %q", slot)
+	}
+	return col, nil
+}
+
 type RestaurantRepository interface {
 	Create(ctx context.Context, data *dto.CreateRestaurantData) (*dto.Restaurant, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*dto.Restaurant, error)
@@ -20,20 +49,14 @@ type RestaurantRepository interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	GetAllForUser(ctx context.Context, userID uuid.UUID) ([]*dto.Restaurant, error)
 	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
-	SetImage(ctx context.Context, data *dto.SetRestaurantImageData) (*dto.Restaurant, error)
-	ClearImage(ctx context.Context, data *dto.ClearRestaurantImageData) (*dto.Restaurant, error)
+	SwapImage(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot, assetID *uuid.UUID) (previous *uuid.UUID, err error)
 }
 
 type restaurantRepository struct {
-	client *ent.Client
-	// mediaPublicBaseURL builds the read-only display URL for an attached
-	// logo/cover MediaAsset from its storage key (see
-	// dto.RestaurantResponse). Empty means objects aren't served publicly —
-	// LogoURL/CoverImageURL are then left blank rather than guessed at.
+	client             *ent.Client
 	mediaPublicBaseURL string
 }
 
-// NewEntRestaurantRepository creates a new Ent-based restaurant repository
 func NewEntRestaurantRepository(client *ent.Client, mediaPublicBaseURL string) RestaurantRepository {
 	return &restaurantRepository{
 		client:             client,
@@ -149,55 +172,39 @@ func (r *restaurantRepository) Update(ctx context.Context, data *dto.UpdateResta
 	return r.GetByID(ctx, updated.ID)
 }
 
-// SetImage overwrites one image slot's column with the given asset. Whatever
-// asset (if any) was previously in that slot is left completely alone here —
-// callers decide separately whether/when that old asset is reconciled (see
-// RestaurantService.UpdateImage).
-func (r *restaurantRepository) SetImage(ctx context.Context, data *dto.SetRestaurantImageData) (*dto.Restaurant, error) {
-	c := clientFromContext(ctx, r.client)
-	update := c.Restaurant.UpdateOneID(data.RestaurantID)
-
-	switch data.Slot {
-	case dto.RestaurantImageSlotLogo:
-		update.SetLogoMediaAssetID(data.MediaAssetID)
-	case dto.RestaurantImageSlotCover:
-		update.SetCoverImageMediaAssetID(data.MediaAssetID)
+// Known issue, accepted: the row isn't locked between the read and the write,
+// so two concurrent swaps of the same slot can both report the same previous
+// asset. Low concurrency operaion - acceptable risk.
+func (r *restaurantRepository) SwapImage(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot, assetID *uuid.UUID) (*uuid.UUID, error) {
+	col, err := columnForSlot(slot)
+	if err != nil {
+		return nil, err
 	}
 
-	updated, err := update.Save(ctx)
+	c := clientFromContext(ctx, r.client)
+	row, err := c.Restaurant.Get(ctx, restaurantID)
 	if err != nil {
 		if ent.IsNotFound(err) {
-			return nil, apperr.NotFound("restaurant %s", data.RestaurantID)
+			return nil, apperr.NotFound("restaurant %s", restaurantID)
 		}
-		return nil, fmt.Errorf("failed to set restaurant image: %w", err)
+		return nil, fmt.Errorf("failed to get restaurant image: %w", err)
 	}
+	previousAssetId := col.get(row)
 
-	return r.GetByID(ctx, updated.ID)
-}
-
-// ClearImage detaches whatever asset is assigned to one image slot. Setting
-// an already-nil column to nil again is not an error, so a repeated clear on
-// an already-empty slot succeeds the same way.
-func (r *restaurantRepository) ClearImage(ctx context.Context, data *dto.ClearRestaurantImageData) (*dto.Restaurant, error) {
-	c := clientFromContext(ctx, r.client)
-	update := c.Restaurant.UpdateOneID(data.RestaurantID)
-
-	switch data.Slot {
-	case dto.RestaurantImageSlotLogo:
-		update.ClearLogoMediaAssetID()
-	case dto.RestaurantImageSlotCover:
-		update.ClearCoverImageMediaAssetID()
+	update := c.Restaurant.UpdateOneID(restaurantID)
+	if assetID != nil {
+		col.set(update.Mutation(), *assetID)
+	} else {
+		col.clear(update.Mutation())
 	}
-
-	updated, err := update.Save(ctx)
-	if err != nil {
+	if _, err := update.Save(ctx); err != nil {
 		if ent.IsNotFound(err) {
-			return nil, apperr.NotFound("restaurant %s", data.RestaurantID)
+			return nil, apperr.NotFound("restaurant %s", restaurantID)
 		}
-		return nil, fmt.Errorf("failed to clear restaurant image: %w", err)
+		return nil, fmt.Errorf("failed to update restaurant image: %w", err)
 	}
 
-	return r.GetByID(ctx, updated.ID)
+	return previousAssetId, nil
 }
 
 func (r *restaurantRepository) Delete(ctx context.Context, id uuid.UUID) error {
@@ -253,10 +260,6 @@ func (r *restaurantRepository) GetAllForUser(ctx context.Context, userID uuid.UU
 	return responses, nil
 }
 
-// buildAssetURL derives a read-only display URL for a MediaAsset's storage
-// key. Returns "" when no public base URL is configured, or when there is no
-// asset to build one for — the storage key itself must never reach the
-// client (see documentation/MediaUploadFramework.md).
 func (r *restaurantRepository) buildAssetURL(asset *ent.MediaAsset) string {
 	if asset == nil || r.mediaPublicBaseURL == "" {
 		return ""
@@ -266,23 +269,21 @@ func (r *restaurantRepository) buildAssetURL(asset *ent.MediaAsset) string {
 
 func (r *restaurantRepository) mapToRestaurantResponse(restaurant *ent.Restaurant) *dto.Restaurant {
 	resp := &dto.Restaurant{
-		ID:                     restaurant.ID,
-		Name:                   restaurant.Name,
-		Description:            restaurant.Description,
-		Phone:                  restaurant.Phone,
-		Email:                  restaurant.Email,
-		Address:                restaurant.Address,
-		City:                   restaurant.City,
-		State:                  restaurant.State,
-		ZipCode:                restaurant.ZipCode,
-		Country:                restaurant.Country,
-		LogoMediaAssetID:       restaurant.LogoMediaAssetID,
-		LogoURL:                r.buildAssetURL(restaurant.Edges.LogoAsset),
-		CoverImageMediaAssetID: restaurant.CoverImageMediaAssetID,
-		CoverImageURL:          r.buildAssetURL(restaurant.Edges.CoverImageAsset),
-		Status:                 restaurant.Status.String(),
-		OperatingHours:         restaurant.OperatingHours,
-		Currency:               restaurant.Currency,
+		ID:             restaurant.ID,
+		Name:           restaurant.Name,
+		Description:    restaurant.Description,
+		Phone:          restaurant.Phone,
+		Email:          restaurant.Email,
+		Address:        restaurant.Address,
+		City:           restaurant.City,
+		State:          restaurant.State,
+		ZipCode:        restaurant.ZipCode,
+		Country:        restaurant.Country,
+		LogoURL:        r.buildAssetURL(restaurant.Edges.LogoAsset),
+		CoverImageURL:  r.buildAssetURL(restaurant.Edges.CoverImageAsset),
+		Status:         restaurant.Status.String(),
+		OperatingHours: restaurant.OperatingHours,
+		Currency:       restaurant.Currency,
 	}
 	return resp
 }

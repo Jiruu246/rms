@@ -1804,10 +1804,8 @@ paths:
   /restaurants/{id}/images/{slot}:
     delete:
       description: |-
-        Detaches whatever media asset is assigned to the named
-        slot. Idempotent: clearing an already-empty slot succeeds.
-        The detached asset, if any, is left in storage untouched
-        by this call.
+        Clears the named slot and deletes the image it held.
+        Idempotent: clearing an already-empty slot succeeds.
       parameters:
       - description: Restaurant ID
         format: uuid
@@ -1853,9 +1851,8 @@ paths:
       description: |-
         Consumes the given upload (see
         POST /restaurants/{id}/images/{slot}/uploads) and assigns
-        the resulting media asset to the named image slot.
-        Whatever was previously assigned to this slot, if
-        anything, is left in storage untouched by this call.
+        the resulting media asset to the named image slot. The
+        image previously in the slot, if any, is deleted.
       parameters:
       - description: Restaurant ID
         format: uuid

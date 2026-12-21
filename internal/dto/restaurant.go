@@ -63,33 +63,20 @@ type UpdateRestaurantImageRequest struct {
 	UploadID uuid.UUID `json:"upload_id" validate:"required"`
 }
 
-type SetRestaurantImageData struct {
-	RestaurantID uuid.UUID
-	Slot         RestaurantImageSlot
-	MediaAssetID uuid.UUID
-}
-
-type ClearRestaurantImageData struct {
-	RestaurantID uuid.UUID
-	Slot         RestaurantImageSlot
-}
-
 type Restaurant struct {
-	ID                     uuid.UUID      `json:"id"`
-	Name                   string         `json:"name"`
-	Description            string         `json:"description"`
-	Phone                  string         `json:"phone"`
-	Email                  string         `json:"email"`
-	Address                string         `json:"address"`
-	City                   string         `json:"city"`
-	State                  string         `json:"state"`
-	ZipCode                string         `json:"zip_code"`
-	Country                string         `json:"country"`
-	LogoMediaAssetID       *uuid.UUID     `json:"-"`
-	CoverImageMediaAssetID *uuid.UUID     `json:"-"`
-	LogoURL                string         `json:"logo_url,omitempty"`
-	CoverImageURL          string         `json:"cover_image_url,omitempty"`
-	Status                 string         `json:"status"`
-	OperatingHours         map[string]any `json:"operating_hours"`
-	Currency               string         `json:"currency"`
+	ID             uuid.UUID      `json:"id"`
+	Name           string         `json:"name"`
+	Description    string         `json:"description"`
+	Phone          string         `json:"phone"`
+	Email          string         `json:"email"`
+	Address        string         `json:"address"`
+	City           string         `json:"city"`
+	State          string         `json:"state"`
+	ZipCode        string         `json:"zip_code"`
+	Country        string         `json:"country"`
+	LogoURL        string         `json:"logo_url,omitempty"`
+	CoverImageURL  string         `json:"cover_image_url,omitempty"`
+	Status         string         `json:"status"`
+	OperatingHours map[string]any `json:"operating_hours"`
+	Currency       string         `json:"currency"`
 }

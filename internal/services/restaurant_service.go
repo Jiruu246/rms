@@ -36,7 +36,7 @@ type RestaurantService interface {
 	GetByID(ctx context.Context, actor authz.Actor, id uuid.UUID) (*dto.Restaurant, error)
 	GetAll(ctx context.Context, actor authz.Actor) ([]*dto.Restaurant, error)
 	Update(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.UpdateRestaurantRequest) (*dto.Restaurant, error)
-	Delete(ctx context.Context, actor authz.Actor, id uuid.UUID) error
+	// Delete(ctx context.Context, actor authz.Actor, id uuid.UUID) error
 	CreateImageUpload(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot, req *dto.CreateUploadRequest) (*dto.CreateUploadResult, error)
 	UpdateImage(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot, uploadID uuid.UUID) (*dto.Restaurant, error)
 	ClearImage(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot) (*dto.Restaurant, error)
@@ -44,34 +44,34 @@ type RestaurantService interface {
 }
 
 type restaurantService struct {
-	repo         repos.RestaurantRepository
-	mediaService MediaService
-	authorizer   authz.Authorizer
-	transactor   repos.Transactor
+	restaurantRepo repos.RestaurantRepository
+	mediaService   MediaService
+	authorizer     authz.Authorizer
+	transactor     repos.Transactor
 }
 
 func NewRestaurantService(transactor repos.Transactor, repo repos.RestaurantRepository, mediaService MediaService) RestaurantService {
 	return &restaurantService{
-		repo:         repo,
-		mediaService: mediaService,
-		authorizer:   authz.NewPolicyAuthorizer(),
-		transactor:   transactor,
+		restaurantRepo: repo,
+		mediaService:   mediaService,
+		authorizer:     authz.NewPolicyAuthorizer(),
+		transactor:     transactor,
 	}
 }
 
 func (s *restaurantService) Create(ctx context.Context, data *dto.CreateRestaurantData) (*dto.Restaurant, error) {
-	return s.repo.Create(ctx, data)
+	return s.restaurantRepo.Create(ctx, data)
 }
 
 func (s *restaurantService) GetByID(ctx context.Context, actor authz.Actor, id uuid.UUID) (*dto.Restaurant, error) {
 	if err := s.AuthorizeOwnership(ctx, actor, ActionReadRestaurant, id); err != nil {
 		return nil, err
 	}
-	return s.repo.GetByID(ctx, id)
+	return s.restaurantRepo.GetByID(ctx, id)
 }
 
 func (s *restaurantService) GetAll(ctx context.Context, actor authz.Actor) ([]*dto.Restaurant, error) {
-	return s.repo.GetAllForUser(ctx, actor.UserID)
+	return s.restaurantRepo.GetAllForUser(ctx, actor.UserID)
 }
 
 func (s *restaurantService) Update(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.UpdateRestaurantRequest) (*dto.Restaurant, error) {
@@ -79,7 +79,7 @@ func (s *restaurantService) Update(ctx context.Context, actor authz.Actor, id uu
 		return nil, err
 	}
 
-	return s.repo.Update(ctx, &dto.UpdateRestaurantData{Request: req, ID: id})
+	return s.restaurantRepo.Update(ctx, &dto.UpdateRestaurantData{Request: req, ID: id})
 }
 
 func (s *restaurantService) CreateImageUpload(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot, req *dto.CreateUploadRequest) (*dto.CreateUploadResult, error) {
@@ -105,52 +105,39 @@ func (s *restaurantService) UpdateImage(ctx context.Context, actor authz.Actor, 
 		return nil, err
 	}
 
-	//TODO: design a clean up job to clean up orphaned media assets that are no longer referenced by any restaurant image slot.
-	// make it media service's responsibility to clean up orphaned media assets after a new assets replace
-	var restaurant *dto.Restaurant
-	_, err = s.mediaService.ConsumeUpload(ctx, actor, uploadID, purpose, func(ctx context.Context, asset *dto.MediaAsset) error {
-		// Whatever asset (if any) was previously in this slot is deliberately
-		// left completely alone from here on — not soft-deleted, not touched
-		// in storage. Once SetImage below repoints the column at the new
-		// asset, that old asset becomes an orphan: an active MediaAsset row
-		// (and its R2 object) nothing references anymore. Reconciling
-		// orphaned assets is deferred to a later iteration — see
-		// documentation/MediaUploadFramework.md.
-		var err error
-		restaurant, err = s.repo.SetImage(ctx, &dto.SetRestaurantImageData{
-			RestaurantID: id,
-			Slot:         slot,
-			MediaAssetID: asset.ID,
-		})
-		return err
-	})
-	if err != nil {
+	if _, err := s.mediaService.ConsumeUpload(ctx, actor, uploadID, purpose, s.imageSlotWriter(id, slot)); err != nil {
 		return nil, err
 	}
-	return restaurant, nil
+	return s.restaurantRepo.GetByID(ctx, id)
 }
 
-func (s *restaurantService) ClearImage(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot) (*dto.Restaurant, error) {
-	if err := s.AuthorizeOwnership(ctx, actor, ActionUpdateRestaurant, id); err != nil {
+func (s *restaurantService) ClearImage(ctx context.Context, actor authz.Actor, restaurantID uuid.UUID, slot dto.RestaurantImageSlot) (*dto.Restaurant, error) {
+	if err := s.AuthorizeOwnership(ctx, actor, ActionUpdateRestaurant, restaurantID); err != nil {
 		return nil, err
 	}
 
-	// TODO: implement outbox pattern to asynchronously delete the orphaned asset after clearing the image slot.
-	return s.repo.ClearImage(ctx, &dto.ClearRestaurantImageData{
-		RestaurantID: id,
-		Slot:         slot,
-	})
+	if err := s.mediaService.ClearMedia(ctx, s.imageSlotWriter(restaurantID, slot)); err != nil {
+		return nil, err
+	}
+	return s.restaurantRepo.GetByID(ctx, restaurantID)
 }
 
-func (s *restaurantService) Delete(ctx context.Context, actor authz.Actor, id uuid.UUID) error {
-	if err := s.AuthorizeOwnership(ctx, actor, ActionDeleteRestaurant, id); err != nil {
-		return err
+func (s *restaurantService) imageSlotWriter(restaurantID uuid.UUID, slot dto.RestaurantImageSlot) MediaFieldWriter {
+	return func(ctx context.Context, newID *uuid.UUID) (*uuid.UUID, error) {
+		return s.restaurantRepo.SwapImage(ctx, restaurantID, slot, newID)
 	}
-	return s.repo.Delete(ctx, id)
 }
+
+// TODO: Need to think about resource cleaning when deleting a restaurant
+// func (s *restaurantService) Delete(ctx context.Context, actor authz.Actor, id uuid.UUID) error {
+// 	if err := s.AuthorizeOwnership(ctx, actor, ActionDeleteRestaurant, id); err != nil {
+// 		return err
+// 	}
+// 	return s.restaurantRepo.Delete(ctx, id)
+// }
 
 func (s *restaurantService) AuthorizeOwnership(ctx context.Context, actor authz.Actor, action authz.Action, restaurantID uuid.UUID) error {
-	resource, err := s.repo.GetAuthorizationResource(ctx, restaurantID)
+	resource, err := s.restaurantRepo.GetAuthorizationResource(ctx, restaurantID)
 	if err != nil {
 		return err
 	}

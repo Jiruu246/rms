@@ -153,7 +153,6 @@ func (s *Server) routes() {
 			restaurants.GET("", restaurantHandler.GetRestaurants)
 			restaurants.GET("/:id", restaurantHandler.GetRestaurant)
 			restaurants.PATCH("/:id", restaurantHandler.UpdateRestaurant)
-			restaurants.DELETE("/:id", restaurantHandler.DeleteRestaurant)
 			restaurants.POST("/:id/images/:slot/uploads", restaurantHandler.CreateRestaurantImageUpload)
 			restaurants.PUT("/:id/images/:slot", restaurantHandler.UpdateRestaurantImage)
 			restaurants.DELETE("/:id/images/:slot", restaurantHandler.DeleteRestaurantImage)

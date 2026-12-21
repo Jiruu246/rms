@@ -236,6 +236,10 @@ func TestMediaService_CreateUpload(t *testing.T) {
 	})
 }
 
+// noopWriter stands in for a caller's field write in tests that only care
+// about the media side: it writes nothing and displaces nothing.
+func noopWriter(context.Context, *uuid.UUID) (*uuid.UUID, error) { return nil, nil }
+
 func TestMediaService_ConsumeUpload(t *testing.T) {
 	newPendingUpload := func(actor authz.Actor, uploadID uuid.UUID, objectKey string) *ent.MediaUpload {
 		return &ent.MediaUpload{
@@ -262,9 +266,9 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).
 			Return(nil, apperr.NotFound("media upload %s", uploadID))
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", nil)
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", noopWriter)
 
-		assert.Nil(t, result)
+		assert.Equal(t, uuid.Nil, result)
 		assert.ErrorIs(t, err, apperr.ErrNotFound)
 		mockUploadRepo.AssertNotCalled(t, "Consume")
 	})
@@ -284,9 +288,9 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 
 		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", nil)
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", noopWriter)
 
-		assert.Nil(t, result)
+		assert.Equal(t, uuid.Nil, result)
 		assert.ErrorIs(t, err, apperr.ErrConflict)
 		mockUploadRepo.AssertNotCalled(t, "Consume")
 	})
@@ -305,9 +309,9 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 
 		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", nil)
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", noopWriter)
 
-		assert.Nil(t, result)
+		assert.Equal(t, uuid.Nil, result)
 		assert.ErrorIs(t, err, apperr.ErrConflict)
 		mockUploadRepo.AssertNotCalled(t, "Consume")
 	})
@@ -337,13 +341,12 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 			return true
 		})).Return(&ent.MediaAsset{ID: assetID, Status: mediaasset.StatusActive}, nil)
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", nil)
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", noopWriter)
 
 		assert.NoError(t, err)
-		assert.Equal(t, assetID, result.ID)
+		assert.Equal(t, assetID, result)
 		assert.Equal(t, "image/png", params.ContentType)
 		assert.Equal(t, int64(2048), params.SizeBytes)
-		assert.Equal(t, "active", result.Status)
 		mockUploadRepo.AssertExpectations(t)
 
 		// The asset points at the upload's final key, never at the staging key
@@ -383,9 +386,9 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.Anything).
 			Return(nil, assert.AnError).Once()
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", nil)
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", noopWriter)
 
-		assert.Nil(t, result)
+		assert.Equal(t, uuid.Nil, result)
 		assert.ErrorIs(t, err, assert.AnError)
 		_, copyKept := provider.objects[storage.ObjectKey(upload.FinalKey)]
 		assert.True(t, copyKept, "the copy should stay at the final key for a retry or the sweep")
@@ -396,15 +399,15 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 			return true
 		})).Return(&ent.MediaAsset{ID: uuid.New(), Status: mediaasset.StatusActive}, nil).Once()
 
-		result, err = service.ConsumeUpload(t.Context(), actor, uploadID, "", nil)
+		result, err = service.ConsumeUpload(t.Context(), actor, uploadID, "", noopWriter)
 
 		assert.NoError(t, err)
-		assert.NotNil(t, result)
+		assert.NotEqual(t, uuid.Nil, result)
 		assert.Equal(t, upload.FinalKey, params.StorageKey)
 		assert.Len(t, provider.objects, 2, "only the staging object and the one final copy should exist")
 	})
 
-	t.Run("attach receives the created asset", func(t *testing.T) {
+	t.Run("write receives the created asset", func(t *testing.T) {
 		actor := authz.Actor{UserID: uuid.New()}
 		uploadID := uuid.New()
 		objectKey := "uploads/" + uuid.NewString()
@@ -425,20 +428,88 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.Anything).
 			Return(&ent.MediaAsset{ID: assetID, Status: mediaasset.StatusActive}, nil)
 
-		var attached *dto.MediaAsset
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(_ context.Context, asset *dto.MediaAsset) error {
-			attached = asset
-			return nil
+		var written *uuid.UUID
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(_ context.Context, newID *uuid.UUID) (*uuid.UUID, error) {
+			written = newID
+			return nil, nil
 		})
 
 		assert.NoError(t, err)
-		assert.Equal(t, assetID, result.ID)
-		if assert.NotNil(t, attached) {
-			assert.Equal(t, assetID, attached.ID)
+		assert.Equal(t, assetID, result)
+		if assert.NotNil(t, written) {
+			assert.Equal(t, assetID, *written)
 		}
+		mockAssetRepo.AssertNotCalled(t, "Delete", mock.Anything, mock.Anything)
 	})
 
-	t.Run("attach failure fails the consume and keeps the copy for a retry", func(t *testing.T) {
+	t.Run("replacing retires the displaced asset after commit", func(t *testing.T) {
+		actor := authz.Actor{UserID: uuid.New()}
+		uploadID := uuid.New()
+		objectKey := "uploads/" + uuid.NewString()
+		const oldKey = "media/2026/11/old"
+
+		upload := newPendingUpload(actor, uploadID, objectKey)
+
+		mockUploadRepo := new(MockMediaUploadRepository)
+		mockAssetRepo := new(MockMediaAssetRepository)
+		provider := newFakeStorageProvider()
+		provider.putObject(storage.ObjectKey(objectKey), storage.ObjectMetadata{SizeBytes: 2048, ContentType: "image/png"})
+		provider.putObject(oldKey, storage.ObjectMetadata{SizeBytes: 1024, ContentType: "image/png"})
+		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
+
+		oldID := uuid.New()
+		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
+		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.Anything).
+			Return(&ent.MediaAsset{ID: uuid.New(), Status: mediaasset.StatusActive}, nil)
+		mockAssetRepo.On("GetByID", mock.Anything, oldID).
+			Return(&ent.MediaAsset{ID: oldID, StorageKey: oldKey, Status: mediaasset.StatusActive}, nil)
+		mockAssetRepo.On("Delete", mock.Anything, oldID).Return(nil)
+
+		_, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
+			_, oldStored := provider.objects[oldKey]
+			assert.True(t, oldStored, "the old object must survive until after the commit")
+			return &oldID, nil
+		})
+
+		assert.NoError(t, err)
+		mockAssetRepo.AssertExpectations(t)
+		_, oldStored := provider.objects[oldKey]
+		assert.False(t, oldStored, "the old object is deleted after the commit")
+	})
+
+	t.Run("failing to delete the displaced object does not fail the consume", func(t *testing.T) {
+		actor := authz.Actor{UserID: uuid.New()}
+		uploadID := uuid.New()
+		objectKey := "uploads/" + uuid.NewString()
+		const oldKey = "media/2026/11/old"
+
+		upload := newPendingUpload(actor, uploadID, objectKey)
+
+		mockUploadRepo := new(MockMediaUploadRepository)
+		mockAssetRepo := new(MockMediaAssetRepository)
+		provider := newFakeStorageProvider()
+		provider.putObject(storage.ObjectKey(objectKey), storage.ObjectMetadata{SizeBytes: 2048, ContentType: "image/png"})
+		provider.deleteErr = errors.New("r2 unavailable")
+		service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
+
+		newID, oldID := uuid.New(), uuid.New()
+		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
+		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.Anything).
+			Return(&ent.MediaAsset{ID: newID, Status: mediaasset.StatusActive}, nil)
+		mockAssetRepo.On("GetByID", mock.Anything, oldID).
+			Return(&ent.MediaAsset{ID: oldID, StorageKey: oldKey, Status: mediaasset.StatusActive}, nil)
+		mockAssetRepo.On("Delete", mock.Anything, oldID).Return(nil)
+
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
+			return &oldID, nil
+		})
+
+		assert.NoError(t, err)
+		assert.Equal(t, newID, result)
+		mockAssetRepo.AssertExpectations(t)
+	})
+
+	t.Run("write failure fails the consume and keeps the copy for a retry", func(t *testing.T) {
 		actor := authz.Actor{UserID: uuid.New()}
 		uploadID := uuid.New()
 		objectKey := "uploads/" + uuid.NewString()
@@ -458,13 +529,14 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.Anything).
 			Return(&ent.MediaAsset{ID: uuid.New(), Status: mediaasset.StatusActive}, nil)
 
-		attachErr := errors.New("attach failed")
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(context.Context, *dto.MediaAsset) error {
-			return attachErr
+		writeErr := errors.New("write failed")
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
+			return nil, writeErr
 		})
 
-		assert.Nil(t, result)
-		assert.ErrorIs(t, err, attachErr)
+		assert.Equal(t, uuid.Nil, result)
+		assert.ErrorIs(t, err, writeErr)
+		mockAssetRepo.AssertNotCalled(t, "Delete", mock.Anything, mock.Anything)
 		_, stagingKept := provider.objects[storage.ObjectKey(objectKey)]
 		assert.True(t, stagingKept)
 		_, copyKept := provider.objects[storage.ObjectKey(upload.FinalKey)]
@@ -492,10 +564,10 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 		mockUploadRepo.On("Consume", mock.Anything, actor.UserID, uploadID, mock.Anything).
 			Return(&ent.MediaAsset{ID: uuid.New(), Status: mediaasset.StatusActive}, nil)
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, mediaupload.PurposeRestaurantLogo, nil)
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, mediaupload.PurposeRestaurantLogo, noopWriter)
 
 		assert.NoError(t, err)
-		assert.NotNil(t, result)
+		assert.NotEqual(t, uuid.Nil, result)
 		mockUploadRepo.AssertExpectations(t)
 	})
 
@@ -518,27 +590,100 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 
 		mockUploadRepo.On("GetByID", mock.Anything, actor.UserID, uploadID).Return(upload, nil)
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, mediaupload.PurposeRestaurantLogo, nil)
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, mediaupload.PurposeRestaurantLogo, noopWriter)
 
-		assert.Nil(t, result)
+		assert.Equal(t, uuid.Nil, result)
 		assert.ErrorIs(t, err, apperr.ErrInvalid)
 		mockUploadRepo.AssertNotCalled(t, "Consume")
 	})
 }
 
-func TestMediaService_DeleteMedia(t *testing.T) {
-	mockUploadRepo := new(MockMediaUploadRepository)
-	mockAssetRepo := new(MockMediaAssetRepository)
-	provider := newFakeStorageProvider()
-	service := NewMediaService(noopTransactor{}, mockUploadRepo, mockAssetRepo, provider, 15*time.Minute)
+func TestMediaService_ClearMedia(t *testing.T) {
+	const storageKey = "media/2026/12/asset"
 
-	mediaID := uuid.New()
-	actor := authz.Actor{UserID: uuid.New()}
+	setup := func() (*MockMediaAssetRepository, *fakeStorageProvider, MediaService, uuid.UUID) {
+		mockAssetRepo := new(MockMediaAssetRepository)
+		provider := newFakeStorageProvider()
+		provider.putObject(storageKey, storage.ObjectMetadata{ContentType: "image/png", SizeBytes: 2048})
+		service := NewMediaService(noopTransactor{}, new(MockMediaUploadRepository), mockAssetRepo, provider, 15*time.Minute)
+		return mockAssetRepo, provider, service, uuid.New()
+	}
+	activeAsset := func(id uuid.UUID) *ent.MediaAsset {
+		return &ent.MediaAsset{ID: id, StorageKey: storageKey, Status: mediaasset.StatusActive}
+	}
 
-	mockAssetRepo.On("Delete", mock.Anything, mediaID).Return(nil)
+	t.Run("clears the field, soft-deletes the asset, then deletes the object", func(t *testing.T) {
+		mockAssetRepo, provider, service, mediaID := setup()
+		mockAssetRepo.On("GetByID", mock.Anything, mediaID).Return(activeAsset(mediaID), nil)
+		mockAssetRepo.On("Delete", mock.Anything, mediaID).Return(nil)
 
-	err := service.DeleteMedia(t.Context(), actor, mediaID)
+		var written *uuid.UUID = &mediaID // sentinel: write must be given nil
+		err := service.ClearMedia(t.Context(), func(_ context.Context, newID *uuid.UUID) (*uuid.UUID, error) {
+			written = newID
+			_, stored := provider.objects[storageKey]
+			assert.True(t, stored, "the object must survive until after the commit")
+			return &mediaID, nil
+		})
 
-	assert.NoError(t, err)
-	mockAssetRepo.AssertExpectations(t)
+		assert.NoError(t, err)
+		assert.Nil(t, written)
+		mockAssetRepo.AssertExpectations(t)
+		_, stored := provider.objects[storageKey]
+		assert.False(t, stored)
+	})
+
+	t.Run("an empty field retires nothing", func(t *testing.T) {
+		mockAssetRepo, provider, service, _ := setup()
+
+		err := service.ClearMedia(t.Context(), func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
+			return nil, nil
+		})
+
+		assert.NoError(t, err)
+		mockAssetRepo.AssertNotCalled(t, "GetByID", mock.Anything, mock.Anything)
+		mockAssetRepo.AssertNotCalled(t, "Delete", mock.Anything, mock.Anything)
+		_, stored := provider.objects[storageKey]
+		assert.True(t, stored)
+	})
+
+	t.Run("write failure retires nothing", func(t *testing.T) {
+		mockAssetRepo, provider, service, _ := setup()
+
+		err := service.ClearMedia(t.Context(), func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
+			return nil, apperr.NotFound("restaurant")
+		})
+
+		assert.ErrorIs(t, err, apperr.ErrNotFound)
+		mockAssetRepo.AssertNotCalled(t, "Delete", mock.Anything, mock.Anything)
+		_, stored := provider.objects[storageKey]
+		assert.True(t, stored)
+	})
+
+	t.Run("failing to delete the object after commit is not an error", func(t *testing.T) {
+		mockAssetRepo, provider, service, mediaID := setup()
+		provider.deleteErr = errors.New("r2 unavailable")
+		mockAssetRepo.On("GetByID", mock.Anything, mediaID).Return(activeAsset(mediaID), nil)
+		mockAssetRepo.On("Delete", mock.Anything, mediaID).Return(nil)
+
+		err := service.ClearMedia(t.Context(), func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
+			return &mediaID, nil
+		})
+
+		assert.NoError(t, err)
+		mockAssetRepo.AssertExpectations(t)
+	})
+
+	t.Run("a displaced asset that is already gone is skipped", func(t *testing.T) {
+		mockAssetRepo, provider, service, mediaID := setup()
+		mockAssetRepo.On("GetByID", mock.Anything, mediaID).Return(nil, apperr.NotFound("media asset %s", mediaID))
+
+		err := service.ClearMedia(t.Context(), func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
+			return &mediaID, nil
+		})
+
+		assert.NoError(t, err)
+		mockAssetRepo.AssertNotCalled(t, "Delete", mock.Anything, mock.Anything)
+		_, stored := provider.objects[storageKey]
+		assert.True(t, stored)
+	})
 }

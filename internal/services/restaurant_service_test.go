@@ -62,20 +62,12 @@ func (m *MockRestaurantRepository) GetAuthorizationResource(ctx context.Context,
 	return args.Get(0).(authz.Resource), args.Error(1)
 }
 
-func (m *MockRestaurantRepository) SetImage(ctx context.Context, data *dto.SetRestaurantImageData) (*dto.Restaurant, error) {
-	args := m.Called(ctx, data)
+func (m *MockRestaurantRepository) SwapImage(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot, assetID *uuid.UUID) (*uuid.UUID, error) {
+	args := m.Called(ctx, restaurantID, slot, assetID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(*dto.Restaurant), args.Error(1)
-}
-
-func (m *MockRestaurantRepository) ClearImage(ctx context.Context, data *dto.ClearRestaurantImageData) (*dto.Restaurant, error) {
-	args := m.Called(ctx, data)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
-	}
-	return args.Get(0).(*dto.Restaurant), args.Error(1)
+	return args.Get(0).(*uuid.UUID), args.Error(1)
 }
 
 type MockMediaService struct {
@@ -90,25 +82,32 @@ func (m *MockMediaService) CreateUpload(ctx context.Context, actor authz.Actor, 
 	return args.Get(0).(*dto.CreateUploadResult), args.Error(1)
 }
 
-// ConsumeUpload mirrors the real contract: on success it hands the asset to
-// attach and fails with attach's error, so callers' attach logic is exercised.
-func (m *MockMediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose, attach AttachMediaFunc) (*dto.MediaAsset, error) {
+// ConsumeUpload mirrors the real contract: on success it hands the new asset
+// to write and fails with write's error, so callers' write logic is exercised.
+// Retiring the displaced asset is MediaService's job and isn't mocked here.
+func (m *MockMediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose, write MediaFieldWriter) (uuid.UUID, error) {
 	args := m.Called(ctx, actor, uploadID, expectedPurpose)
-	if args.Get(0) == nil {
-		return nil, args.Error(1)
+	if err := args.Error(1); err != nil {
+		return uuid.Nil, err
 	}
-	asset := args.Get(0).(*dto.MediaAsset)
-	if attach != nil {
-		if err := attach(ctx, asset); err != nil {
-			return nil, err
+	assetID := args.Get(0).(uuid.UUID)
+	if write != nil {
+		if _, err := write(ctx, &assetID); err != nil {
+			return uuid.Nil, err
 		}
 	}
-	return asset, args.Error(1)
+	return assetID, nil
 }
 
-func (m *MockMediaService) DeleteMedia(ctx context.Context, actor authz.Actor, mediaID uuid.UUID) error {
-	args := m.Called(ctx, actor, mediaID)
-	return args.Error(0)
+// ClearMedia mirrors the real contract: it has write clear the field and
+// fails with write's error.
+func (m *MockMediaService) ClearMedia(ctx context.Context, write MediaFieldWriter) error {
+	args := m.Called(ctx)
+	if err := args.Error(0); err != nil {
+		return err
+	}
+	_, err := write(ctx, nil)
+	return err
 }
 
 func TestRestaurantService_Create(t *testing.T) {
@@ -473,72 +472,6 @@ func TestRestaurantService_Update(t *testing.T) {
 	}
 }
 
-func TestRestaurantService_Delete(t *testing.T) {
-	id := uuid.New()
-	ownerId := uuid.New()
-	owner := authz.Actor{UserID: ownerId}
-	stranger := authz.Actor{UserID: uuid.New()}
-	resource := authz.Resource{ID: id, RestaurantID: id, OwnerUserID: ownerId}
-
-	testCases := []struct {
-		name          string
-		id            uuid.UUID
-		actor         authz.Actor
-		mockSetup     func(*MockRestaurantRepository)
-		expectedError string
-	}{
-		{
-			name:  "successful deletion",
-			id:    id,
-			actor: owner,
-			mockSetup: func(mockRepo *MockRestaurantRepository) {
-				mockRepo.On("GetAuthorizationResource", mock.Anything, id).Return(resource, nil)
-				mockRepo.On("Delete", mock.Anything, id).Return(nil)
-			},
-			expectedError: "",
-		},
-		{
-			name:  "forbidden - not the owner",
-			id:    id,
-			actor: stranger,
-			mockSetup: func(mockRepo *MockRestaurantRepository) {
-				mockRepo.On("GetAuthorizationResource", mock.Anything, id).Return(resource, nil)
-			},
-			expectedError: apperr.ErrForbidden.Error(),
-		},
-		{
-			name:  "repository error",
-			id:    id,
-			actor: owner,
-			mockSetup: func(mockRepo *MockRestaurantRepository) {
-				mockRepo.On("GetAuthorizationResource", mock.Anything, id).Return(resource, nil)
-				mockRepo.On("Delete", mock.Anything, id).Return(errors.New("database error"))
-			},
-			expectedError: "database error",
-		},
-	}
-
-	for _, testCase := range testCases {
-		t.Run(testCase.name, func(t *testing.T) {
-			mockRepo := new(MockRestaurantRepository)
-			testCase.mockSetup(mockRepo)
-
-			mockMediaService := new(MockMediaService)
-			service := NewRestaurantService(noopTransactor{}, mockRepo, mockMediaService)
-			err := service.Delete(t.Context(), testCase.actor, testCase.id)
-
-			if testCase.expectedError != "" {
-				assert.Error(t, err)
-				assert.Contains(t, err.Error(), testCase.expectedError)
-			} else {
-				assert.NoError(t, err)
-			}
-
-			mockRepo.AssertExpectations(t)
-		})
-	}
-}
-
 func TestRestaurantService_GetAll(t *testing.T) {
 	ownerID := uuid.New()
 
@@ -695,23 +628,22 @@ func TestRestaurantService_UpdateImage_Succeeds(t *testing.T) {
 
 	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
 	mockMediaService.On("ConsumeUpload", mock.Anything, owner, uploadID, mediaupload.PurposeRestaurantLogo).
-		Return(&dto.MediaAsset{ID: newAssetID}, nil)
-	mockRepo.On("SetImage", mock.Anything, &dto.SetRestaurantImageData{
-		RestaurantID: restaurantID,
-		Slot:         dto.RestaurantImageSlotLogo,
-		MediaAssetID: newAssetID,
-	}).Return(&dto.Restaurant{ID: restaurantID, LogoMediaAssetID: &newAssetID}, nil)
+		Return(newAssetID, nil)
+	oldAssetID := uuid.New()
+	updated := &dto.Restaurant{ID: restaurantID}
+	// The slot is swapped to the new asset; what it held before is reported
+	// back to MediaService, which retires it. The restaurant never deletes media.
+	mockRepo.On("SwapImage", mock.Anything, restaurantID, dto.RestaurantImageSlotLogo, &newAssetID).
+		Return(&oldAssetID, nil)
+	mockRepo.On("GetByID", mock.Anything, restaurantID).Return(updated, nil)
 
 	service := NewRestaurantService(noopTransactor{}, mockRepo, mockMediaService)
 	result, err := service.UpdateImage(t.Context(), owner, restaurantID, dto.RestaurantImageSlotLogo, uploadID)
 
 	assert.NoError(t, err)
-	assert.NotNil(t, result)
+	assert.Same(t, updated, result)
 	mockRepo.AssertExpectations(t)
-	// Whatever was previously in the slot (if anything) is left completely
-	// alone — no read of the current row, no compensating delete.
-	mockRepo.AssertNotCalled(t, "GetByID")
-	mockMediaService.AssertNotCalled(t, "DeleteMedia")
+	mockMediaService.AssertNotCalled(t, "ClearMedia")
 	mockMediaService.AssertExpectations(t)
 }
 
@@ -728,7 +660,7 @@ func TestRestaurantService_UpdateImage_ConsumeFails(t *testing.T) {
 
 	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
 	mockMediaService.On("ConsumeUpload", mock.Anything, owner, uploadID, mediaupload.PurposeRestaurantCoverImage).
-		Return(nil, apperr.Invalid("uploaded object content type %q does not match expected %q", "application/pdf", "image/jpeg"))
+		Return(uuid.Nil, apperr.Invalid("uploaded object content type %q does not match expected %q", "application/pdf", "image/jpeg"))
 
 	service := NewRestaurantService(noopTransactor{}, mockRepo, mockMediaService)
 	result, err := service.UpdateImage(t.Context(), owner, restaurantID, dto.RestaurantImageSlotCover, uploadID)
@@ -736,12 +668,12 @@ func TestRestaurantService_UpdateImage_ConsumeFails(t *testing.T) {
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, apperr.ErrInvalid)
 	assert.Nil(t, result)
-	mockRepo.AssertNotCalled(t, "SetImage")
+	mockRepo.AssertNotCalled(t, "SwapImage")
 	mockRepo.AssertExpectations(t)
 	mockMediaService.AssertExpectations(t)
 }
 
-func TestRestaurantService_UpdateImage_SetImageFailsRollsBackAtomically(t *testing.T) {
+func TestRestaurantService_UpdateImage_SwapImageFailsIsSurfaced(t *testing.T) {
 	restaurantID := uuid.New()
 	ownerID := uuid.New()
 	owner := authz.Actor{UserID: ownerID}
@@ -755,8 +687,8 @@ func TestRestaurantService_UpdateImage_SetImageFailsRollsBackAtomically(t *testi
 
 	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
 	mockMediaService.On("ConsumeUpload", mock.Anything, owner, uploadID, mediaupload.PurposeRestaurantLogo).
-		Return(&dto.MediaAsset{ID: newAssetID}, nil)
-	mockRepo.On("SetImage", mock.Anything, mock.Anything).
+		Return(newAssetID, nil)
+	mockRepo.On("SwapImage", mock.Anything, restaurantID, dto.RestaurantImageSlotLogo, &newAssetID).
 		Return(nil, errors.New("database error"))
 
 	service := NewRestaurantService(noopTransactor{}, mockRepo, mockMediaService)
@@ -764,6 +696,7 @@ func TestRestaurantService_UpdateImage_SetImageFailsRollsBackAtomically(t *testi
 
 	assert.Error(t, err)
 	assert.Nil(t, result)
+	mockRepo.AssertNotCalled(t, "GetByID")
 	mockRepo.AssertExpectations(t)
 	mockMediaService.AssertExpectations(t)
 }
@@ -782,14 +715,14 @@ func TestRestaurantService_UpdateImage_ConsumeConflictIsSurfaced(t *testing.T) {
 
 	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
 	mockMediaService.On("ConsumeUpload", mock.Anything, owner, uploadID, mediaupload.PurposeRestaurantLogo).
-		Return(nil, conflict)
+		Return(uuid.Nil, conflict)
 
 	service := NewRestaurantService(noopTransactor{}, mockRepo, mockMediaService)
 	result, err := service.UpdateImage(t.Context(), owner, restaurantID, dto.RestaurantImageSlotLogo, uploadID)
 
 	assert.ErrorIs(t, err, apperr.ErrConflict)
 	assert.Nil(t, result)
-	mockRepo.AssertNotCalled(t, "SetImage")
+	mockRepo.AssertNotCalled(t, "SwapImage")
 	mockRepo.AssertNotCalled(t, "GetByID")
 	mockRepo.AssertExpectations(t)
 	mockMediaService.AssertExpectations(t)
@@ -800,23 +733,73 @@ func TestRestaurantService_ClearImage_Succeeds(t *testing.T) {
 	ownerID := uuid.New()
 	owner := authz.Actor{UserID: ownerID}
 	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+	assetID := uuid.New()
+	updated := &dto.Restaurant{ID: restaurantID}
 
 	mockRepo := new(MockRestaurantRepository)
 	mockMediaService := new(MockMediaService)
 
 	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
-	mockRepo.On("ClearImage", mock.Anything, &dto.ClearRestaurantImageData{
-		RestaurantID: restaurantID,
-		Slot:         dto.RestaurantImageSlotCover,
-	}).Return(&dto.Restaurant{ID: restaurantID}, nil)
+	mockMediaService.On("ClearMedia", mock.Anything).Return(nil)
+	mockRepo.On("SwapImage", mock.Anything, restaurantID, dto.RestaurantImageSlotCover, (*uuid.UUID)(nil)).
+		Return(&assetID, nil)
+	mockRepo.On("GetByID", mock.Anything, restaurantID).Return(updated, nil)
 
 	service := NewRestaurantService(noopTransactor{}, mockRepo, mockMediaService)
 	result, err := service.ClearImage(t.Context(), owner, restaurantID, dto.RestaurantImageSlotCover)
 
 	assert.NoError(t, err)
-	assert.NotNil(t, result)
+	assert.Same(t, updated, result)
 	mockRepo.AssertExpectations(t)
-	mockMediaService.AssertNotCalled(t, "DeleteMedia")
+	mockMediaService.AssertExpectations(t)
+}
+
+func TestRestaurantService_ClearImage_EmptySlotSucceeds(t *testing.T) {
+	restaurantID := uuid.New()
+	ownerID := uuid.New()
+	owner := authz.Actor{UserID: ownerID}
+	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+	current := &dto.Restaurant{ID: restaurantID}
+
+	mockRepo := new(MockRestaurantRepository)
+	mockMediaService := new(MockMediaService)
+
+	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
+	mockMediaService.On("ClearMedia", mock.Anything).Return(nil)
+	mockRepo.On("SwapImage", mock.Anything, restaurantID, dto.RestaurantImageSlotLogo, (*uuid.UUID)(nil)).
+		Return(nil, nil)
+	mockRepo.On("GetByID", mock.Anything, restaurantID).Return(current, nil)
+
+	service := NewRestaurantService(noopTransactor{}, mockRepo, mockMediaService)
+	result, err := service.ClearImage(t.Context(), owner, restaurantID, dto.RestaurantImageSlotLogo)
+
+	assert.NoError(t, err)
+	assert.Same(t, current, result)
+	mockRepo.AssertExpectations(t)
+	mockMediaService.AssertExpectations(t)
+}
+
+func TestRestaurantService_ClearImage_SwapImageFailsIsSurfaced(t *testing.T) {
+	restaurantID := uuid.New()
+	ownerID := uuid.New()
+	owner := authz.Actor{UserID: ownerID}
+	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+
+	mockRepo := new(MockRestaurantRepository)
+	mockMediaService := new(MockMediaService)
+
+	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
+	mockMediaService.On("ClearMedia", mock.Anything).Return(nil)
+	mockRepo.On("SwapImage", mock.Anything, restaurantID, dto.RestaurantImageSlotLogo, (*uuid.UUID)(nil)).
+		Return(nil, apperr.NotFound("restaurant %s", restaurantID))
+
+	service := NewRestaurantService(noopTransactor{}, mockRepo, mockMediaService)
+	result, err := service.ClearImage(t.Context(), owner, restaurantID, dto.RestaurantImageSlotLogo)
+
+	assert.ErrorIs(t, err, apperr.ErrNotFound)
+	assert.Nil(t, result)
+	mockRepo.AssertNotCalled(t, "GetByID")
+	mockRepo.AssertExpectations(t)
 	mockMediaService.AssertExpectations(t)
 }
 
@@ -836,6 +819,7 @@ func TestRestaurantService_ClearImage_Forbidden(t *testing.T) {
 
 	assert.ErrorIs(t, err, apperr.ErrForbidden)
 	assert.Nil(t, result)
-	mockRepo.AssertNotCalled(t, "ClearImage")
+	mockMediaService.AssertNotCalled(t, "ClearMedia")
+	mockRepo.AssertNotCalled(t, "SwapImage")
 	mockRepo.AssertExpectations(t)
 }

@@ -1658,7 +1658,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Consumes the given upload (see\nPOST /restaurants/{id}/images/{slot}/uploads) and assigns\nthe resulting media asset to the named image slot.\nWhatever was previously assigned to this slot, if\nanything, is left in storage untouched by this call.",
+                "description": "Consumes the given upload (see\nPOST /restaurants/{id}/images/{slot}/uploads) and assigns\nthe resulting media asset to the named image slot. The\nimage previously in the slot, if any, is deleted.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1738,7 +1738,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Detaches whatever media asset is assigned to the named\nslot. Idempotent: clearing an already-empty slot succeeds.\nThe detached asset, if any, is left in storage untouched\nby this call.",
+                "description": "Clears the named slot and deletes the image it held.\nIdempotent: clearing an already-empty slot succeeds.",
                 "produces": [
                     "application/json"
                 ],

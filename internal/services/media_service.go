@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"sort"
 	"time"
 
@@ -23,11 +24,6 @@ const (
 	mediaKeyPrefix   = "media"
 )
 
-// uploadConstraints is the per-purpose policy a requested upload is checked
-// against. It is deliberately code, not config: the set of purposes is fixed
-// and small, and each one maps to a specific place in the product (a menu
-// item image, a restaurant logo, ...) that changing requires a code change
-// anyway.
 type uploadConstraints struct {
 	AllowedContentTypes map[string]struct{}
 	MaxSizeBytes        int64
@@ -41,8 +37,6 @@ func allowedContentTypes(types ...string) map[string]struct{} {
 	return set
 }
 
-// toDTO exposes the constraints to the client so it can validate a file
-// before upload instead of guessing at limits the server enforces anyway.
 func (c uploadConstraints) toDTO() dto.UploadConstraints {
 	types := make([]string, 0, len(c.AllowedContentTypes))
 	for t := range c.AllowedContentTypes {
@@ -55,9 +49,6 @@ func (c uploadConstraints) toDTO() dto.UploadConstraints {
 	}
 }
 
-// validate checks a requested upload's content type and size against the
-// constraints. This is the only place they are enforced: the grant then binds
-// both, so the storage provider refuses an upload that differs.
 func (c uploadConstraints) validate(contentType string, sizeBytes int64) error {
 	if sizeBytes <= 0 || sizeBytes > c.MaxSizeBytes {
 		return apperr.Invalid("upload size %d is outside the allowed range of 1 to %d bytes", sizeBytes, c.MaxSizeBytes)
@@ -68,9 +59,6 @@ func (c uploadConstraints) validate(contentType string, sizeBytes int64) error {
 	return nil
 }
 
-// purposeConstraints declares what each upload purpose accepts. SVG is
-// deliberately excluded even for logos: it can embed scripts and this
-// content is potentially served back to other users.
 var purposeConstraints = map[mediaupload.Purpose]uploadConstraints{
 	mediaupload.PurposeMenuItemImage: {
 		AllowedContentTypes: allowedContentTypes("image/jpeg", "image/png", "image/webp"),
@@ -88,19 +76,12 @@ var purposeConstraints = map[mediaupload.Purpose]uploadConstraints{
 
 type MediaService interface {
 	CreateUpload(ctx context.Context, actor authz.Actor, purpose mediaupload.Purpose, req *dto.CreateUploadRequest, now time.Time) (*dto.CreateUploadResult, error)
-	ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose, attach AttachMediaFunc) (*dto.MediaAsset, error)
-	DeleteMedia(ctx context.Context, actor authz.Actor, mediaID uuid.UUID) error
+	ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose, write MediaFieldWriter) (uuid.UUID, error)
+	ClearMedia(ctx context.Context, write MediaFieldWriter) error
 }
 
-// AttachMediaFunc is the caller's write that references a newly created
-// asset (e.g. pointing a restaurant's logo column at it). ConsumeUpload runs
-// it inside the same transaction that creates the asset, so either both
-// commit or neither does.
-type AttachMediaFunc func(ctx context.Context, asset *dto.MediaAsset) error
+type MediaFieldWriter func(ctx context.Context, newID *uuid.UUID) (displaced *uuid.UUID, err error)
 
-// preparedUpload is an upload that has been validated and whose object has
-// been copied to its final key, but that has not been written to the
-// database yet.
 type preparedUpload struct {
 	uploadID    uuid.UUID
 	finalKey    storage.ObjectKey
@@ -179,8 +160,7 @@ func (s *mediaService) resolveConstraints(purpose mediaupload.Purpose) (uploadCo
 	if err := mediaupload.PurposeValidator(purpose); err != nil {
 		return uploadConstraints{}, apperr.Invalid("unknown upload purpose %q", purpose)
 	}
-	// purposeConstraints is total over every value PurposeValidator accepts,
-	// so a lookup miss here would mean the two fell out of sync.
+
 	constraints, ok := purposeConstraints[purpose]
 	if !ok {
 		return uploadConstraints{}, fmt.Errorf("media service: no upload constraints registered for purpose %q", purpose)
@@ -188,48 +168,57 @@ func (s *mediaService) resolveConstraints(purpose mediaupload.Purpose) (uploadCo
 	return constraints, nil
 }
 
-// ConsumeUpload turns a completed upload into a MediaAsset and hands it to
-// attach, all in one transaction. Storage calls happen before that
-// transaction opens, so ConsumeUpload must not itself be called inside one.
-// attach may be nil when the caller has nothing to write alongside the asset.
-func (s *mediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose, attach AttachMediaFunc) (*dto.MediaAsset, error) {
+func (s *mediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose, write MediaFieldWriter) (uuid.UUID, error) {
 	prepared, err := s.prepareUpload(ctx, actor, uploadID, expectedPurpose)
 	if err != nil {
-		return nil, err
+		return uuid.Nil, err
 	}
 
-	asset, err := repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*dto.MediaAsset, error) {
-		created, err := s.uploadRepo.Consume(ctx, actor.UserID, prepared.uploadID, repos.ConsumeMediaUploadParams{
+	type result struct {
+		assetID    uuid.UUID
+		retiredKey storage.ObjectKey
+	}
+	res, err := repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (result, error) {
+		newAsset, err := s.uploadRepo.Consume(ctx, actor.UserID, prepared.uploadID, repos.ConsumeMediaUploadParams{
 			StorageKey:  string(prepared.finalKey),
 			ContentType: prepared.contentType,
 			SizeBytes:   prepared.sizeBytes,
 		})
 		if err != nil {
-			return nil, err
+			return result{}, err
 		}
 
-		asset := dto.NewMediaAsset(created)
-		if attach != nil {
-			if err := attach(ctx, asset); err != nil {
-				return nil, err
-			}
+		displaced, err := write(ctx, &newAsset.ID)
+		if err != nil {
+			return result{}, err
 		}
-		return asset, nil
+		retiredKey, err := s.deleteFromDatabase(ctx, displaced)
+		if err != nil {
+			return result{}, err
+		}
+		return result{assetID: newAsset.ID, retiredKey: retiredKey}, nil
 	})
 	if err != nil {
-		// The copy is deliberately not deleted here. The rollback restored the
-		// upload row, which records the copy's key: a retry overwrites that same
-		// object, and if the upload is never retried, the expired-upload sweep
-		// deletes it. Deleting here instead would race a concurrent consume of
-		// the same upload that committed while this one failed.
-		return nil, err
+		// The object copied to final_key above is now referenced by no asset,
+		// but it is deliberately left in place:
+		//
+		//  - It may not be ours alone. Every consume of this upload copies to
+		//    the same final_key, so if a concurrent consume (e.g. a double
+		//    click) committed while this one failed, that object backs its
+		//    live asset. Deleting it would break an image that saved fine.
+		//  - A retry reuses it. The rollback restored the upload row, which
+		//    still holds final_key, so a retry overwrites the same object
+		//    instead of leaving a second one.
+		//  - It isn't lost. If the upload is never retried, its row expires
+		//    and still records final_key, so the expired-upload sweep can
+		//    delete the object (to be built).
+		return uuid.Nil, err
 	}
 
-	return asset, nil
+	s.deleteFromMediaStorage(ctx, res.retiredKey)
+	return res.assetID, nil
 }
 
-// prepareUpload does the storage-provider half of consuming an upload: it
-// checks the staged object exists and copies it to its final key.
 func (s *mediaService) prepareUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose) (*preparedUpload, error) {
 	upload, err := s.uploadRepo.GetByID(ctx, actor.UserID, uploadID)
 	if err != nil {
@@ -264,7 +253,6 @@ func (s *mediaService) prepareUpload(ctx context.Context, actor authz.Actor, upl
 	}, nil
 }
 
-// finalizeObject copies the staging object to the upload's final key.
 func (s *mediaService) finalizeObject(ctx context.Context, uploadID uuid.UUID, staged, finalKey storage.ObjectKey) error {
 	if err := s.provider.CopyObject(ctx, staged, finalKey); err != nil {
 		if errors.Is(err, apperr.ErrNotFound) {
@@ -287,6 +275,45 @@ func (s *mediaService) validateConsumedUpload(upload *ent.MediaUpload, expectedP
 	return nil
 }
 
-func (s *mediaService) DeleteMedia(ctx context.Context, _ authz.Actor, mediaID uuid.UUID) error {
-	return s.assetRepo.Delete(ctx, mediaID)
+func (s *mediaService) ClearMedia(ctx context.Context, write MediaFieldWriter) error {
+	retiredKey, err := repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (storage.ObjectKey, error) {
+		displaced, err := write(ctx, nil)
+		if err != nil {
+			return "", err
+		}
+		return s.deleteFromDatabase(ctx, displaced)
+	})
+	if err != nil {
+		return err
+	}
+
+	s.deleteFromMediaStorage(ctx, retiredKey)
+	return nil
+}
+
+func (s *mediaService) deleteFromDatabase(ctx context.Context, retiredId *uuid.UUID) (storage.ObjectKey, error) {
+	if retiredId == nil {
+		return "", nil
+	}
+
+	retiredAsset, err := s.assetRepo.GetByID(ctx, *retiredId)
+	if err != nil {
+		if errors.Is(err, apperr.ErrNotFound) {
+			return "", nil
+		}
+		return "", err
+	}
+	if err := s.assetRepo.Delete(ctx, retiredAsset.ID); err != nil {
+		return "", err
+	}
+	return storage.ObjectKey(retiredAsset.StorageKey), nil
+}
+
+func (s *mediaService) deleteFromMediaStorage(ctx context.Context, key storage.ObjectKey) {
+	if key == "" {
+		return
+	}
+	if err := s.provider.DeleteObject(context.WithoutCancel(ctx), key); err != nil {
+		log.Printf("media service: failed to delete retired object %q, leaving it orphaned: %v", key, err)
+	}
 }

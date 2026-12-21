@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/Jiruu246/rms/internal/ent/category"
+	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
 	"github.com/Jiruu246/rms/internal/ent/modifier"
 	"github.com/Jiruu246/rms/internal/ent/order"
@@ -66,9 +67,25 @@ func (_c *RestaurantCreate) SetPhone(v string) *RestaurantCreate {
 	return _c
 }
 
+// SetNillablePhone sets the "phone" field if the given value is not nil.
+func (_c *RestaurantCreate) SetNillablePhone(v *string) *RestaurantCreate {
+	if v != nil {
+		_c.SetPhone(*v)
+	}
+	return _c
+}
+
 // SetEmail sets the "email" field.
 func (_c *RestaurantCreate) SetEmail(v string) *RestaurantCreate {
 	_c.mutation.SetEmail(v)
+	return _c
+}
+
+// SetNillableEmail sets the "email" field if the given value is not nil.
+func (_c *RestaurantCreate) SetNillableEmail(v *string) *RestaurantCreate {
+	if v != nil {
+		_c.SetEmail(*v)
+	}
 	return _c
 }
 
@@ -78,9 +95,25 @@ func (_c *RestaurantCreate) SetAddress(v string) *RestaurantCreate {
 	return _c
 }
 
+// SetNillableAddress sets the "address" field if the given value is not nil.
+func (_c *RestaurantCreate) SetNillableAddress(v *string) *RestaurantCreate {
+	if v != nil {
+		_c.SetAddress(*v)
+	}
+	return _c
+}
+
 // SetCity sets the "city" field.
 func (_c *RestaurantCreate) SetCity(v string) *RestaurantCreate {
 	_c.mutation.SetCity(v)
+	return _c
+}
+
+// SetNillableCity sets the "city" field if the given value is not nil.
+func (_c *RestaurantCreate) SetNillableCity(v *string) *RestaurantCreate {
+	if v != nil {
+		_c.SetCity(*v)
+	}
 	return _c
 }
 
@@ -90,9 +123,25 @@ func (_c *RestaurantCreate) SetState(v string) *RestaurantCreate {
 	return _c
 }
 
+// SetNillableState sets the "state" field if the given value is not nil.
+func (_c *RestaurantCreate) SetNillableState(v *string) *RestaurantCreate {
+	if v != nil {
+		_c.SetState(*v)
+	}
+	return _c
+}
+
 // SetZipCode sets the "zip_code" field.
 func (_c *RestaurantCreate) SetZipCode(v string) *RestaurantCreate {
 	_c.mutation.SetZipCode(v)
+	return _c
+}
+
+// SetNillableZipCode sets the "zip_code" field if the given value is not nil.
+func (_c *RestaurantCreate) SetNillableZipCode(v *string) *RestaurantCreate {
+	if v != nil {
+		_c.SetZipCode(*v)
+	}
 	return _c
 }
 
@@ -102,30 +151,38 @@ func (_c *RestaurantCreate) SetCountry(v string) *RestaurantCreate {
 	return _c
 }
 
-// SetLogoURL sets the "logo_url" field.
-func (_c *RestaurantCreate) SetLogoURL(v string) *RestaurantCreate {
-	_c.mutation.SetLogoURL(v)
-	return _c
-}
-
-// SetNillableLogoURL sets the "logo_url" field if the given value is not nil.
-func (_c *RestaurantCreate) SetNillableLogoURL(v *string) *RestaurantCreate {
+// SetNillableCountry sets the "country" field if the given value is not nil.
+func (_c *RestaurantCreate) SetNillableCountry(v *string) *RestaurantCreate {
 	if v != nil {
-		_c.SetLogoURL(*v)
+		_c.SetCountry(*v)
 	}
 	return _c
 }
 
-// SetCoverImageURL sets the "cover_image_url" field.
-func (_c *RestaurantCreate) SetCoverImageURL(v string) *RestaurantCreate {
-	_c.mutation.SetCoverImageURL(v)
+// SetLogoMediaAssetID sets the "logo_media_asset_id" field.
+func (_c *RestaurantCreate) SetLogoMediaAssetID(v uuid.UUID) *RestaurantCreate {
+	_c.mutation.SetLogoMediaAssetID(v)
 	return _c
 }
 
-// SetNillableCoverImageURL sets the "cover_image_url" field if the given value is not nil.
-func (_c *RestaurantCreate) SetNillableCoverImageURL(v *string) *RestaurantCreate {
+// SetNillableLogoMediaAssetID sets the "logo_media_asset_id" field if the given value is not nil.
+func (_c *RestaurantCreate) SetNillableLogoMediaAssetID(v *uuid.UUID) *RestaurantCreate {
 	if v != nil {
-		_c.SetCoverImageURL(*v)
+		_c.SetLogoMediaAssetID(*v)
+	}
+	return _c
+}
+
+// SetCoverImageMediaAssetID sets the "cover_image_media_asset_id" field.
+func (_c *RestaurantCreate) SetCoverImageMediaAssetID(v uuid.UUID) *RestaurantCreate {
+	_c.mutation.SetCoverImageMediaAssetID(v)
+	return _c
+}
+
+// SetNillableCoverImageMediaAssetID sets the "cover_image_media_asset_id" field if the given value is not nil.
+func (_c *RestaurantCreate) SetNillableCoverImageMediaAssetID(v *uuid.UUID) *RestaurantCreate {
+	if v != nil {
+		_c.SetCoverImageMediaAssetID(*v)
 	}
 	return _c
 }
@@ -156,9 +213,17 @@ func (_c *RestaurantCreate) SetCurrency(v string) *RestaurantCreate {
 	return _c
 }
 
-// SetUserID sets the "user_id" field.
-func (_c *RestaurantCreate) SetUserID(v uuid.UUID) *RestaurantCreate {
-	_c.mutation.SetUserID(v)
+// SetNillableCurrency sets the "currency" field if the given value is not nil.
+func (_c *RestaurantCreate) SetNillableCurrency(v *string) *RestaurantCreate {
+	if v != nil {
+		_c.SetCurrency(*v)
+	}
+	return _c
+}
+
+// SetOwnerID sets the "owner_id" field.
+func (_c *RestaurantCreate) SetOwnerID(v uuid.UUID) *RestaurantCreate {
+	_c.mutation.SetOwnerID(v)
 	return _c
 }
 
@@ -173,6 +238,12 @@ func (_c *RestaurantCreate) SetNillableID(v *uuid.UUID) *RestaurantCreate {
 	if v != nil {
 		_c.SetID(*v)
 	}
+	return _c
+}
+
+// SetUserID sets the "user" edge to the User entity by ID.
+func (_c *RestaurantCreate) SetUserID(id uuid.UUID) *RestaurantCreate {
+	_c.mutation.SetUserID(id)
 	return _c
 }
 
@@ -241,6 +312,44 @@ func (_c *RestaurantCreate) AddOrders(v ...*Order) *RestaurantCreate {
 	return _c.AddOrderIDs(ids...)
 }
 
+// SetLogoAssetID sets the "logo_asset" edge to the MediaAsset entity by ID.
+func (_c *RestaurantCreate) SetLogoAssetID(id uuid.UUID) *RestaurantCreate {
+	_c.mutation.SetLogoAssetID(id)
+	return _c
+}
+
+// SetNillableLogoAssetID sets the "logo_asset" edge to the MediaAsset entity by ID if the given value is not nil.
+func (_c *RestaurantCreate) SetNillableLogoAssetID(id *uuid.UUID) *RestaurantCreate {
+	if id != nil {
+		_c = _c.SetLogoAssetID(*id)
+	}
+	return _c
+}
+
+// SetLogoAsset sets the "logo_asset" edge to the MediaAsset entity.
+func (_c *RestaurantCreate) SetLogoAsset(v *MediaAsset) *RestaurantCreate {
+	return _c.SetLogoAssetID(v.ID)
+}
+
+// SetCoverImageAssetID sets the "cover_image_asset" edge to the MediaAsset entity by ID.
+func (_c *RestaurantCreate) SetCoverImageAssetID(id uuid.UUID) *RestaurantCreate {
+	_c.mutation.SetCoverImageAssetID(id)
+	return _c
+}
+
+// SetNillableCoverImageAssetID sets the "cover_image_asset" edge to the MediaAsset entity by ID if the given value is not nil.
+func (_c *RestaurantCreate) SetNillableCoverImageAssetID(id *uuid.UUID) *RestaurantCreate {
+	if id != nil {
+		_c = _c.SetCoverImageAssetID(*id)
+	}
+	return _c
+}
+
+// SetCoverImageAsset sets the "cover_image_asset" edge to the MediaAsset entity.
+func (_c *RestaurantCreate) SetCoverImageAsset(v *MediaAsset) *RestaurantCreate {
+	return _c.SetCoverImageAssetID(v.ID)
+}
+
 // Mutation returns the RestaurantMutation object of the builder.
 func (_c *RestaurantCreate) Mutation() *RestaurantMutation {
 	return _c.mutation
@@ -303,62 +412,6 @@ func (_c *RestaurantCreate) check() error {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Restaurant.name": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.Phone(); !ok {
-		return &ValidationError{Name: "phone", err: errors.New(`ent: missing required field "Restaurant.phone"`)}
-	}
-	if v, ok := _c.mutation.Phone(); ok {
-		if err := restaurant.PhoneValidator(v); err != nil {
-			return &ValidationError{Name: "phone", err: fmt.Errorf(`ent: validator failed for field "Restaurant.phone": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.Email(); !ok {
-		return &ValidationError{Name: "email", err: errors.New(`ent: missing required field "Restaurant.email"`)}
-	}
-	if v, ok := _c.mutation.Email(); ok {
-		if err := restaurant.EmailValidator(v); err != nil {
-			return &ValidationError{Name: "email", err: fmt.Errorf(`ent: validator failed for field "Restaurant.email": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.Address(); !ok {
-		return &ValidationError{Name: "address", err: errors.New(`ent: missing required field "Restaurant.address"`)}
-	}
-	if v, ok := _c.mutation.Address(); ok {
-		if err := restaurant.AddressValidator(v); err != nil {
-			return &ValidationError{Name: "address", err: fmt.Errorf(`ent: validator failed for field "Restaurant.address": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.City(); !ok {
-		return &ValidationError{Name: "city", err: errors.New(`ent: missing required field "Restaurant.city"`)}
-	}
-	if v, ok := _c.mutation.City(); ok {
-		if err := restaurant.CityValidator(v); err != nil {
-			return &ValidationError{Name: "city", err: fmt.Errorf(`ent: validator failed for field "Restaurant.city": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.State(); !ok {
-		return &ValidationError{Name: "state", err: errors.New(`ent: missing required field "Restaurant.state"`)}
-	}
-	if v, ok := _c.mutation.State(); ok {
-		if err := restaurant.StateValidator(v); err != nil {
-			return &ValidationError{Name: "state", err: fmt.Errorf(`ent: validator failed for field "Restaurant.state": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.ZipCode(); !ok {
-		return &ValidationError{Name: "zip_code", err: errors.New(`ent: missing required field "Restaurant.zip_code"`)}
-	}
-	if v, ok := _c.mutation.ZipCode(); ok {
-		if err := restaurant.ZipCodeValidator(v); err != nil {
-			return &ValidationError{Name: "zip_code", err: fmt.Errorf(`ent: validator failed for field "Restaurant.zip_code": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.Country(); !ok {
-		return &ValidationError{Name: "country", err: errors.New(`ent: missing required field "Restaurant.country"`)}
-	}
-	if v, ok := _c.mutation.Country(); ok {
-		if err := restaurant.CountryValidator(v); err != nil {
-			return &ValidationError{Name: "country", err: fmt.Errorf(`ent: validator failed for field "Restaurant.country": %w`, err)}
-		}
-	}
 	if _, ok := _c.mutation.Status(); !ok {
 		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "Restaurant.status"`)}
 	}
@@ -367,11 +420,8 @@ func (_c *RestaurantCreate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Restaurant.status": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.Currency(); !ok {
-		return &ValidationError{Name: "currency", err: errors.New(`ent: missing required field "Restaurant.currency"`)}
-	}
-	if _, ok := _c.mutation.UserID(); !ok {
-		return &ValidationError{Name: "user_id", err: errors.New(`ent: missing required field "Restaurant.user_id"`)}
+	if _, ok := _c.mutation.OwnerID(); !ok {
+		return &ValidationError{Name: "owner_id", err: errors.New(`ent: missing required field "Restaurant.owner_id"`)}
 	}
 	if len(_c.mutation.UserIDs()) == 0 {
 		return &ValidationError{Name: "user", err: errors.New(`ent: missing required edge "Restaurant.user"`)}
@@ -451,14 +501,6 @@ func (_c *RestaurantCreate) createSpec() (*Restaurant, *sqlgraph.CreateSpec) {
 		_spec.SetField(restaurant.FieldCountry, field.TypeString, value)
 		_node.Country = value
 	}
-	if value, ok := _c.mutation.LogoURL(); ok {
-		_spec.SetField(restaurant.FieldLogoURL, field.TypeString, value)
-		_node.LogoURL = value
-	}
-	if value, ok := _c.mutation.CoverImageURL(); ok {
-		_spec.SetField(restaurant.FieldCoverImageURL, field.TypeString, value)
-		_node.CoverImageURL = value
-	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(restaurant.FieldStatus, field.TypeEnum, value)
 		_node.Status = value
@@ -485,7 +527,7 @@ func (_c *RestaurantCreate) createSpec() (*Restaurant, *sqlgraph.CreateSpec) {
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
-		_node.UserID = nodes[0]
+		_node.OwnerID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	if nodes := _c.mutation.MenuItemsIDs(); len(nodes) > 0 {
@@ -550,6 +592,40 @@ func (_c *RestaurantCreate) createSpec() (*Restaurant, *sqlgraph.CreateSpec) {
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.LogoAssetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   restaurant.LogoAssetTable,
+			Columns: []string{restaurant.LogoAssetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mediaasset.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.LogoMediaAssetID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CoverImageAssetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   restaurant.CoverImageAssetTable,
+			Columns: []string{restaurant.CoverImageAssetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mediaasset.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CoverImageMediaAssetID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

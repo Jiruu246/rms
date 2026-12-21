@@ -6,10 +6,6 @@ knowing about `internal/ent`. It exists to solve cross-repo/cross-service
 atomicity (e.g. "create an order, its items, and its modifier options, or
 none of it") without threading `*ent.Tx` through every interface signature.
 
-**Status: introduced, not yet integrated.** The pieces below exist and are
-demonstrated in isolation, but no repo or service uses them yet — see
-"Current state" below before building on this.
-
 ## Responsibility split
 
 ```
@@ -20,7 +16,7 @@ Repository   -> resolves the active client from ctx before every operation
                 (not yet wired — repos still hold a fixed client today)
 ```
 
-Concretely, once integrated:
+Concretely:
 
 - **Services** never see `*ent.Client`/`*ent.Tx`. They depend on
   `repos.Transactor` and wrap a block of repo/service calls in
@@ -62,147 +58,21 @@ Concretely, once integrated:
 4. **One shared client/DB only.** This only works for in-process calls
    sharing one Ent client / database connection. It cannot span separate
    services over the network or separate databases.
-
-## Current state
-
-- No repo (`categoryRepository`, `orderRepository`, etc.) has been migrated
-  to `clientFromContext` yet — they all still hold and use a fixed `client`
-  field directly.
-- `server.go` does not construct an `EntTransactor` or pass one to any
-  service.
-- `order_repo.go`'s `Create` still hand-rolls its own `client.Tx(ctx)` /
-  `tx.Commit()` / rollback-in-defer inline — it predates this framework and
-  is the natural first migration candidate, since it already spans
-  `Order`/`OrderItem`/`OrderItemModifierOption`.
-- The only demonstration is `ent_transactor_test.go`, against an in-memory
-  sqlite `ent.Client` (commit, rollback-on-error, rollback-on-panic, and a
-  simulated nested service-to-service call). It uses the pure-Go
-  `modernc.org/sqlite` driver (registered under the `"sqlite3"` name ent
-  expects), so it needs no cgo or C compiler and runs the same everywhere.
-
-## Migrating a repo (future work)
-
-1. In each method, replace `r.client` with
-   `c := clientFromContext(ctx, r.client)` and use `c` for the query.
-2. Fold ad hoc transaction handling (like `order_repo.go`'s `Create`) into
-   plain sequential calls resolved via `clientFromContext` — the surrounding
-   `WithinTx` at the service layer takes over what the repo used to do
-   itself.
-3. Construct `repos.NewEntTransactor(client)` in `server.go` and pass it into
-   any service whose methods need cross-repo or cross-service atomicity.
-4. That service takes `repos.Transactor` as a constructor dependency and
-   wraps the calls that must commit together in
-   `transactor.WithinTx(ctx, func(ctx context.Context) error { ... })`.
-5. Never substitute a fresh context anywhere inside a call chain that started
-   inside `WithinTx` — that silently drops out of the transaction.
-
-## Decisions deferred
-
-- **Which service gets this first** — no cross-repo atomic use case is wired
-  up yet. `order_repo.go`'s existing hand-rolled transaction is the obvious
-  candidate to migrate first, since the need is already proven there.
-- **Read-only multi-statement access** — services that need several reads
-  against a consistent snapshot, without a mutation, have no dedicated
-  helper yet; revisit if that need shows up.
-- **Integration-test coverage** — only the sqlite unit test exists;
-  `integration_tests/` doesn't yet exercise `EntTransactor` against real
-  Postgres.
-
-## Sample usage
-
-These sketches show the target shape after migration — none of this exists
-in the codebase yet (see "Current state" above).
-
-**A migrated repo method.** `order_repo.go`'s `Create` today opens its own
-`client.Tx(ctx)`. Once migrated, it just resolves whatever client is active
-and stops managing transactions itself — the caller decides that:
-
-```go
-func (r *orderRepository) Create(ctx context.Context, data *CreateOrderData) (*dto.Order, error) {
-	c := clientFromContext(ctx, r.client)
-
-	ord, err := c.Order.Create().
-		SetOrderType(order.OrderType(data.OrderType)).
-		SetOrderStatus(order.OrderStatus(data.OrderStatus)).
-		SetPaymentStatus(order.PaymentStatus(data.PaymentStatus)).
-		SetRestaurantID(data.RestaurantID).
-		Save(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create order: %w", err)
-	}
-
-	for _, item := range data.OrderItems {
-		if _, err := c.OrderItem.Create().
-			SetOrderID(ord.ID).
-			SetQuantity(item.Quantity).
-			SetMenuItemID(item.MenuItemID).
-			SetItemName(item.ItemName).
-			SetItemPrice(item.ItemPrice).
-			Save(ctx); err != nil {
-			return nil, fmt.Errorf("failed to create order item: %w", err)
-		}
-	}
-
-	return r.GetByID(ctx, ord.ID, WithOrderItems())
-}
-```
-
-Called on its own (no active `WithinTx` on `ctx`), `clientFromContext` just
-returns `r.client` — identical behavior to today, but the atomicity of the
-`Order` + `OrderItem` writes now comes from whoever calls this inside a
-`WithinTx`, not from the repo itself.
-
-**A service composing two repos atomically.** `OrderService.CreateOrder`
-wraps the order write and a stock decrement so both commit or neither does:
-
-```go
-type orderService struct {
-	orderRepo    repos.OrderRepository
-	menuItemRepo repos.MenuItemRepository
-	transactor   repos.Transactor
-}
-```
-
-Since `Create` needs to return the created order, use `WithinTxResult`
-instead of `WithinTx` directly:
-
-```go
-func (s *orderService) CreateOrder(ctx context.Context, data *repos.CreateOrderData) (*dto.Order, error) {
-	return repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*dto.Order, error) {
-		for _, item := range data.OrderItems {
-			if err := s.menuItemRepo.DecrementStock(ctx, item.MenuItemID, item.Quantity); err != nil {
-				return nil, err // rolls back the whole transaction, including any order already created below
-			}
-		}
-		return s.orderRepo.Create(ctx, data)
-	})
-}
-```
-
-**A service calling another service, same `ctx`.** `OrderService.CreateOrder`
-also awards loyalty points through `LoyaltyService` — a different service,
-same atomic unit, as long as `ctx` is forwarded unchanged:
-
-```go
-func (s *orderService) CreateOrder(ctx context.Context, data *repos.CreateOrderData) (*dto.Order, error) {
-	return repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*dto.Order, error) {
-		ord, err := s.orderRepo.Create(ctx, data)
-		if err != nil {
-			return nil, err
-		}
-		// LoyaltyService.AwardPoints opens its own WithinTx internally, but
-		// detects the transaction already active on ctx and just runs
-		// inline — no second transaction, no separate commit.
-		if err := s.loyaltyService.AwardPoints(ctx, data.RestaurantID, ord.ID); err != nil {
-			return nil, err // order creation above rolls back too
-		}
-		return ord, nil
-	})
-}
-```
-
-If `AwardPoints` had instead been called with `context.Background()` here,
-it would silently run in its own separate transaction — a failure there
-would no longer roll back the order. This is the one failure mode the
-"context propagation is mandatory" rule in the behavior contract above
-exists to prevent.
+5. **No external side effects inside `WithinTx`.** Network, storage, email —
+   anything that isn't a DB write through this client — runs before the
+   transaction opens or after it finishes, never inside the closure. A
+   transaction held open across a network round trip pins a pooled
+   connection (and any row locks it took) for as long as the remote end
+   takes to answer, and the side effect can't be rolled back anyway.
+6. **A nested `WithinTx` is not the commit point.** When it runs inline, its
+   return only means "my part succeeded", not "committed". Code that reacts
+   to the outcome of a `WithinTx` — compensating deletes, publishing events —
+   is only correct at the outermost boundary; nested inside a caller's
+   transaction, it runs before the real commit and misses a later rollback.
+7. **Don't wrap a transaction around a call you can't see into.** To decide
+   that another service's method belongs inside your `WithinTx`, you have to
+   know it only does DB work — rule 5 — which defeats it being a black box.
+   When a caller needs its own write to commit atomically with another
+   service's, the other service owns the transaction and takes the caller's
+   write as a callback, run inside it — e.g. `MediaService.ConsumeUpload`
+   and `ClearMedia` take the caller's write as a `MediaFieldWriter`.

@@ -48,11 +48,10 @@ func (s *RestaurantTestSuite) TestCreateRestaurant() {
 				ZipCode:     "12345",
 				Country:     "Test Country",
 				Currency:    "USD",
-				Status:      "active",
 			},
 			expected: http.StatusCreated,
 			validate: func(w *httptest.ResponseRecorder) {
-				var response utils.APIResponse[dto.RestaurantResponse]
+				var response utils.APIResponse[dto.Restaurant]
 				err := json.Unmarshal(w.Body.Bytes(), &response)
 				s.Require().NoError(err)
 				s.Equal("Test Restaurant", response.Data.Name)
@@ -132,7 +131,7 @@ func (s *RestaurantTestSuite) TestGetRestaurant() {
 		SetCountry("Test Country").
 		SetCurrency("USD").
 		SetStatus(restaurant.StatusActive).
-		SetUserID(initialRestaurant1.UserID).
+		SetUserID(initialRestaurant1.OwnerID).
 		Save(s.T().Context())
 	s.Require().NoError(err)
 
@@ -159,7 +158,7 @@ func (s *RestaurantTestSuite) TestGetRestaurant() {
 			url:      path.Join(restaurantAPIBase, initialRestaurant1.ID.String()),
 			expected: http.StatusOK,
 			validate: func(w *httptest.ResponseRecorder) {
-				var response utils.APIResponse[dto.RestaurantResponse]
+				var response utils.APIResponse[dto.Restaurant]
 				err := json.Unmarshal(w.Body.Bytes(), &response)
 				s.Require().NoError(err)
 				s.Equal(initialRestaurant1.ID, response.Data.ID)
@@ -181,7 +180,7 @@ func (s *RestaurantTestSuite) TestGetRestaurant() {
 			url:      restaurantAPIBase,
 			expected: http.StatusOK,
 			validate: func(w *httptest.ResponseRecorder) {
-				var response utils.APIResponse[[]dto.RestaurantResponse]
+				var response utils.APIResponse[[]dto.Restaurant]
 				err := json.Unmarshal(w.Body.Bytes(), &response)
 				s.Require().NoError(err)
 				s.True(response.Success)
@@ -193,7 +192,7 @@ func (s *RestaurantTestSuite) TestGetRestaurant() {
 	mockMiddlewares := DefaultMiddleware()
 	mockMiddlewares.JWTMiddleware = func(secretKey []byte) gin.HandlerFunc {
 		return func(c *gin.Context) {
-			c.Set("claims", utils.JWTClaims{UserID: initialRestaurant1.UserID})
+			c.Set("claims", utils.JWTClaims{UserID: initialRestaurant1.OwnerID})
 			c.Next()
 		}
 	}
@@ -252,7 +251,7 @@ func (s *RestaurantTestSuite) TestUpdateRestaurant() {
 			},
 			expected: http.StatusOK,
 			validate: func(w *httptest.ResponseRecorder) {
-				var updatedRestaurant utils.APIResponse[dto.RestaurantResponse]
+				var updatedRestaurant utils.APIResponse[dto.Restaurant]
 				err := json.Unmarshal(w.Body.Bytes(), &updatedRestaurant)
 				s.Require().NoError(err)
 				s.Equal(initialRestaurant1.ID, updatedRestaurant.Data.ID)
@@ -275,7 +274,7 @@ func (s *RestaurantTestSuite) TestUpdateRestaurant() {
 	mockMiddlewares := DefaultMiddleware()
 	mockMiddlewares.JWTMiddleware = func(secretKey []byte) gin.HandlerFunc {
 		return func(c *gin.Context) {
-			c.Set("claims", utils.JWTClaims{UserID: initialRestaurant1.UserID})
+			c.Set("claims", utils.JWTClaims{UserID: initialRestaurant1.OwnerID})
 			c.Next()
 		}
 	}
@@ -302,43 +301,6 @@ func (s *RestaurantTestSuite) TestUpdateRestaurant() {
 	}
 }
 
-func (s *RestaurantTestSuite) TestDeleteRestaurant() {
-	initialRestaurant, err := SetupRestaurant(s.client, s.T().Context())
-	s.Require().NoError(err)
-
-	tests := []struct {
-		testName string
-		url      string
-		expected int
-	}{
-		{
-			testName: "DeleteRestaurant",
-			url:      path.Join(restaurantAPIBase, initialRestaurant.ID.String()),
-			expected: http.StatusNoContent,
-		},
-	}
-
-	mockMiddlewares := DefaultMiddleware()
-	mockMiddlewares.JWTMiddleware = func(secretKey []byte) gin.HandlerFunc {
-		return func(c *gin.Context) {
-			c.Set("claims", utils.JWTClaims{UserID: initialRestaurant.UserID})
-			c.Next()
-		}
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.testName, func() {
-			req := httptest.NewRequest(http.MethodDelete, tt.url, nil)
-			req.Header.Set("Content-Type", "application/json")
-			w := httptest.NewRecorder()
-
-			server := s.CreateServerWithMiddleware(mockMiddlewares)
-			server.Engine().ServeHTTP(w, req)
-			s.Equal(tt.expected, w.Code)
-		})
-	}
-}
-
 // TestRestaurantValidation tests input validation
 func (s *RestaurantTestSuite) TestRestaurantValidation() {
 	tests := []struct {
@@ -356,13 +318,6 @@ func (s *RestaurantTestSuite) TestRestaurantValidation() {
 			expected: http.StatusBadRequest,
 		},
 		{
-			testName: "CreateRestaurant_InvalidData_EmptyPhone",
-			method:   http.MethodPost,
-			url:      "/api/restaurants",
-			body:     `{"name": "Test Restaurant", "phone": "", "email": "test@test.com", "address": "123 Test St", "city": "Test", "state": "Test", "zip_code": "12345", "country": "Test", "currency": "USD"}`,
-			expected: http.StatusBadRequest,
-		},
-		{
 			testName: "CreateRestaurant_InvalidData_InvalidEmail",
 			method:   http.MethodPost,
 			url:      "/api/restaurants",
@@ -370,25 +325,11 @@ func (s *RestaurantTestSuite) TestRestaurantValidation() {
 			expected: http.StatusBadRequest,
 		},
 		{
-			testName: "CreateRestaurant_InvalidData_EmptyAddress",
+			testName: "CreateRestaurant_NameOnly_Succeeds",
 			method:   http.MethodPost,
 			url:      "/api/restaurants",
-			body:     `{"name": "Test Restaurant", "phone": "+1234567890", "email": "test@test.com", "address": "", "city": "Test", "state": "Test", "zip_code": "12345", "country": "Test", "currency": "USD"}`,
-			expected: http.StatusBadRequest,
-		},
-		{
-			testName: "CreateRestaurant_InvalidData_EmptyCurrency",
-			method:   http.MethodPost,
-			url:      "/api/restaurants",
-			body:     `{"name": "Test Restaurant", "phone": "+1234567890", "email": "test@test.com", "address": "123 Test St", "city": "Test", "state": "Test", "zip_code": "12345", "country": "Test", "currency": ""}`,
-			expected: http.StatusBadRequest,
-		},
-		{
-			testName: "CreateRestaurant_InvalidData_InvalidStatus",
-			method:   http.MethodPost,
-			url:      "/api/restaurants",
-			body:     `{"name": "Test Restaurant", "phone": "+1234567890", "email": "test@test.com", "address": "123 Test St", "city": "Test", "state": "Test", "zip_code": "12345", "country": "Test", "currency": "USD", "status": "invalid_status"}`,
-			expected: http.StatusBadRequest,
+			body:     `{"name": "Test Restaurant", "phone": "", "email": "", "address": "", "currency": ""}`,
+			expected: http.StatusCreated,
 		},
 		{
 			testName: "CreateRestaurant_MalformedJSON",

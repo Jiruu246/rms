@@ -3,6 +3,7 @@ package repos
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/authz"
@@ -12,28 +13,55 @@ import (
 	"github.com/google/uuid"
 )
 
+// restaurantImageSlots is the only place that knows which column stores each
+// restaurant image slot; the shared swap logic lives in media_slots.go.
+var restaurantImageSlots = mediaSlotTable[dto.RestaurantImageSlot, *ent.Restaurant, *ent.RestaurantMutation]{
+	entity: "restaurant",
+	columns: map[dto.RestaurantImageSlot]mediaSlotColumn[*ent.Restaurant, *ent.RestaurantMutation]{
+		dto.RestaurantImageSlotLogo: {
+			get:   func(r *ent.Restaurant) *uuid.UUID { return r.LogoMediaAssetID },
+			set:   (*ent.RestaurantMutation).SetLogoMediaAssetID,
+			clear: (*ent.RestaurantMutation).ClearLogoMediaAssetID,
+		},
+		dto.RestaurantImageSlotCover: {
+			get:   func(r *ent.Restaurant) *uuid.UUID { return r.CoverImageMediaAssetID },
+			set:   (*ent.RestaurantMutation).SetCoverImageMediaAssetID,
+			clear: (*ent.RestaurantMutation).ClearCoverImageMediaAssetID,
+		},
+	},
+	load: func(ctx context.Context, c *ent.Client, id uuid.UUID) (*ent.Restaurant, error) {
+		return c.Restaurant.Get(ctx, id)
+	},
+	update: func(c *ent.Client, id uuid.UUID) entityUpdater[*ent.Restaurant, *ent.RestaurantMutation] {
+		return c.Restaurant.UpdateOneID(id)
+	},
+}
+
 type RestaurantRepository interface {
-	Create(ctx context.Context, data *dto.CreateRestaurantData) (*dto.RestaurantResponse, error)
-	GetByID(ctx context.Context, id uuid.UUID) (*dto.RestaurantResponse, error)
-	Update(ctx context.Context, data *dto.UpdateRestaurantData) (*dto.RestaurantResponse, error)
+	Create(ctx context.Context, data *dto.CreateRestaurantData) (*dto.Restaurant, error)
+	GetByID(ctx context.Context, id uuid.UUID) (*dto.Restaurant, error)
+	Update(ctx context.Context, data *dto.UpdateRestaurantData) (*dto.Restaurant, error)
 	Delete(ctx context.Context, id uuid.UUID) error
-	GetAllForUser(ctx context.Context, userID uuid.UUID) ([]*dto.RestaurantResponse, error)
+	GetAllForUser(ctx context.Context, userID uuid.UUID) ([]*dto.Restaurant, error)
 	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
+	SwapImage(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot, assetID *uuid.UUID) (previous *uuid.UUID, err error)
 }
 
 type restaurantRepository struct {
-	client *ent.Client
+	client             *ent.Client
+	mediaPublicBaseURL string
 }
 
-// NewEntRestaurantRepository creates a new Ent-based restaurant repository
-func NewEntRestaurantRepository(client *ent.Client) RestaurantRepository {
+func NewEntRestaurantRepository(client *ent.Client, mediaPublicBaseURL string) RestaurantRepository {
 	return &restaurantRepository{
-		client: client,
+		client:             client,
+		mediaPublicBaseURL: mediaPublicBaseURL,
 	}
 }
 
-func (r *restaurantRepository) Create(ctx context.Context, data *dto.CreateRestaurantData) (*dto.RestaurantResponse, error) {
-	create, err := r.client.Restaurant.Create().
+func (r *restaurantRepository) Create(ctx context.Context, data *dto.CreateRestaurantData) (*dto.Restaurant, error) {
+	c := clientFromContext(ctx, r.client)
+	create, err := c.Restaurant.Create().
 		SetName(data.Request.Name).
 		SetDescription(data.Request.Description).
 		SetPhone(data.Request.Phone).
@@ -45,22 +73,25 @@ func (r *restaurantRepository) Create(ctx context.Context, data *dto.CreateResta
 		SetCountry(data.Request.Country).
 		SetStatus(restaurant.StatusActive).
 		SetCurrency(data.Request.Currency).
-		SetLogoURL(data.Request.LogoURL).
-		SetCoverImageURL(data.Request.CoverImageURL).
 		SetOperatingHours(data.Request.OperatingHours).
-		SetUserID(data.UserID).
+		SetOwnerID(data.UserID).
 		Save(ctx)
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to create restaurant: %w", err)
 	}
 
-	return mapToRestaurantResponse(create), nil
+	return r.GetByID(ctx, create.ID)
 }
 
-func (r *restaurantRepository) GetByID(ctx context.Context, id uuid.UUID) (*dto.RestaurantResponse, error) {
-	restaurant, err := r.client.Restaurant.Query().
+// TODO This should not always join to the assets (e.g. for internal processing, we don't need the assets)
+// We can use query options to control this behavior see menu_item_repo.go for an example
+func (r *restaurantRepository) GetByID(ctx context.Context, id uuid.UUID) (*dto.Restaurant, error) {
+	c := clientFromContext(ctx, r.client)
+	row, err := c.Restaurant.Query().
 		Where(restaurant.IDEQ(id)).
+		WithLogoAsset().
+		WithCoverImageAsset().
 		Only(ctx)
 
 	if err != nil {
@@ -70,11 +101,12 @@ func (r *restaurantRepository) GetByID(ctx context.Context, id uuid.UUID) (*dto.
 		return nil, fmt.Errorf("failed to get restaurant: %w", err)
 	}
 
-	return mapToRestaurantResponse(restaurant), nil
+	return r.mapToRestaurantResponse(row), nil
 }
 
-func (r *restaurantRepository) Update(ctx context.Context, data *dto.UpdateRestaurantData) (*dto.RestaurantResponse, error) {
-	update := r.client.Restaurant.UpdateOneID(data.ID)
+func (r *restaurantRepository) Update(ctx context.Context, data *dto.UpdateRestaurantData) (*dto.Restaurant, error) {
+	c := clientFromContext(ctx, r.client)
+	update := c.Restaurant.UpdateOneID(data.ID)
 
 	if data.Request.Name != nil {
 		update.SetName(*data.Request.Name)
@@ -112,14 +144,6 @@ func (r *restaurantRepository) Update(ctx context.Context, data *dto.UpdateResta
 		update.SetCountry(*data.Request.Country)
 	}
 
-	if data.Request.LogoURL != nil {
-		update.SetLogoURL(*data.Request.LogoURL)
-	}
-
-	if data.Request.CoverImageURL != nil {
-		update.SetCoverImageURL(*data.Request.CoverImageURL)
-	}
-
 	if data.Request.Status != nil {
 		update.SetStatus(restaurant.Status(*data.Request.Status))
 	}
@@ -140,11 +164,18 @@ func (r *restaurantRepository) Update(ctx context.Context, data *dto.UpdateResta
 		return nil, fmt.Errorf("failed to update restaurant: %w", err)
 	}
 
-	return mapToRestaurantResponse(updated), nil
+	return r.GetByID(ctx, updated.ID)
+}
+
+// SwapImage sets one image slot to assetID (nil clears it) and returns the
+// asset the slot held before. See mediaSlotTable.swap.
+func (r *restaurantRepository) SwapImage(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot, assetID *uuid.UUID) (*uuid.UUID, error) {
+	return restaurantImageSlots.swap(ctx, r.client, restaurantID, slot, assetID)
 }
 
 func (r *restaurantRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	err := r.client.Restaurant.DeleteOneID(id).Exec(ctx)
+	c := clientFromContext(ctx, r.client)
+	err := c.Restaurant.DeleteOneID(id).Exec(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
 			return apperr.NotFound("restaurant %s", id)
@@ -155,9 +186,10 @@ func (r *restaurantRepository) Delete(ctx context.Context, id uuid.UUID) error {
 }
 
 func (r *restaurantRepository) GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error) {
-	row, err := r.client.Restaurant.Query().
+	c := clientFromContext(ctx, r.client)
+	row, err := c.Restaurant.Query().
 		Where(restaurant.IDEQ(id)).
-		Select(restaurant.FieldID, restaurant.FieldUserID).
+		Select(restaurant.FieldID, restaurant.FieldOwnerID).
 		Only(ctx)
 
 	if err != nil {
@@ -171,28 +203,38 @@ func (r *restaurantRepository) GetAuthorizationResource(ctx context.Context, id 
 		Type:         "restaurant",
 		ID:           row.ID,
 		RestaurantID: row.ID,
-		OwnerUserID:  row.UserID,
+		OwnerUserID:  row.OwnerID,
 	}, nil
 }
 
-func (r *restaurantRepository) GetAllForUser(ctx context.Context, userID uuid.UUID) ([]*dto.RestaurantResponse, error) {
-	restaurants, err := r.client.Restaurant.Query().
-		Where(restaurant.UserIDEQ(userID)).
+func (r *restaurantRepository) GetAllForUser(ctx context.Context, userID uuid.UUID) ([]*dto.Restaurant, error) {
+	c := clientFromContext(ctx, r.client)
+	restaurants, err := c.Restaurant.Query().
+		Where(restaurant.OwnerIDEQ(userID)).
+		WithLogoAsset().
+		WithCoverImageAsset().
 		All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get restaurants for user: %w", err)
 	}
 
-	var responses []*dto.RestaurantResponse
+	var responses []*dto.Restaurant
 	for _, res := range restaurants {
-		responses = append(responses, mapToRestaurantResponse(res))
+		responses = append(responses, r.mapToRestaurantResponse(res))
 	}
 
 	return responses, nil
 }
 
-func mapToRestaurantResponse(restaurant *ent.Restaurant) *dto.RestaurantResponse {
-	return &dto.RestaurantResponse{
+func (r *restaurantRepository) buildAssetURL(asset *ent.MediaAsset) string {
+	if asset == nil || r.mediaPublicBaseURL == "" {
+		return ""
+	}
+	return strings.TrimSuffix(r.mediaPublicBaseURL, "/") + "/" + asset.StorageKey
+}
+
+func (r *restaurantRepository) mapToRestaurantResponse(restaurant *ent.Restaurant) *dto.Restaurant {
+	resp := &dto.Restaurant{
 		ID:             restaurant.ID,
 		Name:           restaurant.Name,
 		Description:    restaurant.Description,
@@ -203,10 +245,11 @@ func mapToRestaurantResponse(restaurant *ent.Restaurant) *dto.RestaurantResponse
 		State:          restaurant.State,
 		ZipCode:        restaurant.ZipCode,
 		Country:        restaurant.Country,
-		LogoURL:        restaurant.LogoURL,
-		CoverImageURL:  restaurant.CoverImageURL,
+		LogoURL:        r.buildAssetURL(restaurant.Edges.LogoAsset),
+		CoverImageURL:  r.buildAssetURL(restaurant.Edges.CoverImageAsset),
 		Status:         restaurant.Status.String(),
 		OperatingHours: restaurant.OperatingHours,
 		Currency:       restaurant.Currency,
 	}
+	return resp
 }

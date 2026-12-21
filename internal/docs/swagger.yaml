@@ -116,16 +116,12 @@ definitions:
         type: string
       country:
         type: string
-      cover_image_url:
-        type: string
       currency:
         type: string
       description:
         maxLength: 1000
         type: string
       email:
-        type: string
-      logo_url:
         type: string
       name:
         maxLength: 255
@@ -138,24 +134,33 @@ definitions:
         type: string
       state:
         type: string
-      status:
-        enum:
-        - active
-        - inactive
-        - closed
-        type: string
       zip_code:
         type: string
     required:
-    - address
-    - city
-    - country
-    - currency
-    - email
     - name
-    - phone
-    - state
-    - zip_code
+    type: object
+  github_com_Jiruu246_rms_internal_dto.CreateUploadRequest:
+    properties:
+      content_type:
+        example: image/png
+        type: string
+      size_bytes:
+        example: 204800
+        type: integer
+    required:
+    - content_type
+    - size_bytes
+    type: object
+  github_com_Jiruu246_rms_internal_dto.CreateUploadResult:
+    properties:
+      constraints:
+        $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.UploadConstraints'
+      expires_at:
+        type: string
+      upload:
+        $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.UploadGrant'
+      upload_id:
+        type: string
     type: object
   github_com_Jiruu246_rms_internal_dto.LoginUserRequest:
     properties:
@@ -295,7 +300,7 @@ definitions:
     - OrderTypeDINE_IN
     - OrderTypeTAKEOUT
     - OrderTypeDELIVERY
-  github_com_Jiruu246_rms_internal_dto.RestaurantResponse:
+  github_com_Jiruu246_rms_internal_dto.Restaurant:
     properties:
       address:
         type: string
@@ -401,6 +406,13 @@ definitions:
       restaurant_id:
         type: string
     type: object
+  github_com_Jiruu246_rms_internal_dto.UpdateRestaurantImageRequest:
+    properties:
+      upload_id:
+        type: string
+    required:
+    - upload_id
+    type: object
   github_com_Jiruu246_rms_internal_dto.UpdateRestaurantRequest:
     properties:
       address:
@@ -409,16 +421,12 @@ definitions:
         type: string
       country:
         type: string
-      cover_image_url:
-        type: string
       currency:
         type: string
       description:
         maxLength: 1000
         type: string
       email:
-        type: string
-      logo_url:
         type: string
       name:
         maxLength: 255
@@ -445,6 +453,26 @@ definitions:
       email:
         type: string
       name:
+        type: string
+    type: object
+  github_com_Jiruu246_rms_internal_dto.UploadConstraints:
+    properties:
+      allowed_content_types:
+        items:
+          type: string
+        type: array
+      max_size_bytes:
+        type: integer
+    type: object
+  github_com_Jiruu246_rms_internal_dto.UploadGrant:
+    properties:
+      headers:
+        additionalProperties:
+          type: string
+        type: object
+      method:
+        type: string
+      url:
         type: string
     type: object
   github_com_Jiruu246_rms_internal_dto.User:
@@ -541,11 +569,11 @@ definitions:
       timestamp:
         type: string
     type: object
-  github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_RestaurantResponse:
+  github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_Restaurant:
     properties:
       data:
         items:
-          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.RestaurantResponse'
+          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.Restaurant'
         type: array
       error:
         $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError'
@@ -569,6 +597,17 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.Category'
+      error:
+        $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError'
+      success:
+        type: boolean
+      timestamp:
+        type: string
+    type: object
+  github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_CreateUploadResult:
+    properties:
+      data:
+        $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.CreateUploadResult'
       error:
         $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError'
       success:
@@ -620,10 +659,10 @@ definitions:
       timestamp:
         type: string
     type: object
-  github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_RestaurantResponse:
+  github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_Restaurant:
     properties:
       data:
-        $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.RestaurantResponse'
+        $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.Restaurant'
       error:
         $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError'
       success:
@@ -1626,7 +1665,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_RestaurantResponse'
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_Restaurant'
         "500":
           description: Internal Server Error
           schema:
@@ -1652,7 +1691,7 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_RestaurantResponse'
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_Restaurant'
         "400":
           description: Bad Request
           schema:
@@ -1705,7 +1744,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_RestaurantResponse'
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_Restaurant'
         "400":
           description: Bad Request
           schema:
@@ -1722,6 +1761,9 @@ paths:
     patch:
       consumes:
       - application/json
+      description: |-
+        Updates plain restaurant attributes only. Images are a
+        separate subresource.
       parameters:
       - description: Restaurant ID
         format: uuid
@@ -1741,7 +1783,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_RestaurantResponse'
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_Restaurant'
         "400":
           description: Bad Request
           schema:
@@ -1756,7 +1798,162 @@ paths:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
       security:
       - BearerAuth: []
-      summary: Update a restaurant
+      summary: Update a restaurant's attributes
+      tags:
+      - restaurants
+  /restaurants/{id}/images/{slot}:
+    delete:
+      description: |-
+        Clears the named slot and deletes the image it held.
+        Idempotent: clearing an already-empty slot succeeds.
+      parameters:
+      - description: Restaurant ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Image slot
+        enum:
+        - logo
+        - cover
+        in: path
+        name: slot
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_Restaurant'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Clear a restaurant image slot
+      tags:
+      - restaurants
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Consumes the given upload (see
+        POST /restaurants/{id}/images/{slot}/uploads) and assigns
+        the resulting media asset to the named image slot. The
+        image previously in the slot, if any, is deleted.
+      parameters:
+      - description: Restaurant ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Image slot
+        enum:
+        - logo
+        - cover
+        in: path
+        name: slot
+        required: true
+        type: string
+      - description: Upload to assign
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.UpdateRestaurantImageRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_Restaurant'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Assign a restaurant image slot
+      tags:
+      - restaurants
+  /restaurants/{id}/images/{slot}/uploads:
+    post:
+      consumes:
+      - application/json
+      description: 'Request a presigned upload URL for the named image slot. The declared
+        content_type and size_bytes are bound into the URL: the upload must be sent
+        with every header in upload.headers and a body of exactly size_bytes, or the
+        storage provider rejects it. After the upload is complete, call PUT /restaurants/{id}/images/{slot}
+        with the returned upload_id to attach it.'
+      parameters:
+      - description: Restaurant ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Image slot
+        enum:
+        - logo
+        - cover
+        in: path
+        name: slot
+        required: true
+        type: string
+      - description: File to be uploaded
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.CreateUploadRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_CreateUploadResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Request an upload for a restaurant image slot
       tags:
       - restaurants
   /users/profile:

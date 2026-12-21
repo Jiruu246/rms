@@ -1,7 +1,6 @@
 package storage_test
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -47,32 +46,6 @@ func TestUploadRequest_Validate(t *testing.T) {
 			}
 		})
 	}
-}
-
-// fakeStorageProvider is a minimal storage.StorageProvider for testing pure
-// composition logic like EnforceMaxSize without any real backend.
-type fakeStorageProvider struct {
-	statObject  *storage.StoredObject
-	statErr     error
-	deleteErr   error
-	deletedKeys []storage.ObjectKey
-}
-
-func (f *fakeStorageProvider) CreateUploadGrant(ctx context.Context, req storage.UploadRequest) (*storage.UploadGrant, error) {
-	panic("not used by these tests")
-}
-
-func (f *fakeStorageProvider) StatObject(ctx context.Context, key storage.ObjectKey) (*storage.StoredObject, error) {
-	return f.statObject, f.statErr
-}
-
-func (f *fakeStorageProvider) CopyObject(ctx context.Context, src, dst storage.ObjectKey) error {
-	panic("not used by these tests")
-}
-
-func (f *fakeStorageProvider) DeleteObject(ctx context.Context, key storage.ObjectKey) error {
-	f.deletedKeys = append(f.deletedKeys, key)
-	return f.deleteErr
 }
 
 func TestUploadGrant_Expired(t *testing.T) {

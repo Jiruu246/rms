@@ -617,7 +617,7 @@ func TestMediaService_ClearMedia(t *testing.T) {
 		mockAssetRepo.On("GetByID", mock.Anything, mediaID).Return(activeAsset(mediaID), nil)
 		mockAssetRepo.On("Delete", mock.Anything, mediaID).Return(nil)
 
-		var written *uuid.UUID = &mediaID // sentinel: write must be given nil
+		written := &mediaID // sentinel: write must be given nil
 		err := service.ClearMedia(t.Context(), func(_ context.Context, newID *uuid.UUID) (*uuid.UUID, error) {
 			written = newID
 			_, stored := provider.objects[storageKey]

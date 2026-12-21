@@ -13,33 +13,28 @@ import (
 	"github.com/google/uuid"
 )
 
-var imageSlotColumns = map[dto.RestaurantImageSlot]imageSlotColumn{
-	dto.RestaurantImageSlotLogo: {
-		get:   func(r *ent.Restaurant) *uuid.UUID { return r.LogoMediaAssetID },
-		set:   (*ent.RestaurantMutation).SetLogoMediaAssetID,
-		clear: (*ent.RestaurantMutation).ClearLogoMediaAssetID,
+// restaurantImageSlots is the only place that knows which column stores each
+// restaurant image slot; the shared swap logic lives in media_slots.go.
+var restaurantImageSlots = mediaSlotTable[dto.RestaurantImageSlot, *ent.Restaurant, *ent.RestaurantMutation]{
+	entity: "restaurant",
+	columns: map[dto.RestaurantImageSlot]mediaSlotColumn[*ent.Restaurant, *ent.RestaurantMutation]{
+		dto.RestaurantImageSlotLogo: {
+			get:   func(r *ent.Restaurant) *uuid.UUID { return r.LogoMediaAssetID },
+			set:   (*ent.RestaurantMutation).SetLogoMediaAssetID,
+			clear: (*ent.RestaurantMutation).ClearLogoMediaAssetID,
+		},
+		dto.RestaurantImageSlotCover: {
+			get:   func(r *ent.Restaurant) *uuid.UUID { return r.CoverImageMediaAssetID },
+			set:   (*ent.RestaurantMutation).SetCoverImageMediaAssetID,
+			clear: (*ent.RestaurantMutation).ClearCoverImageMediaAssetID,
+		},
 	},
-	dto.RestaurantImageSlotCover: {
-		get:   func(r *ent.Restaurant) *uuid.UUID { return r.CoverImageMediaAssetID },
-		set:   (*ent.RestaurantMutation).SetCoverImageMediaAssetID,
-		clear: (*ent.RestaurantMutation).ClearCoverImageMediaAssetID,
+	load: func(ctx context.Context, c *ent.Client, id uuid.UUID) (*ent.Restaurant, error) {
+		return c.Restaurant.Get(ctx, id)
 	},
-}
-
-// set and clear act on the mutation rather than a specific builder, so they
-// work with any update builder.
-type imageSlotColumn struct {
-	get   func(*ent.Restaurant) *uuid.UUID
-	set   func(*ent.RestaurantMutation, uuid.UUID)
-	clear func(*ent.RestaurantMutation)
-}
-
-func columnForSlot(slot dto.RestaurantImageSlot) (imageSlotColumn, error) {
-	col, ok := imageSlotColumns[slot]
-	if !ok {
-		return imageSlotColumn{}, fmt.Errorf("restaurant repo: no column registered for image slot %q", slot)
-	}
-	return col, nil
+	update: func(c *ent.Client, id uuid.UUID) entityUpdater[*ent.Restaurant, *ent.RestaurantMutation] {
+		return c.Restaurant.UpdateOneID(id)
+	},
 }
 
 type RestaurantRepository interface {
@@ -172,39 +167,10 @@ func (r *restaurantRepository) Update(ctx context.Context, data *dto.UpdateResta
 	return r.GetByID(ctx, updated.ID)
 }
 
-// Known issue, accepted: the row isn't locked between the read and the write,
-// so two concurrent swaps of the same slot can both report the same previous
-// asset. Low concurrency operaion - acceptable risk.
+// SwapImage sets one image slot to assetID (nil clears it) and returns the
+// asset the slot held before. See mediaSlotTable.swap.
 func (r *restaurantRepository) SwapImage(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot, assetID *uuid.UUID) (*uuid.UUID, error) {
-	col, err := columnForSlot(slot)
-	if err != nil {
-		return nil, err
-	}
-
-	c := clientFromContext(ctx, r.client)
-	row, err := c.Restaurant.Get(ctx, restaurantID)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, apperr.NotFound("restaurant %s", restaurantID)
-		}
-		return nil, fmt.Errorf("failed to get restaurant image: %w", err)
-	}
-	previousAssetId := col.get(row)
-
-	update := c.Restaurant.UpdateOneID(restaurantID)
-	if assetID != nil {
-		col.set(update.Mutation(), *assetID)
-	} else {
-		col.clear(update.Mutation())
-	}
-	if _, err := update.Save(ctx); err != nil {
-		if ent.IsNotFound(err) {
-			return nil, apperr.NotFound("restaurant %s", restaurantID)
-		}
-		return nil, fmt.Errorf("failed to update restaurant image: %w", err)
-	}
-
-	return previousAssetId, nil
+	return restaurantImageSlots.swap(ctx, r.client, restaurantID, slot, assetID)
 }
 
 func (r *restaurantRepository) Delete(ctx context.Context, id uuid.UUID) error {

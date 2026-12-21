@@ -451,11 +451,12 @@ concurrently against the same restaurant (e.g. the logo and cover image
 uploaded independently) is safe — there's no read-modify-write overlap
 between them.
 
-Both go through one writer, `RestaurantService.imageSlotWriter(id, slot)`,
-which calls `RestaurantRepository.SwapImage(ctx, id, slot, newID)`: it reads
-what the slot holds, writes `newID` (or clears it for nil), and returns the
-previous asset. The restaurant knows its slots and columns; it never
-deletes media.
+Both run through the shared media-slot helpers (see "Adding media to a
+resource" below): `RestaurantService` delegates to its `mediaSlots`, whose
+writer calls `RestaurantRepository.SwapImage(ctx, id, slot, newID)`. That
+reads what the slot holds, writes `newID` (or clears it for nil), and
+returns the previous asset. The restaurant declares its slots and columns;
+it never deletes media.
 
 `UpdateImage`:
 
@@ -523,7 +524,7 @@ How each failure point plays out:
 The client has no use for the `MediaAsset` ID itself, only the image it
 resolves to, so `dto.Restaurant` doesn't carry the asset IDs at all. Which
 column stores which slot is known only to `RestaurantRepository` (its
-`imageSlotColumns` table); `SwapImage` is the only method that reads or
+`restaurantImageSlots` table); `SwapImage` is the only method that reads or
 writes a slot's asset ID.
 `RestaurantRepository` builds the URLs from `R2Config.PublicBaseURL`
 plus the attached `MediaAsset.StorageKey`,
@@ -588,6 +589,47 @@ resource-owner deletion just because they didn't personally upload the file.
 Note this is a different situation from staging cleanup: the `uploads/`
 lifecycle rule only removes staging objects, while retiring an asset deletes
 a *finalized* asset's object under `media/`.
+
+## Adding media to a resource
+
+Every resource with media fields follows the Restaurant pattern. The
+behaviour is shared; each resource only declares what is specific to it.
+
+**Shared, written once:**
+
+| Where | What it does |
+|---|---|
+| `MediaService` | Uploads, consume, retiring displaced assets, storage, transactions, failure policy (Flows 1–5) |
+| `services/media_slots.go`, `mediaSlots[Slot, R]` | The request-upload / attach / clear flow: authorize → look up the slot's purpose → call `MediaService` with a writer → reload the resource |
+| `repos/media_slots.go`, `mediaSlotTable[Slot, E, M]` | The swap: load the row, read the slot's current asset, write the new one (or clear it), return the previous |
+
+**Declared per resource** (using `MenuItem` as an example):
+
+1. **Schema:** a nullable `*_media_asset_id` UUID field per slot, with an
+   edge to `MediaAsset`. Regenerate ent.
+2. **Purposes:** a `mediaupload.Purpose` enum value per slot, plus its
+   `purposeConstraints` entry in `MediaService` (Purpose policy).
+3. **Slot type:** a DTO slot type (`dto.MenuItemImageSlot`) with a
+   `Parse...` function for the handler. A resource with a single image still
+   gets a one-value slot type, so it fits the same helpers.
+4. **Repo:** a `mediaSlotTable` declaring each slot's column (`get`/`set`/
+   `clear`) and how to `load`/`update` the row, plus a one-line `SwapImage`
+   that calls its `swap`.
+5. **Service:** a slot → purpose map, and a `mediaSlots` built in the
+   constructor from the media service, that map, the resource's
+   authorization check, `repo.SwapImage` and `repo.GetByID`. The service's
+   `CreateImageUpload`/`UpdateImage`/`ClearImage` methods are one-line
+   delegations.
+6. **Handlers and routes:** three thin handlers (`POST .../uploads`, `PUT`,
+   `DELETE`) with their own swag annotations. These stay per resource:
+   swag needs an annotation block on each handler function.
+7. **Display:** build the URL fields from the eager-loaded asset edges, as
+   `RestaurantRepository.buildAssetURL` does.
+
+What is *not* shared on purpose: authorization (each resource has its own
+ownership rules) and the declarations above. If a resource needs several
+images in one field (a gallery), this slot model doesn't fit: a slot holds
+one asset. That would need a different design, such as an attachments table.
 
 ## Error mapping
 

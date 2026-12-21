@@ -2,8 +2,6 @@ package services
 
 import (
 	"context"
-	"fmt"
-	"time"
 
 	"github.com/Jiruu246/rms/internal/authz"
 	"github.com/Jiruu246/rms/internal/dto"
@@ -18,17 +16,11 @@ const (
 	ActionDeleteRestaurant authz.Action = "restaurant:delete"
 )
 
+// restaurantImageSlotPurposes declares which upload purpose each restaurant
+// image slot accepts. The shared flow lives in media_slots.go.
 var restaurantImageSlotPurposes = map[dto.RestaurantImageSlot]mediaupload.Purpose{
 	dto.RestaurantImageSlotLogo:  mediaupload.PurposeRestaurantLogo,
 	dto.RestaurantImageSlotCover: mediaupload.PurposeRestaurantCoverImage,
-}
-
-func purposeForSlot(slot dto.RestaurantImageSlot) (mediaupload.Purpose, error) {
-	purpose, ok := restaurantImageSlotPurposes[slot]
-	if !ok {
-		return "", fmt.Errorf("restaurant service: no purpose registered for image slot %q", slot)
-	}
-	return purpose, nil
 }
 
 type RestaurantService interface {
@@ -45,18 +37,27 @@ type RestaurantService interface {
 
 type restaurantService struct {
 	restaurantRepo repos.RestaurantRepository
-	mediaService   MediaService
+	images         mediaSlots[dto.RestaurantImageSlot, *dto.Restaurant]
 	authorizer     authz.Authorizer
 	transactor     repos.Transactor
 }
 
 func NewRestaurantService(transactor repos.Transactor, repo repos.RestaurantRepository, mediaService MediaService) RestaurantService {
-	return &restaurantService{
+	s := &restaurantService{
 		restaurantRepo: repo,
-		mediaService:   mediaService,
 		authorizer:     authz.NewPolicyAuthorizer(),
 		transactor:     transactor,
 	}
+	s.images = mediaSlots[dto.RestaurantImageSlot, *dto.Restaurant]{
+		media:    mediaService,
+		purposes: restaurantImageSlotPurposes,
+		authorize: func(ctx context.Context, actor authz.Actor, id uuid.UUID) error {
+			return s.AuthorizeOwnership(ctx, actor, ActionUpdateRestaurant, id)
+		},
+		swap:   repo.SwapImage,
+		reload: repo.GetByID,
+	}
+	return s
 }
 
 func (s *restaurantService) Create(ctx context.Context, data *dto.CreateRestaurantData) (*dto.Restaurant, error) {
@@ -83,49 +84,15 @@ func (s *restaurantService) Update(ctx context.Context, actor authz.Actor, id uu
 }
 
 func (s *restaurantService) CreateImageUpload(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot, req *dto.CreateUploadRequest) (*dto.CreateUploadResult, error) {
-	if err := s.AuthorizeOwnership(ctx, actor, ActionUpdateRestaurant, id); err != nil {
-		return nil, err
-	}
-
-	purpose, err := purposeForSlot(slot)
-	if err != nil {
-		return nil, err
-	}
-
-	return s.mediaService.CreateUpload(ctx, actor, purpose, req, time.Now())
+	return s.images.CreateUpload(ctx, actor, id, slot, req)
 }
 
 func (s *restaurantService) UpdateImage(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot, uploadID uuid.UUID) (*dto.Restaurant, error) {
-	if err := s.AuthorizeOwnership(ctx, actor, ActionUpdateRestaurant, id); err != nil {
-		return nil, err
-	}
-
-	purpose, err := purposeForSlot(slot)
-	if err != nil {
-		return nil, err
-	}
-
-	if _, err := s.mediaService.ConsumeUpload(ctx, actor, uploadID, purpose, s.imageSlotWriter(id, slot)); err != nil {
-		return nil, err
-	}
-	return s.restaurantRepo.GetByID(ctx, id)
+	return s.images.Attach(ctx, actor, id, slot, uploadID)
 }
 
-func (s *restaurantService) ClearImage(ctx context.Context, actor authz.Actor, restaurantID uuid.UUID, slot dto.RestaurantImageSlot) (*dto.Restaurant, error) {
-	if err := s.AuthorizeOwnership(ctx, actor, ActionUpdateRestaurant, restaurantID); err != nil {
-		return nil, err
-	}
-
-	if err := s.mediaService.ClearMedia(ctx, s.imageSlotWriter(restaurantID, slot)); err != nil {
-		return nil, err
-	}
-	return s.restaurantRepo.GetByID(ctx, restaurantID)
-}
-
-func (s *restaurantService) imageSlotWriter(restaurantID uuid.UUID, slot dto.RestaurantImageSlot) MediaFieldWriter {
-	return func(ctx context.Context, newID *uuid.UUID) (*uuid.UUID, error) {
-		return s.restaurantRepo.SwapImage(ctx, restaurantID, slot, newID)
-	}
+func (s *restaurantService) ClearImage(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.RestaurantImageSlot) (*dto.Restaurant, error) {
+	return s.images.Clear(ctx, actor, id, slot)
 }
 
 // TODO: Need to think about resource cleaning when deleting a restaurant

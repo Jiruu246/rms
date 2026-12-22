@@ -80,7 +80,7 @@ On pull requests to `main`, CI verifies:
 
 - `APP_POSTGRES_USER`
 - `APP_POSTGRES_PASSWORD`
-- `APP_JWT_SECRET`
+- `APP_AUTH_JWT_SECRET` (at least 32 bytes)
 
 ### Required Repository Variables
 

@@ -69,12 +69,12 @@ func (s *authService) Login(ctx context.Context, req dto.LoginUserRequest) (*dto
 		return nil, nil, apperr.Unauthorized("invalid email or password")
 	}
 
-	accessToken, err := createAccessToken(user.ID, s.authConfig.JwtSecret, s.authConfig.AccessTokenExpiration)
+	accessToken, err := createAccessToken(user.ID, s.authConfig.JwtSecret, s.authConfig.AccessTokenTTL)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	refreshTokenExp := time.Now().Add(s.authConfig.RefreshTokenExpiration)
+	refreshTokenExp := time.Now().Add(s.authConfig.RefreshTokenTTL)
 	refreshTokenStr, err := utils.GenerateRefreshToken()
 	if err != nil {
 		return nil, nil, errors.New("failed to generate refresh token")
@@ -123,7 +123,7 @@ func (s *authService) RefreshAccessToken(ctx context.Context, refreshTokenStr st
 		// or if failed then log out
 	}
 
-	accessToken, err := createAccessToken(refreshToken.UserID, s.authConfig.JwtSecret, s.authConfig.AccessTokenExpiration)
+	accessToken, err := createAccessToken(refreshToken.UserID, s.authConfig.JwtSecret, s.authConfig.AccessTokenTTL)
 	if err != nil {
 		return nil, err
 	}

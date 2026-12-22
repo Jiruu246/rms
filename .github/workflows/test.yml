@@ -7,7 +7,7 @@ on:
         required: true
       APP_POSTGRES_PASSWORD:
         required: true
-      APP_JWT_SECRET:
+      APP_AUTH_JWT_SECRET:
         required: true
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
       APP_POSTGRES_USER: ${{ secrets.APP_POSTGRES_USER }}
       APP_POSTGRES_PASSWORD: ${{ secrets.APP_POSTGRES_PASSWORD }}
       APP_POSTGRES_PORT: "5432"
-      APP_JWT_SECRET: ${{ secrets.APP_JWT_SECRET }}
+      APP_AUTH_JWT_SECRET: ${{ secrets.APP_AUTH_JWT_SECRET }}
     services:
       postgres:
         image: postgres:16-alpine

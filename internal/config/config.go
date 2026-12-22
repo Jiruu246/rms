@@ -7,9 +7,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"time"
 
 	"github.com/spf13/viper"
+)
+
+const (
+	configDir = "configs"
+	envPrefix = "APP"
 )
 
 type Environment string
@@ -21,60 +25,25 @@ const (
 )
 
 type Config struct {
-	Env              Environment
-	Port             int
-	LogLevel         string
-	DatabaseURL      string
-	PostgresUser     string
-	PostgresPassword string
-	ReadTimeout      time.Duration
-	WriteTimeout     time.Duration
-	ShutdownTimeout  time.Duration
-	AllowedOrigins   []string
-	CookieConfig     CookieConfig
-	AuthConfig       AuthConfig
-	R2Config         R2Config
+	Env      Environment    `mapstructure:"-"`
+	Server   ServerConfig   `mapstructure:"server"`
+	Log      LogConfig      `mapstructure:"log"`
+	Auth     AuthConfig     `mapstructure:"auth"`
+	Cookie   CookieConfig   `mapstructure:"cookie"`
+	Database DatabaseConfig `mapstructure:"database"`
+	R2       R2Config       `mapstructure:"r2"`
 }
-
-const configDir = "configs"
 
 func Load() (*Config, error) {
 	env, err := resolveEnv()
 	if err != nil {
 		return nil, err
 	}
-
-	configurator, err := readConfigFiles(configDir, env)
-	if err != nil {
-		return nil, err
-	}
-	bindEnv(configurator)
-
-	cfg := buildConfig(configurator, env)
-
-	if cfg.Port <= 0 {
-		return nil, errors.New("invalid port")
-	}
-
-	return cfg, nil
+	return load(configDir, env)
 }
 
-// LoadTestConfig loads configuration for integration tests, layering
-// configs/base.yaml + configs/test.yaml exactly like Load() does, plus
-// whatever APP_* environment variables are set (secrets, DB connection info).
-// It locates configs/ relative to this source file rather than the process's
-// working directory, since `go test` runs each package's binary from that
-// package's own directory (e.g. integration_tests/), not the repo root.
-
-// TODO: Consider refactoring this to all use Load()
 func LoadTestConfig() (*Config, error) {
-	configurator, err := readConfigFiles(testConfigDir(), EnvTest)
-	if err != nil {
-		return nil, err
-	}
-	bindEnv(configurator)
-
-	return buildConfig(configurator, EnvTest), nil
+	return load(testConfigDir(), EnvTest)
 }
 
 func testConfigDir() string {
@@ -82,12 +51,45 @@ func testConfigDir() string {
 	return filepath.Join(filepath.Dir(thisFile), "..", "..", configDir)
 }
 
+func (c *Config) Validate() error {
+	return errors.Join(
+		c.Server.Validate(),
+		c.Log.Validate(),
+		c.Auth.Validate(),
+		c.Cookie.Validate(),
+		c.Database.Validate(),
+		c.R2.Validate(),
+	)
+}
+
 func resolveEnv() (Environment, error) {
-	env := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
-	if env == "" {
+	raw := os.Getenv("APP_ENV")
+	switch env := Environment(strings.ToLower(strings.TrimSpace(raw))); env {
+	case EnvDev, EnvProd, EnvTest:
+		return env, nil
+	case "":
 		return "", errors.New("APP_ENV is required (dev, prod, or test)")
+	default:
+		return "", fmt.Errorf("APP_ENV %q is not one of dev, prod, test", raw)
 	}
-	return Environment(env), nil
+}
+
+func load(dir string, env Environment) (*Config, error) {
+	configurator, err := readConfigFiles(dir, env)
+	if err != nil {
+		return nil, err
+	}
+	bindEnvKeys(configurator)
+
+	cfg := &Config{}
+
+	if err := configurator.UnmarshalExact(cfg, viper.DecodeHook(decodeHook())); err != nil {
+		return nil, fmt.Errorf("failed to decode config: %w", err)
+	}
+	cfg.Env = env
+	cfg.normalize()
+
+	return cfg, nil
 }
 
 func readConfigFiles(dir string, env Environment) (*viper.Viper, error) {
@@ -102,48 +104,22 @@ func readConfigFiles(dir string, env Environment) (*viper.Viper, error) {
 
 	configurator.SetConfigName(string(env))
 	if err := configurator.MergeInConfig(); err != nil {
-		var notFound viper.ConfigFileNotFoundError
-		if !errors.As(err, &notFound) {
-			return nil, fmt.Errorf("failed to read %s config: %w", env, err)
-		}
+		return nil, fmt.Errorf("failed to read %s config: %w", env, err)
 	}
 
 	return configurator, nil
 }
 
-func bindEnv(configurator *viper.Viper) {
-	configurator.SetEnvPrefix("APP")
-	configurator.AutomaticEnv()
+func (c *Config) normalize() {
+	c.Server.AllowedOrigins = cleanList(c.Server.AllowedOrigins)
 }
 
-func buildConfig(configurator *viper.Viper, env Environment) *Config {
-	cookieConfig := NewCookieConfig(configurator)
-	authConfig := NewAuthConfig(configurator)
-	R2Config := NewR2Config(configurator)
-
-	return &Config{
-		Env:              env,
-		Port:             configurator.GetInt("PORT"),
-		LogLevel:         configurator.GetString("LOG_LEVEL"),
-		DatabaseURL:      configurator.GetString("DATABASE_URL"),
-		PostgresUser:     configurator.GetString("POSTGRES_USER"),
-		PostgresPassword: configurator.GetString("POSTGRES_PASSWORD"),
-		ReadTimeout:      time.Duration(configurator.GetInt("READ_TIMEOUT")) * time.Second,
-		WriteTimeout:     time.Duration(configurator.GetInt("WRITE_TIMEOUT")) * time.Second,
-		ShutdownTimeout:  time.Duration(configurator.GetInt("SHUTDOWN_TIMEOUT")) * time.Second,
-		AllowedOrigins:   allowedOrigins(configurator),
-		CookieConfig:     cookieConfig,
-		AuthConfig:       authConfig,
-		R2Config:         R2Config,
+func cleanList(items []string) []string {
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if item = strings.TrimSpace(item); item != "" {
+			out = append(out, item)
+		}
 	}
-}
-
-// allowedOrigins reads ALLOWED_ORIGINS as a comma-separated string — it's only
-// ever set via the APP_ALLOWED_ORIGINS env var, never a configs/*.yaml list.
-func allowedOrigins(configurator *viper.Viper) []string {
-	v := configurator.GetString("ALLOWED_ORIGINS")
-	if v == "" {
-		return nil
-	}
-	return strings.Split(v, ",")
+	return out
 }

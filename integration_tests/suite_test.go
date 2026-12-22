@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"time"
 
@@ -114,7 +115,7 @@ func (s *IntegrationTestSuite) TearDownTest() {
 // createTestDatabase creates a new database for testing
 func (s *IntegrationTestSuite) createTestDatabase(ctx context.Context, cfg *config.Config) (*ent.Client, error) {
 	// Connect to PostgreSQL server (not to a specific database)
-	conn, err := pgx.Connect(ctx, cfg.DatabaseURL)
+	conn, err := pgx.Connect(ctx, cfg.Database.URL)
 	if err != nil {
 		log.Printf("Failed to connect to PostgreSQL server: %v", err)
 		return nil, err
@@ -131,9 +132,14 @@ func (s *IntegrationTestSuite) createTestDatabase(ctx context.Context, cfg *conf
 		return nil, err
 	}
 
-	dsn := fmt.Sprintf("postgres://%s:%s@localhost/%s?sslmode=disable", cfg.PostgresUser, cfg.PostgresPassword, s.testDBName)
+	// Same server and credentials as the admin connection, different database.
+	dsnURL, err := url.Parse(cfg.Database.URL)
+	if err != nil {
+		return nil, fmt.Errorf("parse database url: %w", err)
+	}
+	dsnURL.Path = "/" + s.testDBName
 
-	client, err := database.NewEntClient(dsn)
+	client, err := database.NewEntClient(dsnURL.String())
 	if err != nil {
 		log.Printf("Failed to create Ent client: %v", err)
 		return nil, err

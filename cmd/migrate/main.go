@@ -45,11 +45,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to load config: %v", err)
 	}
-	databaseURL := cfg.DatabaseURL
 
-	if databaseURL == "" {
-		log.Fatal("database URL is required (set APP_DATABASE_URL)")
+	if err := cfg.Database.Validate(); err != nil {
+		log.Fatalf("invalid config: %v", err)
 	}
+	databaseURL := cfg.Database.URL
 
 	// Open database connection
 	db, err := sql.Open("pgx", databaseURL)

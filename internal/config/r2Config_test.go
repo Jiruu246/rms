@@ -4,39 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
 )
-
-func TestNewR2Config_UsesEnvSettings(t *testing.T) {
-	configurator := viper.New()
-	configurator.Set("R2_ACCOUNT_ID", "acct-123")
-	configurator.Set("R2_ACCESS_KEY_ID", "key-id")
-	configurator.Set("R2_SECRET_ACCESS_KEY", "key-secret")
-	configurator.Set("R2_BUCKET_NAME", "media")
-	configurator.Set("R2_PUBLIC_BASE_URL", "https://media.example.com")
-	configurator.Set("R2_MAX_GRANT_EXPIRY_SECONDS", 60)
-	configurator.Set("R2_UPLOAD_GRANT_EXPIRY_SECONDS", 30)
-
-	cfg := NewR2Config(configurator)
-
-	require.Equal(t, "acct-123", cfg.AccountID)
-	require.Equal(t, "key-id", cfg.AccessKeyID)
-	require.Equal(t, "key-secret", cfg.SecretAccessKey)
-	require.Equal(t, "media", cfg.BucketName)
-	require.Equal(t, "https://media.example.com", cfg.PublicBaseURL)
-	require.Equal(t, 60*time.Second, cfg.MaxGrantExpiry)
-	require.Equal(t, 30*time.Second, cfg.UploadGrantExpiry)
-}
-
-func TestNewR2Config_DefaultsGrantExpiries(t *testing.T) {
-	configurator := viper.New()
-
-	cfg := NewR2Config(configurator)
-
-	require.Equal(t, 15*time.Minute, cfg.MaxGrantExpiry)
-	require.Equal(t, 15*time.Minute, cfg.UploadGrantExpiry)
-}
 
 func TestR2Config_Validate(t *testing.T) {
 	valid := func() R2Config {

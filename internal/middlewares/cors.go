@@ -19,54 +19,14 @@ type CORSConfig struct {
 	MaxAge           int
 }
 
-// DefaultCORSConfig returns a default CORS configuration
-func DefaultCORSConfig() CORSConfig {
-	return CORSConfig{
-		AllowOrigins: []string{"*"},
-		AllowMethods: []string{
-			http.MethodGet,
-			http.MethodPost,
-			http.MethodPut,
-			http.MethodPatch,
-			http.MethodDelete,
-			http.MethodHead,
-			http.MethodOptions,
-		},
-		AllowHeaders: []string{
-			"Origin",
-			"Content-Length",
-			"Content-Type",
-			"Authorization",
-			"Accept",
-			"X-Requested-With",
-			"Cache-Control",
-		},
-		ExposeHeaders: []string{
-			"Content-Length",
-			"Content-Type",
-		},
-		AllowCredentials: false,
-		MaxAge:           86400, // 24 hours
-	}
-}
-
-// CORS returns a CORS middleware with default configuration
-func CORS() gin.HandlerFunc {
-	return CORSWithConfig(DefaultCORSConfig())
-}
-
 // CORSWithConfig returns a CORS middleware with custom configuration
 func CORSWithConfig(config CORSConfig) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		origin := c.GetHeader("Origin")
 
-		// Set allowed origins
-		if len(config.AllowOrigins) > 0 {
-			if slices.Contains(config.AllowOrigins, "*") {
-				c.Header("Access-Control-Allow-Origin", "*")
-			} else if slices.Contains(config.AllowOrigins, origin) {
-				c.Header("Access-Control-Allow-Origin", origin)
-			}
+		c.Writer.Header().Add("Vary", "Origin")
+		if slices.Contains(config.AllowOrigins, origin) {
+			c.Header("Access-Control-Allow-Origin", origin)
 		}
 
 		// Set allowed methods
@@ -104,7 +64,6 @@ func CORSWithConfig(config CORSConfig) gin.HandlerFunc {
 	}
 }
 
-// RestrictiveCORS returns a more restrictive CORS middleware for production
 func RestrictiveCORS(allowedOrigins []string) gin.HandlerFunc {
 	config := CORSConfig{
 		AllowOrigins: allowedOrigins,

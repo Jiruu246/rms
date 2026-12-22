@@ -38,13 +38,11 @@ integration_tests/
 
 `config.Load()` (`internal/config/config.go`) layers configuration from three sources, in increasing precedence:
 
-1. `configs/base.yaml` — defaults shared by every environment (port, log level, timeouts, cookie policy, token TTLs).
-2. `configs/<env>.yaml` — overrides for the environment picked by `APP_ENV`
+1. `configs/base.yaml` — defaults shared by every environment. The only place defaults live.
+2. `configs/<env>.yaml` — overrides for the environment picked by `APP_ENV` (`dev`, `prod` or `test`; anything else is a startup error). The file is required, even if it overrides little: a missing overlay fails startup rather than running on base defaults.
+3. `APP_*` env vars — one per leaf key: `APP_<SECTION>_<KEY>`, e.g. `auth.jwt_secret` ← `APP_AUTH_JWT_SECRET`. Locally, `.env` is loaded into the process env by `godotenv` in each `cmd/*/main.go`, so it sits at this layer; a variable already exported in the shell beats `.env`.
 
-Secrets are never stored in `configs/*.yaml` — only env vars / `.env`. `APP_ENV` itself is read directly from the OS environment (not through viper) since it decides which YAML overlay to load in the first place.
-
-Both Dockerfiles (`Dockerfile.server`, `Dockerfile.migrator`) copy the entire `configs/` directory — these images are also used for dev, not just production, so all environment overlays are included.
-
+Secrets are never stored in `configs/*.yaml`
 
 ## Pagination system (`pkg/pagination` + per-entity adapters in `internal/repos/*_repo.go`)
 

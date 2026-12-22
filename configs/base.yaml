@@ -1,15 +1,22 @@
-port: 8080
-log_level: info
+server:
+  port: 8080
+  read_timeout: 15s
+  write_timeout: 15s
+  shutdown_timeout: 15s
+  allowed_origins: []
 
-read_timeout: 15
-write_timeout: 15
-shutdown_timeout: 15
+log:
+  level: info
 
-cookie_secure: false
-cookie_samesite: lax
+auth:
+  access_token_ttl: 30m
+  refresh_token_ttl: 168h
 
-access_token_expiration: 1800
-refresh_token_expiration: 604800
+cookie:
+  secure: false
+  samesite: lax
 
-r2_max_grant_expiry_seconds: 900
-r2_upload_grant_expiry_seconds: 900
+r2:
+  public_base_url: ""
+  max_grant_expiry: 15m
+  upload_grant_expiry: 15m

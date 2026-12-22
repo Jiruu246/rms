@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/Jiruu246/rms/internal/config"
 	"github.com/Jiruu246/rms/internal/cookies"
@@ -37,13 +36,13 @@ func New(cfg *config.Config, client *ent.Client, storageProvider storage.Storage
 		gin.SetMode(gin.ReleaseMode)
 	}
 
-	cookieFactory := cookies.NewFactory(cfg.CookieConfig)
+	cookieFactory := cookies.NewFactory(cfg.Cookie)
 
 	engine := gin.New()
 	engine.Use(gin.Recovery())
 	engine.Use(gin.Logger())
 
-	engine.Use(middlewares.RestrictiveCORS(cfg.AllowedOrigins))
+	engine.Use(middlewares.RestrictiveCORS(cfg.Server.AllowedOrigins))
 
 	s := &Server{
 		cfg:             cfg,
@@ -57,10 +56,10 @@ func New(cfg *config.Config, client *ent.Client, storageProvider storage.Storage
 	s.routes()
 
 	s.srv = &http.Server{
-		Addr:         fmt.Sprintf(":"+"%d", cfg.Port),
+		Addr:         fmt.Sprintf(":"+"%d", cfg.Server.Port),
 		Handler:      engine,
-		ReadTimeout:  cfg.ReadTimeout,
-		WriteTimeout: cfg.WriteTimeout,
+		ReadTimeout:  cfg.Server.ReadTimeout,
+		WriteTimeout: cfg.Server.WriteTimeout,
 	}
 	return s
 }
@@ -78,7 +77,7 @@ func (s *Server) routes() {
 	categoryRepo := repos.NewEntCategoryRepository(s.client)
 	userRepo := repos.NewEntUserRepository(s.client)
 	refreshTokenRepo := repos.NewEntRefreshTokenRepository(s.client)
-	restaurantRepo := repos.NewEntRestaurantRepository(s.client, s.cfg.R2Config.PublicBaseURL)
+	restaurantRepo := repos.NewEntRestaurantRepository(s.client, s.cfg.R2.PublicBaseURL)
 	menuitemRepo := repos.NewEntMenuItemRepository(s.client)
 	modifierRepo := repos.NewEntModifierRepository(s.client)
 	modifierOptionRepo := repos.NewEntModifierOptionRepository(s.client)
@@ -87,10 +86,10 @@ func (s *Server) routes() {
 	mediaAssetRepo := repos.NewEntMediaAssetRepository(s.client)
 
 	// initialize services
-	mediaService := services.NewMediaService(transactor, mediaUploadRepo, mediaAssetRepo, s.storageProvider, s.cfg.R2Config.UploadGrantExpiry)
+	mediaService := services.NewMediaService(transactor, mediaUploadRepo, mediaAssetRepo, s.storageProvider, s.cfg.R2.UploadGrantExpiry)
 	restaurantService := services.NewRestaurantService(transactor, restaurantRepo, mediaService)
 	categoryService := services.NewCategoryService(categoryRepo, restaurantService)
-	authService := services.NewAuthService(s.cfg.AuthConfig, userRepo, refreshTokenRepo)
+	authService := services.NewAuthService(s.cfg.Auth, userRepo, refreshTokenRepo)
 	userService := services.NewUserService(userRepo)
 	menuItemService := services.NewMenuItemService(menuitemRepo)
 	modifierService := services.NewModifierService(modifierRepo)
@@ -107,7 +106,7 @@ func (s *Server) routes() {
 	modifierOptionHandler := handler.NewModifierOptionHandler(modifierOptionService)
 	orderHandler := handler.NewOrderHandler(orderService)
 
-	JwtMiddleware := s.middlewares.JWTMiddleware([]byte(s.cfg.AuthConfig.JwtSecret))
+	JwtMiddleware := s.middlewares.JWTMiddleware(s.cfg.Auth.JwtSecret)
 
 	api := s.engine.Group("/api")
 	{
@@ -211,12 +210,10 @@ func (s *Server) Start() error {
 	return s.srv.ListenAndServe()
 }
 
-// Shutdown gracefully stops the server.
+// Shutdown gracefully stops the server, letting in-flight requests finish
+// until ctx is done. The caller sets the deadline (server.shutdown_timeout).
 func (s *Server) Shutdown(ctx context.Context) error {
-	// allow in-flight requests a short time to finish
-	ctxTimeout, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	return s.srv.Shutdown(ctxTimeout)
+	return s.srv.Shutdown(ctx)
 }
 
 // Engine returns the gin engine for testing purposes

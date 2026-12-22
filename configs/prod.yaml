@@ -1,7 +1,9 @@
-log_level: warn
+log:
+  level: warn
 
-access_token_expiration: 900
-refresh_token_expiration: 604800
+auth:
+  access_token_ttl: 15m
 
-cookie_secure: true
-cookie_samesite: strict
+cookie:
+  secure: true
+  samesite: strict

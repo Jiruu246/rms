@@ -1,1 +1,6 @@
-log_level: debug
+server:
+  allowed_origins:
+    - http://localhost:5173
+
+log:
+  level: debug

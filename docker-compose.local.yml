@@ -40,6 +40,9 @@ services:
     image: rms-api:local
     container_name: api-service
     restart: unless-stopped
+    # Time between SIGTERM and SIGKILL. Must exceed server.shutdown_timeout
+    # (15s in configs/base.yaml) so in-flight requests can drain.
+    stop_grace_period: 20s
     ports:
       - "${API_PORT_HOST:-8080}:8080"
     env_file:

@@ -20,7 +20,6 @@ func NewFactory(cfg config.CookieConfig) *Factory {
 	return &Factory{cfg: cfg}
 }
 
-// NewRefreshToken returns a pre-configured refresh token cookie
 func (f *Factory) NewRefreshToken(token string, ttl time.Duration) *http.Cookie {
 	return &http.Cookie{
 		Name:     "refresh_token",
@@ -28,7 +27,7 @@ func (f *Factory) NewRefreshToken(token string, ttl time.Duration) *http.Cookie 
 		Path:     RefreshTokenPath,
 		MaxAge:   int(ttl.Seconds()),
 		Secure:   f.cfg.Secure,
-		HttpOnly: f.cfg.HttpOnly,
+		HttpOnly: true,
 		SameSite: f.cfg.SameSite,
 	}
 }
@@ -41,7 +40,7 @@ func (f *Factory) ExpireRefreshToken() *http.Cookie {
 		Path:     RefreshTokenPath,
 		MaxAge:   -1,
 		Secure:   f.cfg.Secure,
-		HttpOnly: f.cfg.HttpOnly,
+		HttpOnly: true,
 		SameSite: f.cfg.SameSite,
 	}
 }

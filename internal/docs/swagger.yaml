@@ -52,14 +52,22 @@ definitions:
   github_com_Jiruu246_rms_internal_dto.CreateMenuItemRequest:
     properties:
       category_id:
+        description: CategoryID is optional; null or omitted leaves the item uncategorized.
         type: string
+        x-nullable: true
       description:
+        maxLength: 1000
         type: string
       is_available:
         type: boolean
       name:
+        maxLength: 255
+        minLength: 1
         type: string
       price:
+        description: Price is a pointer so a free item (0) is told apart from a missing
+          price.
+        minimum: 0
         type: number
       restaurant_id:
         type: string
@@ -176,10 +184,11 @@ definitions:
     properties:
       category_id:
         type: string
+        x-nullable: true
       description:
         type: string
       id:
-        type: integer
+        type: string
       is_available:
         type: boolean
       modifiers:
@@ -192,6 +201,28 @@ definitions:
         type: number
       restaurant_id:
         type: string
+    type: object
+  github_com_Jiruu246_rms_internal_dto.MenuItemCategory:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+    type: object
+  github_com_Jiruu246_rms_internal_dto.MenuItemListItem:
+    properties:
+      category:
+        allOf:
+        - $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.MenuItemCategory'
+        x-nullable: true
+      id:
+        type: string
+      is_available:
+        type: boolean
+      name:
+        type: string
+      price:
+        type: number
     type: object
   github_com_Jiruu246_rms_internal_dto.Modifier:
     properties:
@@ -253,7 +284,7 @@ definitions:
       item_price:
         type: number
       menu_item_id:
-        type: integer
+        type: string
       modifier_options:
         items:
           $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.OrderItemModifierOption'
@@ -352,14 +383,21 @@ definitions:
   github_com_Jiruu246_rms_internal_dto.UpdateMenuItemRequest:
     properties:
       category_id:
+        description: CategoryID set to null makes the item uncategorized.
+        format: uuid
         type: string
+        x-nullable: true
       description:
+        maxLength: 1000
         type: string
       is_available:
         type: boolean
       name:
+        maxLength: 255
+        minLength: 1
         type: string
       price:
+        minimum: 0
         type: number
     type: object
   github_com_Jiruu246_rms_internal_dto.UpdateModifierOptionRequest:
@@ -497,6 +535,19 @@ definitions:
       prev_cursor:
         type: string
     type: object
+  github_com_Jiruu246_rms_pkg_pagination.PageResponse-github_com_Jiruu246_rms_internal_dto_MenuItemListItem:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.MenuItemListItem'
+        type: array
+      has_more:
+        type: boolean
+      next_cursor:
+        type: string
+      prev_cursor:
+        type: string
+    type: object
   github_com_Jiruu246_rms_pkg_utils.APIError:
     properties:
       code:
@@ -510,19 +561,6 @@ definitions:
   github_com_Jiruu246_rms_pkg_utils.APIResponse-any:
     properties:
       data: {}
-      error:
-        $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError'
-      success:
-        type: boolean
-      timestamp:
-        type: string
-    type: object
-  github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_MenuItem:
-    properties:
-      data:
-        items:
-          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.MenuItem'
-        type: array
       error:
         $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError'
       success:
@@ -692,6 +730,17 @@ definitions:
       timestamp:
         type: string
     type: object
+  ? github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_pkg_pagination_PageResponse-github_com_Jiruu246_rms_internal_dto_MenuItemListItem
+  : properties:
+      data:
+        $ref: '#/definitions/github_com_Jiruu246_rms_pkg_pagination.PageResponse-github_com_Jiruu246_rms_internal_dto_MenuItemListItem'
+      error:
+        $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError'
+      success:
+        type: boolean
+      timestamp:
+        type: string
+    type: object
   internal_handler.CreateOrderSchema:
     properties:
       order_items:
@@ -720,7 +769,7 @@ definitions:
   internal_handler.OrderItemSchema:
     properties:
       menu_item_id:
-        type: integer
+        type: string
       modifiers:
         items:
           $ref: '#/definitions/internal_handler.ModifierOption'
@@ -1044,13 +1093,44 @@ paths:
       - categories
   /menu-items:
     get:
+      description: 'Cursor-paginated list of menu items for a restaurant the caller
+        owns, newest first by default. Sort format: "field:asc" (supported field:
+        create_time).'
+      parameters:
+      - description: Restaurant ID
+        format: uuid
+        in: query
+        name: restaurant_id
+        required: true
+        type: string
+      - default: 20
+        description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Opaque pagination cursor
+        in: query
+        name: cursor
+        type: string
+      - description: Sort spec, e.g. create_time:asc
+        in: query
+        name: sort
+        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_MenuItem'
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_pkg_pagination_PageResponse-github_com_Jiruu246_rms_internal_dto_MenuItemListItem'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
         "500":
           description: Internal Server Error
           schema:
@@ -1081,6 +1161,10 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
         "500":
           description: Internal Server Error
           schema:
@@ -1094,10 +1178,11 @@ paths:
     delete:
       parameters:
       - description: Menu item ID
+        format: uuid
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       responses:
         "204":
           description: No Content
@@ -1107,6 +1192,10 @@ paths:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
         "500":
@@ -1121,10 +1210,11 @@ paths:
     get:
       parameters:
       - description: Menu item ID
+        format: uuid
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:
@@ -1150,10 +1240,11 @@ paths:
       - application/json
       parameters:
       - description: Menu item ID
+        format: uuid
         in: path
         name: id
         required: true
-        type: integer
+        type: string
       - description: Fields to update
         in: body
         name: request
@@ -1706,30 +1797,6 @@ paths:
       tags:
       - restaurants
   /restaurants/{id}:
-    delete:
-      parameters:
-      - description: Restaurant ID
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      responses:
-        "204":
-          description: No Content
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-      security:
-      - BearerAuth: []
-      summary: Delete a restaurant
-      tags:
-      - restaurants
     get:
       parameters:
       - description: Restaurant ID
@@ -1804,7 +1871,7 @@ paths:
   /restaurants/{id}/images/{slot}:
     delete:
       description: |-
-        Clears the named slot and deletes the image it held.
+        Clears the image in the named slot.
         Idempotent: clearing an already-empty slot succeeds.
       parameters:
       - description: Restaurant ID
@@ -1851,8 +1918,7 @@ paths:
       description: |-
         Consumes the given upload (see
         POST /restaurants/{id}/images/{slot}/uploads) and assigns
-        the resulting media asset to the named image slot. The
-        image previously in the slot, if any, is deleted.
+        the resulting media asset to the named image slot.
       parameters:
       - description: Restaurant ID
         format: uuid

@@ -464,6 +464,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "Cursor-paginated list of menu items for a restaurant the caller owns, newest first by default. Sort format: \"field:asc\" (supported field: create_time).",
                 "produces": [
                     "application/json"
                 ],
@@ -471,11 +472,52 @@ const docTemplate = `{
                     "menu-items"
                 ],
                 "summary": "List menu items",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Restaurant ID",
+                        "name": "restaurant_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Opaque pagination cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort spec, e.g. create_time:asc",
+                        "name": "sort",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_MenuItem"
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_pkg_pagination_PageResponse-github_com_Jiruu246_rms_internal_dto_MenuItemListItem"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
                         }
                     },
                     "500": {
@@ -526,6 +568,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
                         }
                     },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -551,7 +599,8 @@ const docTemplate = `{
                 "summary": "Get a menu item by ID",
                 "parameters": [
                     {
-                        "type": "integer",
+                        "type": "string",
+                        "format": "uuid",
                         "description": "Menu item ID",
                         "name": "id",
                         "in": "path",
@@ -591,7 +640,8 @@ const docTemplate = `{
                 "summary": "Delete a menu item",
                 "parameters": [
                     {
-                        "type": "integer",
+                        "type": "string",
+                        "format": "uuid",
                         "description": "Menu item ID",
                         "name": "id",
                         "in": "path",
@@ -610,6 +660,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
                         }
@@ -640,7 +696,8 @@ const docTemplate = `{
                 "summary": "Update a menu item",
                 "parameters": [
                     {
-                        "type": "integer",
+                        "type": "string",
+                        "format": "uuid",
                         "description": "Menu item ID",
                         "name": "id",
                         "in": "path",
@@ -1549,44 +1606,6 @@ const docTemplate = `{
                     }
                 }
             },
-            "delete": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "tags": [
-                    "restaurants"
-                ],
-                "summary": "Delete a restaurant",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "Restaurant ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
-                        }
-                    }
-                }
-            },
             "patch": {
                 "security": [
                     {
@@ -1658,7 +1677,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Consumes the given upload (see\nPOST /restaurants/{id}/images/{slot}/uploads) and assigns\nthe resulting media asset to the named image slot. The\nimage previously in the slot, if any, is deleted.",
+                "description": "Consumes the given upload (see\nPOST /restaurants/{id}/images/{slot}/uploads) and assigns\nthe resulting media asset to the named image slot.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1738,7 +1757,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Clears the named slot and deletes the image it held.\nIdempotent: clearing an already-empty slot succeeds.",
+                "description": "Clears the image in the named slot.\nIdempotent: clearing an already-empty slot succeeds.",
                 "produces": [
                     "application/json"
                 ],
@@ -2051,19 +2070,26 @@ const docTemplate = `{
             ],
             "properties": {
                 "category_id": {
-                    "type": "string"
+                    "description": "CategoryID is optional; null or omitted leaves the item uncategorized.",
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "description": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 1000
                 },
                 "is_available": {
                     "type": "boolean"
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255,
+                    "minLength": 1
                 },
                 "price": {
-                    "type": "number"
+                    "description": "Price is a pointer so a free item (0) is told apart from a missing price.",
+                    "type": "number",
+                    "minimum": 0
                 },
                 "restaurant_id": {
                     "type": "string"
@@ -2225,13 +2251,14 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "category_id": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "description": {
                     "type": "string"
                 },
                 "id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "is_available": {
                     "type": "boolean"
@@ -2250,6 +2277,42 @@ const docTemplate = `{
                 },
                 "restaurant_id": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_Jiruu246_rms_internal_dto.MenuItemCategory": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Jiruu246_rms_internal_dto.MenuItemListItem": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.MenuItemCategory"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "id": {
+                    "type": "string"
+                },
+                "is_available": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "price": {
+                    "type": "number"
                 }
             }
         },
@@ -2344,7 +2407,7 @@ const docTemplate = `{
                     "type": "number"
                 },
                 "menu_item_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "modifier_options": {
                     "type": "array",
@@ -2487,19 +2550,26 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "category_id": {
-                    "type": "string"
+                    "description": "CategoryID set to null makes the item uncategorized.",
+                    "type": "string",
+                    "format": "uuid",
+                    "x-nullable": true
                 },
                 "description": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 1000
                 },
                 "is_available": {
                     "type": "boolean"
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255,
+                    "minLength": 1
                 },
                 "price": {
-                    "type": "number"
+                    "type": "number",
+                    "minimum": 0
                 }
             }
         },
@@ -2705,6 +2775,26 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_Jiruu246_rms_pkg_pagination.PageResponse-github_com_Jiruu246_rms_internal_dto_MenuItemListItem": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.MenuItemListItem"
+                    }
+                },
+                "has_more": {
+                    "type": "boolean"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "prev_cursor": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_Jiruu246_rms_pkg_utils.APIError": {
             "type": "object",
             "properties": {
@@ -2724,26 +2814,6 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "data": {},
-                "error": {
-                    "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError"
-                },
-                "success": {
-                    "type": "boolean"
-                },
-                "timestamp": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_MenuItem": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.MenuItem"
-                    }
-                },
                 "error": {
                     "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError"
                 },
@@ -3005,6 +3075,23 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_pkg_pagination_PageResponse-github_com_Jiruu246_rms_internal_dto_MenuItemListItem": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_pagination.PageResponse-github_com_Jiruu246_rms_internal_dto_MenuItemListItem"
+                },
+                "error": {
+                    "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError"
+                },
+                "success": {
+                    "type": "boolean"
+                },
+                "timestamp": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_handler.CreateOrderSchema": {
             "type": "object",
             "required": [
@@ -3050,7 +3137,7 @@ const docTemplate = `{
             ],
             "properties": {
                 "menu_item_id": {
-                    "type": "integer"
+                    "type": "string"
                 },
                 "modifiers": {
                     "type": "array",

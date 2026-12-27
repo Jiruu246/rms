@@ -18,35 +18,26 @@ import (
 	"github.com/google/uuid"
 )
 
-// menuItemSortFields declares the sortable fields for MenuItem pagination.
-// "id" is NOT listed here — the engine appends it automatically as a tie-breaker.
-// Each new sortable field also needs a composite DB index
-// (restaurant_id, field, id).
+// menuItemListSort is the only order menu items are listed in: newest first.
+// TODO: let clients choose the order once sorting is designed.
+var menuItemListSort = []pagination.SortSpec{
+	{Field: menuitem.FieldCreateTime, Desc: true},
+}
+
 var menuItemSortFields = map[string]pagination.SortFieldSpec[*ent.MenuItem]{
 	menuitem.FieldCreateTime: {
-		Asc:     menuitem.ByCreateTime(sql.OrderAsc()),
 		Desc:    menuitem.ByCreateTime(sql.OrderDesc()),
 		Extract: func(r *ent.MenuItem) any { return r.CreateTime },
 		Eq:      func(v any) func(*sql.Selector) { return menuitem.CreateTimeEQ(v.(time.Time)) },
 		Lt:      func(v any) func(*sql.Selector) { return menuitem.CreateTimeLT(v.(time.Time)) },
-		Gt:      func(v any) func(*sql.Selector) { return menuitem.CreateTimeGT(v.(time.Time)) },
 		Decode: func(v any) (any, error) {
 			s, ok := v.(string)
 			if !ok {
 				return nil, fmt.Errorf("create_time: expected string, got %T", v)
 			}
-			t, err := time.Parse(time.RFC3339Nano, s)
-			if err != nil {
-				return nil, fmt.Errorf("create_time: %w", err)
-			}
-			return t, nil
+			return time.Parse(time.RFC3339Nano, s)
 		},
 	},
-}
-
-// menuItemDefaultSort lists the newest items first.
-var menuItemDefaultSort = []pagination.SortSpec{
-	{Field: menuitem.FieldCreateTime, Desc: true},
 }
 
 type ItemModifierPair struct {
@@ -98,9 +89,7 @@ func (r *menuItemRepository) Create(ctx context.Context, req *dto.CreateMenuItem
 }
 
 func (r *menuItemRepository) List(ctx context.Context, restaurantID uuid.UUID, req pagination.PageRequest) (*pagination.PageResponse[*dto.MenuItemListItem], error) {
-	if len(req.Sort) == 0 {
-		req.Sort = menuItemDefaultSort
-	}
+	req.Sort = menuItemListSort
 
 	q := r.client.MenuItem.Query().
 		Where(menuitem.RestaurantIDEQ(restaurantID)).

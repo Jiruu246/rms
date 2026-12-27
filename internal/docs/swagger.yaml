@@ -1093,9 +1093,8 @@ paths:
       - categories
   /menu-items:
     get:
-      description: 'Cursor-paginated list of menu items for a restaurant the caller
-        owns, newest first by default. Sort format: "field:asc" (supported field:
-        create_time).'
+      description: Cursor-paginated list of menu items for a restaurant the caller
+        owns, newest first.
       parameters:
       - description: Restaurant ID
         format: uuid
@@ -1111,10 +1110,6 @@ paths:
       - description: Opaque pagination cursor
         in: query
         name: cursor
-        type: string
-      - description: Sort spec, e.g. create_time:asc
-        in: query
-        name: sort
         type: string
       produces:
       - application/json

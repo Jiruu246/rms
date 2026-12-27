@@ -51,14 +51,13 @@ func (h *MenuItemHandler) CreateMenuItem(c *gin.Context) {
 // GetMenuItems handles GET /api/menu-items
 //
 //	@Summary		List menu items
-//	@Description	Cursor-paginated list of menu items for a restaurant the caller owns, newest first by default. Sort format: "field:asc" (supported field: create_time).
+//	@Description	Cursor-paginated list of menu items for a restaurant the caller owns, newest first.
 //	@Tags			menu-items
 //	@Produce		json
 //	@Security		BearerAuth
 //	@Param			restaurant_id	query		string	true	"Restaurant ID"	format(uuid)
 //	@Param			limit			query		int		false	"Page size"		default(20)
 //	@Param			cursor			query		string	false	"Opaque pagination cursor"
-//	@Param			sort			query		string	false	"Sort spec, e.g. create_time:asc"
 //	@Success		200				{object}	utils.APIResponse[pagination.PageResponse[dto.MenuItemListItem]]
 //	@Failure		400				{object}	utils.APIResponse[any]
 //	@Failure		404				{object}	utils.APIResponse[any]
@@ -73,7 +72,7 @@ func (h *MenuItemHandler) GetMenuItems(c *gin.Context) {
 		return
 	}
 
-	req, err := pagination.ParsePageRequest(c.Query("limit"), c.Query("cursor"), c.Query("sort"))
+	req, err := pagination.ParsePageRequest(c.Query("limit"), c.Query("cursor"), "")
 	if err != nil {
 		utils.WriteBadRequest(c.Writer, err.Error())
 		return

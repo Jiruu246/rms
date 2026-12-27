@@ -464,7 +464,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Cursor-paginated list of menu items for a restaurant the caller owns, newest first by default. Sort format: \"field:asc\" (supported field: create_time).",
+                "description": "Cursor-paginated list of menu items for a restaurant the caller owns, newest first.",
                 "produces": [
                     "application/json"
                 ],
@@ -492,12 +492,6 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Opaque pagination cursor",
                         "name": "cursor",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Sort spec, e.g. create_time:asc",
-                        "name": "sort",
                         "in": "query"
                     }
                 ],

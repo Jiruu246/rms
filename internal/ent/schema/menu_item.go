@@ -2,6 +2,7 @@ package schema
 
 import (
 	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -52,7 +53,8 @@ func (MenuItem) Fields() []ent.Field {
 
 func (MenuItem) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("create_time", "id"),
+		index.Fields("restaurant_id", "create_time", "id").
+			Annotations(entsql.DescColumns("create_time")),
 	}
 }
 

@@ -3,6 +3,7 @@
 package migrate
 
 import (
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/dialect/sql/schema"
 	"entgo.io/ent/schema/field"
 )
@@ -34,9 +35,14 @@ var (
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "category_create_time_id",
+				Name:    "category_restaurant_id_create_time_id",
 				Unique:  false,
-				Columns: []*schema.Column{CategoriesColumns[2], CategoriesColumns[0]},
+				Columns: []*schema.Column{CategoriesColumns[7], CategoriesColumns[2], CategoriesColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					DescColumns: map[string]bool{
+						CategoriesColumns[2].Name: true,
+					},
+				},
 			},
 		},
 	}
@@ -150,9 +156,14 @@ var (
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "menuitem_create_time_id",
+				Name:    "menuitem_restaurant_id_create_time_id",
 				Unique:  false,
-				Columns: []*schema.Column{MenuItemsColumns[2], MenuItemsColumns[0]},
+				Columns: []*schema.Column{MenuItemsColumns[10], MenuItemsColumns[2], MenuItemsColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					DescColumns: map[string]bool{
+						MenuItemsColumns[2].Name: true,
+					},
+				},
 			},
 		},
 	}

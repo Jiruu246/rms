@@ -21,7 +21,8 @@ import (
 
 // categorySortFields declares the sortable fields for Category pagination.
 // "id" is NOT listed here — the engine appends it automatically as a tie-breaker.
-// Each new sortable field also needs a composite DB index (field, id).
+// Each new sortable field also needs a composite DB index
+// (restaurant_id, field, id).
 var categorySortFields = map[string]pagination.SortFieldSpec[*ent.Category]{
 	category.FieldCreateTime: {
 		Asc:     category.ByCreateTime(sql.OrderAsc()),

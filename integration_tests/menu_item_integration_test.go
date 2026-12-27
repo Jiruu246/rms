@@ -11,6 +11,7 @@ import (
 
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/pkg/utils"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -103,7 +104,7 @@ func (s *MenuItemTestSuite) TestGetMenuItem() {
 	}{
 		{
 			testName: "GetMenuItemByID_NotFound",
-			url:      path.Join(menuItemAPIBase, "999999"),
+			url:      path.Join(menuItemAPIBase, uuid.NewString()),
 			expected: http.StatusNotFound,
 			validate: func(w *httptest.ResponseRecorder) {},
 		},
@@ -115,7 +116,7 @@ func (s *MenuItemTestSuite) TestGetMenuItem() {
 		},
 		{
 			testName: "GetMenuItemByID_Success",
-			url:      path.Join(menuItemAPIBase, fmt.Sprintf("%d", initialMenuItem.ID)),
+			url:      path.Join(menuItemAPIBase, initialMenuItem.ID.String()),
 			expected: http.StatusOK,
 			validate: func(w *httptest.ResponseRecorder) {
 				var response utils.APIResponse[dto.MenuItem]
@@ -179,7 +180,7 @@ func (s *MenuItemTestSuite) TestUpdateMenuItem() {
 	}{
 		{
 			testName: "UpdateMenuItem_Partial",
-			url:      path.Join(menuItemAPIBase, fmt.Sprintf("%d", initialMenuItem.ID)),
+			url:      path.Join(menuItemAPIBase, initialMenuItem.ID.String()),
 			body: dto.UpdateMenuItemRequest{
 				Name:        ptr("Updated Menu Item"),
 				Description: ptr("Updated description"),
@@ -231,7 +232,7 @@ func (s *MenuItemTestSuite) TestDeleteMenuItem() {
 	}{
 		{
 			testName: "DeleteMenuItem",
-			url:      path.Join(menuItemAPIBase, fmt.Sprintf("%d", initialMenuItem.ID)),
+			url:      path.Join(menuItemAPIBase, initialMenuItem.ID.String()),
 			expected: http.StatusNoContent,
 		},
 	}

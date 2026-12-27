@@ -15,7 +15,7 @@ type ModifierOption struct {
 }
 
 type OrderItemSchema struct {
-	MenuItemID      int64            `json:"menu_item_id" validate:"required"`
+	MenuItemID      uuid.UUID        `json:"menu_item_id" validate:"required"`
 	Quantity        int              `json:"quantity" validate:"required,min=1"`
 	Notes           string           `json:"notes,omitempty" validate:"max=255"`
 	ModifierOptions []ModifierOption `json:"modifiers,omitempty" validate:"dive"`

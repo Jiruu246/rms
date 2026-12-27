@@ -25,7 +25,7 @@ type ModifierOptionInput struct {
 }
 
 type OrderItemInput struct {
-	MenuItemID         int64
+	MenuItemID         uuid.UUID
 	Quantity           int
 	SpecialInstruction string
 	ModifierOptions    []ModifierOptionInput
@@ -62,7 +62,7 @@ func (s *orderService) Create(ctx context.Context, input CreateOrderInput) (*dto
 		return nil, apperr.Invalid("order must contain at least one item")
 	}
 
-	uniqueItemIDs := ds.NewSet[int64]()
+	uniqueItemIDs := ds.NewSet[uuid.UUID]()
 	uniqueModifierIDs := ds.NewSet[uuid.UUID]()
 	for _, item := range input.OrderItems {
 		uniqueItemIDs.Add(item.MenuItemID)
@@ -144,22 +144,22 @@ func (s *orderService) Delete(ctx context.Context, id uuid.UUID) error {
 func (s *orderService) validateOrderItems(
 	items []OrderItemInput,
 	restaurantID uuid.UUID,
-	menuItemsFromDB map[int64]*dto.MenuItem,
+	menuItemsFromDB map[uuid.UUID]*dto.MenuItem,
 	modifierOptionsFromDB map[uuid.UUID]*dto.ModifierOption,
 ) error {
 	for _, item := range items {
 		menuItem, exists := menuItemsFromDB[item.MenuItemID]
 		if !exists {
-			return apperr.Invalid("menu item with ID %d does not exist", item.MenuItemID)
+			return apperr.Invalid("menu item with ID %s does not exist", item.MenuItemID)
 		}
 		if menuItem.RestaurantID != restaurantID {
-			return apperr.Invalid("menu item with ID %d does not belong to restaurant %s", item.MenuItemID, restaurantID)
+			return apperr.Invalid("menu item with ID %s does not belong to restaurant %s", item.MenuItemID, restaurantID)
 		}
 		if !menuItem.IsAvailable {
-			return apperr.Invalid("menu item with ID %d is not available", item.MenuItemID)
+			return apperr.Invalid("menu item with ID %s is not available", item.MenuItemID)
 		}
 		if menuItem.Modifiers == nil {
-			return fmt.Errorf("INTERNAL ERROR: menu item with ID %d has no modifiers loaded", item.MenuItemID)
+			return fmt.Errorf("INTERNAL ERROR: menu item with ID %s has no modifiers loaded", item.MenuItemID)
 		}
 
 		ModifiersIds := ds.NewSet[uuid.UUID]()
@@ -180,7 +180,7 @@ func (s *orderService) validateOrderItems(
 				return apperr.Invalid("modifier option with ID %s has invalid quantity %d", modOpt.ModifierOptionID, modOpt.Quantity)
 			}
 			if !ModifiersIds.Contains(modifierOption.ModifierID) {
-				return apperr.Invalid("modifier option with ID %s does not belong to menu item with ID %d", modOpt.ModifierOptionID, item.MenuItemID)
+				return apperr.Invalid("modifier option with ID %s does not belong to menu item with ID %s", modOpt.ModifierOptionID, item.MenuItemID)
 			}
 			modifierGroup[modifierOption.ModifierID] = append(modifierGroup[modifierOption.ModifierID], modOpt)
 		}

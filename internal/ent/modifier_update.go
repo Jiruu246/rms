@@ -136,14 +136,14 @@ func (_u *ModifierUpdate) AddModifierOptions(v ...*ModifierOption) *ModifierUpda
 }
 
 // AddMenuItemIDs adds the "menu_items" edge to the MenuItem entity by IDs.
-func (_u *ModifierUpdate) AddMenuItemIDs(ids ...int64) *ModifierUpdate {
+func (_u *ModifierUpdate) AddMenuItemIDs(ids ...uuid.UUID) *ModifierUpdate {
 	_u.mutation.AddMenuItemIDs(ids...)
 	return _u
 }
 
 // AddMenuItems adds the "menu_items" edges to the MenuItem entity.
 func (_u *ModifierUpdate) AddMenuItems(v ...*MenuItem) *ModifierUpdate {
-	ids := make([]int64, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -189,14 +189,14 @@ func (_u *ModifierUpdate) ClearMenuItems() *ModifierUpdate {
 }
 
 // RemoveMenuItemIDs removes the "menu_items" edge to MenuItem entities by IDs.
-func (_u *ModifierUpdate) RemoveMenuItemIDs(ids ...int64) *ModifierUpdate {
+func (_u *ModifierUpdate) RemoveMenuItemIDs(ids ...uuid.UUID) *ModifierUpdate {
 	_u.mutation.RemoveMenuItemIDs(ids...)
 	return _u
 }
 
 // RemoveMenuItems removes "menu_items" edges to MenuItem entities.
 func (_u *ModifierUpdate) RemoveMenuItems(v ...*MenuItem) *ModifierUpdate {
-	ids := make([]int64, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -369,7 +369,7 @@ func (_u *ModifierUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Columns: []string{modifier.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -382,7 +382,7 @@ func (_u *ModifierUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Columns: []string{modifier.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -398,7 +398,7 @@ func (_u *ModifierUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Columns: []string{modifier.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -530,14 +530,14 @@ func (_u *ModifierUpdateOne) AddModifierOptions(v ...*ModifierOption) *ModifierU
 }
 
 // AddMenuItemIDs adds the "menu_items" edge to the MenuItem entity by IDs.
-func (_u *ModifierUpdateOne) AddMenuItemIDs(ids ...int64) *ModifierUpdateOne {
+func (_u *ModifierUpdateOne) AddMenuItemIDs(ids ...uuid.UUID) *ModifierUpdateOne {
 	_u.mutation.AddMenuItemIDs(ids...)
 	return _u
 }
 
 // AddMenuItems adds the "menu_items" edges to the MenuItem entity.
 func (_u *ModifierUpdateOne) AddMenuItems(v ...*MenuItem) *ModifierUpdateOne {
-	ids := make([]int64, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -583,14 +583,14 @@ func (_u *ModifierUpdateOne) ClearMenuItems() *ModifierUpdateOne {
 }
 
 // RemoveMenuItemIDs removes the "menu_items" edge to MenuItem entities by IDs.
-func (_u *ModifierUpdateOne) RemoveMenuItemIDs(ids ...int64) *ModifierUpdateOne {
+func (_u *ModifierUpdateOne) RemoveMenuItemIDs(ids ...uuid.UUID) *ModifierUpdateOne {
 	_u.mutation.RemoveMenuItemIDs(ids...)
 	return _u
 }
 
 // RemoveMenuItems removes "menu_items" edges to MenuItem entities.
 func (_u *ModifierUpdateOne) RemoveMenuItems(v ...*MenuItem) *ModifierUpdateOne {
-	ids := make([]int64, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -793,7 +793,7 @@ func (_u *ModifierUpdateOne) sqlSave(ctx context.Context) (_node *Modifier, err 
 			Columns: []string{modifier.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -806,7 +806,7 @@ func (_u *ModifierUpdateOne) sqlSave(ctx context.Context) (_node *Modifier, err 
 			Columns: []string{modifier.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -822,7 +822,7 @@ func (_u *ModifierUpdateOne) sqlSave(ctx context.Context) (_node *Modifier, err 
 			Columns: []string{modifier.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

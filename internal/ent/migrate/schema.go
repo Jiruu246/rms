@@ -111,8 +111,9 @@ var (
 	}
 	// MenuItemsColumns holds the columns for the "menu_items" table.
 	MenuItemsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "id", Type: field.TypeUUID},
 		{Name: "update_time", Type: field.TypeTime},
+		{Name: "create_time", Type: field.TypeTime},
 		{Name: "name", Type: field.TypeString, Size: 255},
 		{Name: "description", Type: field.TypeString, Size: 1000, Default: ""},
 		{Name: "price", Type: field.TypeFloat64},
@@ -130,21 +131,28 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "menu_items_categories_menu_items",
-				Columns:    []*schema.Column{MenuItemsColumns[7]},
+				Columns:    []*schema.Column{MenuItemsColumns[8]},
 				RefColumns: []*schema.Column{CategoriesColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "menu_items_modifiers_menu_items",
-				Columns:    []*schema.Column{MenuItemsColumns[8]},
+				Columns:    []*schema.Column{MenuItemsColumns[9]},
 				RefColumns: []*schema.Column{ModifiersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "menu_items_restaurants_menu_items",
-				Columns:    []*schema.Column{MenuItemsColumns[9]},
+				Columns:    []*schema.Column{MenuItemsColumns[10]},
 				RefColumns: []*schema.Column{RestaurantsColumns[0]},
 				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "menuitem_create_time_id",
+				Unique:  false,
+				Columns: []*schema.Column{MenuItemsColumns[2], MenuItemsColumns[0]},
 			},
 		},
 	}
@@ -156,7 +164,7 @@ var (
 		{Name: "required", Type: field.TypeBool, Default: false},
 		{Name: "multi_select", Type: field.TypeBool, Default: false},
 		{Name: "max", Type: field.TypeInt, Default: 1},
-		{Name: "menu_item_modifiers", Type: field.TypeInt64, Nullable: true},
+		{Name: "menu_item_modifiers", Type: field.TypeUUID, Nullable: true},
 		{Name: "restaurant_id", Type: field.TypeUUID},
 	}
 	// ModifiersTable holds the schema information for the "modifiers" table.
@@ -234,7 +242,7 @@ var (
 		{Name: "special_instructions", Type: field.TypeString, Nullable: true},
 		{Name: "item_name", Type: field.TypeString},
 		{Name: "item_price", Type: field.TypeFloat64},
-		{Name: "menu_item_id", Type: field.TypeInt64},
+		{Name: "menu_item_id", Type: field.TypeUUID},
 		{Name: "order_id", Type: field.TypeUUID},
 	}
 	// OrderItemsTable holds the schema information for the "order_items" table.

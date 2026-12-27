@@ -1,13 +1,12 @@
 package handler
 
 import (
-	"strconv"
-
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/services"
 	"github.com/Jiruu246/rms/pkg/utils"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 type MenuItemHandler struct {
@@ -68,14 +67,14 @@ func (h *MenuItemHandler) GetMenuItems(c *gin.Context) {
 //	@Tags			menu-items
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			id	path		int	true	"Menu item ID"
+//	@Param			id	path		string	true	"Menu item ID"	format(uuid)
 //	@Success		200	{object}	utils.APIResponse[dto.MenuItem]
 //	@Failure		400	{object}	utils.APIResponse[any]
 //	@Failure		404	{object}	utils.APIResponse[any]
 //	@Router			/menu-items/{id} [get]
 func (h *MenuItemHandler) GetMenuItem(c *gin.Context) {
 	idStr := c.Param("id")
-	id, err := strconv.ParseInt(idStr, 10, 64)
+	id, err := uuid.Parse(idStr)
 	if err != nil {
 		utils.WriteBadRequest(c.Writer, "Invalid menu item ID format")
 		return
@@ -95,7 +94,7 @@ func (h *MenuItemHandler) GetMenuItem(c *gin.Context) {
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			id		path		int							true	"Menu item ID"
+//	@Param			id		path		string							true	"Menu item ID"	format(uuid)
 //	@Param			request	body		dto.UpdateMenuItemRequest	true	"Fields to update"
 //	@Success		200		{object}	utils.APIResponse[dto.MenuItem]
 //	@Failure		400		{object}	utils.APIResponse[any]
@@ -104,7 +103,7 @@ func (h *MenuItemHandler) GetMenuItem(c *gin.Context) {
 //	@Router			/menu-items/{id} [patch]
 func (h *MenuItemHandler) UpdateMenuItem(c *gin.Context) {
 	idStr := c.Param("id")
-	id, err := strconv.ParseInt(idStr, 10, 64)
+	id, err := uuid.Parse(idStr)
 	if err != nil {
 		utils.WriteBadRequest(c.Writer, "Invalid menu item ID format")
 		return
@@ -127,7 +126,7 @@ func (h *MenuItemHandler) UpdateMenuItem(c *gin.Context) {
 //	@Summary		Delete a menu item
 //	@Tags			menu-items
 //	@Security		BearerAuth
-//	@Param			id	path	int	true	"Menu item ID"
+//	@Param			id	path	string	true	"Menu item ID"	format(uuid)
 //	@Success		204	"No Content"
 //	@Failure		400	{object}	utils.APIResponse[any]
 //	@Failure		404	{object}	utils.APIResponse[any]
@@ -135,7 +134,7 @@ func (h *MenuItemHandler) UpdateMenuItem(c *gin.Context) {
 //	@Router			/menu-items/{id} [delete]
 func (h *MenuItemHandler) DeleteMenuItem(c *gin.Context) {
 	idStr := c.Param("id")
-	id, err := strconv.ParseInt(idStr, 10, 64)
+	id, err := uuid.Parse(idStr)
 	if err != nil {
 		utils.WriteBadRequest(c.Writer, "Invalid menu item ID format")
 		return

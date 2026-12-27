@@ -34,7 +34,7 @@ type Modifier struct {
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ModifierQuery when eager-loading is set.
 	Edges               ModifierEdges `json:"edges"`
-	menu_item_modifiers *int64
+	menu_item_modifiers *uuid.UUID
 	selectValues        sql.SelectValues
 }
 
@@ -96,7 +96,7 @@ func (*Modifier) scanValues(columns []string) ([]any, error) {
 		case modifier.FieldID, modifier.FieldRestaurantID:
 			values[i] = new(uuid.UUID)
 		case modifier.ForeignKeys[0]: // menu_item_modifiers
-			values[i] = new(sql.NullInt64)
+			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
 		default:
 			values[i] = new(sql.UnknownType)
 		}
@@ -155,11 +155,11 @@ func (_m *Modifier) assignValues(columns []string, values []any) error {
 				_m.RestaurantID = *value
 			}
 		case modifier.ForeignKeys[0]:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for edge-field menu_item_modifiers", value)
+			if value, ok := values[i].(*sql.NullScanner); !ok {
+				return fmt.Errorf("unexpected type %T for field menu_item_modifiers", values[i])
 			} else if value.Valid {
-				_m.menu_item_modifiers = new(int64)
-				*_m.menu_item_modifiers = int64(value.Int64)
+				_m.menu_item_modifiers = new(uuid.UUID)
+				*_m.menu_item_modifiers = *value.S.(*uuid.UUID)
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])

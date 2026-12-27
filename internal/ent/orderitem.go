@@ -28,7 +28,7 @@ type OrderItem struct {
 	// Snapshot of the menu item price at the time of order
 	ItemPrice float64 `json:"item_price,omitempty"`
 	// ID of the menu item
-	MenuItemID int64 `json:"menu_item_id,omitempty"`
+	MenuItemID uuid.UUID `json:"menu_item_id,omitempty"`
 	// ID of the order this item belongs to
 	OrderID uuid.UUID `json:"order_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -88,11 +88,11 @@ func (*OrderItem) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case orderitem.FieldItemPrice:
 			values[i] = new(sql.NullFloat64)
-		case orderitem.FieldQuantity, orderitem.FieldMenuItemID:
+		case orderitem.FieldQuantity:
 			values[i] = new(sql.NullInt64)
 		case orderitem.FieldSpecialInstructions, orderitem.FieldItemName:
 			values[i] = new(sql.NullString)
-		case orderitem.FieldID, orderitem.FieldOrderID:
+		case orderitem.FieldID, orderitem.FieldMenuItemID, orderitem.FieldOrderID:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -140,10 +140,10 @@ func (_m *OrderItem) assignValues(columns []string, values []any) error {
 				_m.ItemPrice = value.Float64
 			}
 		case orderitem.FieldMenuItemID:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
+			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field menu_item_id", values[i])
-			} else if value.Valid {
-				_m.MenuItemID = value.Int64
+			} else if value != nil {
+				_m.MenuItemID = *value
 			}
 		case orderitem.FieldOrderID:
 			if value, ok := values[i].(*uuid.UUID); !ok {

@@ -13,7 +13,7 @@ import (
 )
 
 type ItemModifierPair struct {
-	MenuItemID       int64
+	MenuItemID       uuid.UUID
 	ModifierOptionID uuid.UUID
 }
 
@@ -28,11 +28,11 @@ func WithModifierOptions() MenuItemQueryOptions {
 type MenuItemRepository interface {
 	Create(ctx context.Context, req *dto.CreateMenuItemRequest) (*dto.MenuItem, error)
 	GetAll(ctx context.Context) ([]*dto.MenuItem, error)
-	GetByID(ctx context.Context, id int64) (*dto.MenuItem, error)
-	GetByIDsStrict(ctx context.Context, ids ds.Set[int64], opts ...MenuItemQueryOptions) (map[int64]*dto.MenuItem, error)
-	Update(ctx context.Context, id int64, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error)
-	Delete(ctx context.Context, id int64) error
-	// FindUnavailableMenuItemsByIDsAndRestaurant(ctx context.Context, ids []int64, restaurantID uuid.UUID) ([]int64, error)
+	GetByID(ctx context.Context, id uuid.UUID) (*dto.MenuItem, error)
+	GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID], opts ...MenuItemQueryOptions) (map[uuid.UUID]*dto.MenuItem, error)
+	Update(ctx context.Context, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error)
+	Delete(ctx context.Context, id uuid.UUID) error
+	// FindUnavailableMenuItemsByIDsAndRestaurant(ctx context.Context, ids []uuid.UUID, restaurantID uuid.UUID) ([]uuid.UUID, error)
 	// FindUnavailableModifierOptionsForMenuItems(ctx context.Context, pairs []ItemModifierPair) ([]ItemModifierPair, error)
 }
 
@@ -74,18 +74,18 @@ func (r *menuItemRepository) GetAll(ctx context.Context) ([]*dto.MenuItem, error
 	return responses, nil
 }
 
-func (r *menuItemRepository) GetByID(ctx context.Context, id int64) (*dto.MenuItem, error) {
+func (r *menuItemRepository) GetByID(ctx context.Context, id uuid.UUID) (*dto.MenuItem, error) {
 	item, err := r.client.MenuItem.Query().Where(menuitem.IDEQ(id)).Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
-			return nil, apperr.NotFound("menu item %d", id)
+			return nil, apperr.NotFound("menu item %s", id)
 		}
 		return nil, fmt.Errorf("failed to get menu item: %w", err)
 	}
 	return mapToMenuItemResponse(item), nil
 }
 
-func (r *menuItemRepository) GetByIDsStrict(ctx context.Context, ids ds.Set[int64], opts ...MenuItemQueryOptions) (map[int64]*dto.MenuItem, error) {
+func (r *menuItemRepository) GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID], opts ...MenuItemQueryOptions) (map[uuid.UUID]*dto.MenuItem, error) {
 	query := r.client.MenuItem.
 		Query().
 		Where(menuitem.IDIn(ids.Items()...))
@@ -101,14 +101,14 @@ func (r *menuItemRepository) GetByIDsStrict(ctx context.Context, ids ds.Set[int6
 	if len(items) != ids.Size() {
 		return nil, apperr.NotFound("one or more menu items")
 	}
-	responses := make(map[int64]*dto.MenuItem, len(items))
+	responses := make(map[uuid.UUID]*dto.MenuItem, len(items))
 	for _, item := range items {
 		responses[item.ID] = mapToMenuItemResponse(item)
 	}
 	return responses, nil
 }
 
-// func (r *menuItemRepository) FindUnavailableMenuItemsByIDsAndRestaurant(ctx context.Context, ids []int64, restaurantID uuid.UUID) ([]int64, error) {
+// func (r *menuItemRepository) FindUnavailableMenuItemsByIDsAndRestaurant(ctx context.Context, ids []uuid.UUID, restaurantID uuid.UUID) ([]uuid.UUID, error) {
 // 	menuitem, err := r.client.MenuItem.Query().
 // 		Select(
 // 			menuitem.FieldID,
@@ -127,14 +127,14 @@ func (r *menuItemRepository) GetByIDsStrict(ctx context.Context, ids ds.Set[int6
 // 		return nil, fmt.Errorf("failed to find unavailable menu items: %w", err)
 // 	}
 
-// 	var unavailableIDs []int64
+// 	var unavailableIDs []uuid.UUID
 // 	for _, item := range menuitem {
 // 		unavailableIDs = append(unavailableIDs, item.ID)
 // 	}
 // 	return unavailableIDs, nil
 // }
 
-func (r *menuItemRepository) Update(ctx context.Context, id int64, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error) {
+func (r *menuItemRepository) Update(ctx context.Context, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error) {
 	update := r.client.MenuItem.UpdateOneID(id)
 	if req.Name != nil {
 		update.SetName(*req.Name)
@@ -158,11 +158,11 @@ func (r *menuItemRepository) Update(ctx context.Context, id int64, req *dto.Upda
 	return mapToMenuItemResponse(updated), nil
 }
 
-func (r *menuItemRepository) Delete(ctx context.Context, id int64) error {
+func (r *menuItemRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	err := r.client.MenuItem.DeleteOneID(id).Exec(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
-			return apperr.NotFound("menu item %d", id)
+			return apperr.NotFound("menu item %s", id)
 		}
 		return fmt.Errorf("failed to delete menu item: %w", err)
 	}

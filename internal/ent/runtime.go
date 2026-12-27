@@ -202,6 +202,8 @@ func init() {
 	menuitemMixin := schema.MenuItem{}.Mixin()
 	menuitemMixinFields0 := menuitemMixin[0].Fields()
 	_ = menuitemMixinFields0
+	menuitemMixinFields1 := menuitemMixin[1].Fields()
+	_ = menuitemMixinFields1
 	menuitemFields := schema.MenuItem{}.Fields()
 	_ = menuitemFields
 	// menuitemDescUpdateTime is the schema descriptor for update_time field.
@@ -210,6 +212,10 @@ func init() {
 	menuitem.DefaultUpdateTime = menuitemDescUpdateTime.Default.(func() time.Time)
 	// menuitem.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
 	menuitem.UpdateDefaultUpdateTime = menuitemDescUpdateTime.UpdateDefault.(func() time.Time)
+	// menuitemDescCreateTime is the schema descriptor for create_time field.
+	menuitemDescCreateTime := menuitemMixinFields1[0].Descriptor()
+	// menuitem.DefaultCreateTime holds the default value on creation for the create_time field.
+	menuitem.DefaultCreateTime = menuitemDescCreateTime.Default.(func() time.Time)
 	// menuitemDescName is the schema descriptor for name field.
 	menuitemDescName := menuitemFields[1].Descriptor()
 	// menuitem.NameValidator is a validator for the "name" field. It is called by the builders before save.
@@ -244,8 +250,8 @@ func init() {
 	menuitem.DefaultIsAvailable = menuitemDescIsAvailable.Default.(bool)
 	// menuitemDescID is the schema descriptor for id field.
 	menuitemDescID := menuitemFields[0].Descriptor()
-	// menuitem.IDValidator is a validator for the "id" field. It is called by the builders before save.
-	menuitem.IDValidator = menuitemDescID.Validators[0].(func(int64) error)
+	// menuitem.DefaultID holds the default value on creation for the id field.
+	menuitem.DefaultID = menuitemDescID.Default.(func() uuid.UUID)
 	modifierMixin := schema.Modifier{}.Mixin()
 	modifierMixinFields0 := modifierMixin[0].Fields()
 	_ = modifierMixinFields0

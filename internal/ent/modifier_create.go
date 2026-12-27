@@ -127,14 +127,14 @@ func (_c *ModifierCreate) AddModifierOptions(v ...*ModifierOption) *ModifierCrea
 }
 
 // AddMenuItemIDs adds the "menu_items" edge to the MenuItem entity by IDs.
-func (_c *ModifierCreate) AddMenuItemIDs(ids ...int64) *ModifierCreate {
+func (_c *ModifierCreate) AddMenuItemIDs(ids ...uuid.UUID) *ModifierCreate {
 	_c.mutation.AddMenuItemIDs(ids...)
 	return _c
 }
 
 // AddMenuItems adds the "menu_items" edges to the MenuItem entity.
 func (_c *ModifierCreate) AddMenuItems(v ...*MenuItem) *ModifierCreate {
-	ids := make([]int64, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -327,7 +327,7 @@ func (_c *ModifierCreate) createSpec() (*Modifier, *sqlgraph.CreateSpec) {
 			Columns: []string{modifier.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

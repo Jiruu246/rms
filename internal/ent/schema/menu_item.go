@@ -4,6 +4,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
 	"entgo.io/ent/schema/mixin"
 	"github.com/google/uuid"
 )
@@ -15,15 +16,15 @@ type MenuItem struct {
 func (MenuItem) Mixin() []ent.Mixin {
 	return []ent.Mixin{
 		mixin.UpdateTime{},
+		mixin.CreateTime{},
 	}
 }
 
 func (MenuItem) Fields() []ent.Field {
 	return []ent.Field{
-		field.Int64("id").
-			Positive().
-			Immutable().
-			Unique(),
+		field.UUID("id", uuid.UUID{}).
+			Default(uuid.New).
+			Immutable(),
 		field.String("name").
 			NotEmpty().
 			MaxLen(255).
@@ -46,6 +47,12 @@ func (MenuItem) Fields() []ent.Field {
 		field.UUID("category_id", uuid.UUID{}).
 			Optional().
 			Comment("ID of the category this menu item belongs to"),
+	}
+}
+
+func (MenuItem) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("create_time", "id"),
 	}
 }
 

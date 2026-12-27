@@ -431,7 +431,7 @@ func (s *OrderTestSuite) TestCreateOrderItemValidations() {
 	optionForItem2, err := CreateModifierOptionForModifier(s.client, s.T().Context(), modifierForItem2)
 	s.Require().NoError(err)
 
-	nonExistentMenuItemID := int64(-1)
+	nonExistentMenuItemID := uuid.New()
 	nonExistentModifierOptionID := uuid.New()
 
 	tests := []struct {

@@ -253,14 +253,14 @@ func (_c *RestaurantCreate) SetUser(v *User) *RestaurantCreate {
 }
 
 // AddMenuItemIDs adds the "menu_items" edge to the MenuItem entity by IDs.
-func (_c *RestaurantCreate) AddMenuItemIDs(ids ...int64) *RestaurantCreate {
+func (_c *RestaurantCreate) AddMenuItemIDs(ids ...uuid.UUID) *RestaurantCreate {
 	_c.mutation.AddMenuItemIDs(ids...)
 	return _c
 }
 
 // AddMenuItems adds the "menu_items" edges to the MenuItem entity.
 func (_c *RestaurantCreate) AddMenuItems(v ...*MenuItem) *RestaurantCreate {
-	ids := make([]int64, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -538,7 +538,7 @@ func (_c *RestaurantCreate) createSpec() (*Restaurant, *sqlgraph.CreateSpec) {
 			Columns: []string{restaurant.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

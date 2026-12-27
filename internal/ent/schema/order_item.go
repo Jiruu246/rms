@@ -28,7 +28,7 @@ func (OrderItem) Fields() []ent.Field {
 			Comment("Snapshot of the menu item name at the time of order"),
 		field.Float("item_price").
 			Comment("Snapshot of the menu item price at the time of order"),
-		field.Int64("menu_item_id").
+		field.UUID("menu_item_id", uuid.UUID{}).
 			Comment("ID of the menu item"),
 		field.UUID("order_id", uuid.UUID{}).
 			Comment("ID of the order this item belongs to"),

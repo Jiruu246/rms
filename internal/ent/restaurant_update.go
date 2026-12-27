@@ -327,14 +327,14 @@ func (_u *RestaurantUpdate) SetUser(v *User) *RestaurantUpdate {
 }
 
 // AddMenuItemIDs adds the "menu_items" edge to the MenuItem entity by IDs.
-func (_u *RestaurantUpdate) AddMenuItemIDs(ids ...int64) *RestaurantUpdate {
+func (_u *RestaurantUpdate) AddMenuItemIDs(ids ...uuid.UUID) *RestaurantUpdate {
 	_u.mutation.AddMenuItemIDs(ids...)
 	return _u
 }
 
 // AddMenuItems adds the "menu_items" edges to the MenuItem entity.
 func (_u *RestaurantUpdate) AddMenuItems(v ...*MenuItem) *RestaurantUpdate {
-	ids := make([]int64, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -442,14 +442,14 @@ func (_u *RestaurantUpdate) ClearMenuItems() *RestaurantUpdate {
 }
 
 // RemoveMenuItemIDs removes the "menu_items" edge to MenuItem entities by IDs.
-func (_u *RestaurantUpdate) RemoveMenuItemIDs(ids ...int64) *RestaurantUpdate {
+func (_u *RestaurantUpdate) RemoveMenuItemIDs(ids ...uuid.UUID) *RestaurantUpdate {
 	_u.mutation.RemoveMenuItemIDs(ids...)
 	return _u
 }
 
 // RemoveMenuItems removes "menu_items" edges to MenuItem entities.
 func (_u *RestaurantUpdate) RemoveMenuItems(v ...*MenuItem) *RestaurantUpdate {
-	ids := make([]int64, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -703,7 +703,7 @@ func (_u *RestaurantUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 			Columns: []string{restaurant.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -716,7 +716,7 @@ func (_u *RestaurantUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 			Columns: []string{restaurant.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -732,7 +732,7 @@ func (_u *RestaurantUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 			Columns: []string{restaurant.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -1245,14 +1245,14 @@ func (_u *RestaurantUpdateOne) SetUser(v *User) *RestaurantUpdateOne {
 }
 
 // AddMenuItemIDs adds the "menu_items" edge to the MenuItem entity by IDs.
-func (_u *RestaurantUpdateOne) AddMenuItemIDs(ids ...int64) *RestaurantUpdateOne {
+func (_u *RestaurantUpdateOne) AddMenuItemIDs(ids ...uuid.UUID) *RestaurantUpdateOne {
 	_u.mutation.AddMenuItemIDs(ids...)
 	return _u
 }
 
 // AddMenuItems adds the "menu_items" edges to the MenuItem entity.
 func (_u *RestaurantUpdateOne) AddMenuItems(v ...*MenuItem) *RestaurantUpdateOne {
-	ids := make([]int64, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -1360,14 +1360,14 @@ func (_u *RestaurantUpdateOne) ClearMenuItems() *RestaurantUpdateOne {
 }
 
 // RemoveMenuItemIDs removes the "menu_items" edge to MenuItem entities by IDs.
-func (_u *RestaurantUpdateOne) RemoveMenuItemIDs(ids ...int64) *RestaurantUpdateOne {
+func (_u *RestaurantUpdateOne) RemoveMenuItemIDs(ids ...uuid.UUID) *RestaurantUpdateOne {
 	_u.mutation.RemoveMenuItemIDs(ids...)
 	return _u
 }
 
 // RemoveMenuItems removes "menu_items" edges to MenuItem entities.
 func (_u *RestaurantUpdateOne) RemoveMenuItems(v ...*MenuItem) *RestaurantUpdateOne {
-	ids := make([]int64, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -1651,7 +1651,7 @@ func (_u *RestaurantUpdateOne) sqlSave(ctx context.Context) (_node *Restaurant, 
 			Columns: []string{restaurant.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -1664,7 +1664,7 @@ func (_u *RestaurantUpdateOne) sqlSave(ctx context.Context) (_node *Restaurant, 
 			Columns: []string{restaurant.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -1680,7 +1680,7 @@ func (_u *RestaurantUpdateOne) sqlSave(ctx context.Context) (_node *Restaurant, 
 			Columns: []string{restaurant.MenuItemsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

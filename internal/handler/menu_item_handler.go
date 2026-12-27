@@ -2,8 +2,10 @@ package handler
 
 import (
 	"github.com/Jiruu246/rms/internal/apperr"
+	"github.com/Jiruu246/rms/internal/authz"
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/services"
+	"github.com/Jiruu246/rms/pkg/pagination"
 	"github.com/Jiruu246/rms/pkg/utils"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -27,15 +29,18 @@ func NewMenuItemHandler(service services.MenuItemService) *MenuItemHandler {
 //	@Param			request	body		dto.CreateMenuItemRequest	true	"Menu item details"
 //	@Success		201		{object}	utils.APIResponse[dto.MenuItem]
 //	@Failure		400		{object}	utils.APIResponse[any]
+//	@Failure		404		{object}	utils.APIResponse[any]
 //	@Failure		500		{object}	utils.APIResponse[any]
 //	@Router			/menu-items [post]
 func (h *MenuItemHandler) CreateMenuItem(c *gin.Context) {
+	claims := c.MustGet("claims").(utils.JWTClaims)
+
 	var req dto.CreateMenuItemRequest
 	if err := utils.ParseAndValidateRequest(c, &req); err != nil {
 		utils.WriteBadRequest(c.Writer, err.Error())
 		return
 	}
-	created, err := h.service.Create(c.Request.Context(), &req)
+	created, err := h.service.Create(c.Request.Context(), authz.NewActorFromClaims(claims), &req)
 	if err != nil {
 		apperr.WriteHTTPError(c.Writer, err, "Failed to create menu item")
 		return
@@ -46,19 +51,40 @@ func (h *MenuItemHandler) CreateMenuItem(c *gin.Context) {
 // GetMenuItems handles GET /api/menu-items
 //
 //	@Summary		List menu items
+//	@Description	Cursor-paginated list of menu items for a restaurant the caller owns, newest first by default. Sort format: "field:asc" (supported field: create_time).
 //	@Tags			menu-items
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Success		200	{object}	utils.APIResponse[[]dto.MenuItem]
-//	@Failure		500	{object}	utils.APIResponse[any]
+//	@Param			restaurant_id	query		string	true	"Restaurant ID"	format(uuid)
+//	@Param			limit			query		int		false	"Page size"		default(20)
+//	@Param			cursor			query		string	false	"Opaque pagination cursor"
+//	@Param			sort			query		string	false	"Sort spec, e.g. create_time:asc"
+//	@Success		200				{object}	utils.APIResponse[pagination.PageResponse[dto.MenuItemListItem]]
+//	@Failure		400				{object}	utils.APIResponse[any]
+//	@Failure		404				{object}	utils.APIResponse[any]
+//	@Failure		500				{object}	utils.APIResponse[any]
 //	@Router			/menu-items [get]
 func (h *MenuItemHandler) GetMenuItems(c *gin.Context) {
-	items, err := h.service.GetAll(c.Request.Context())
+	claims := c.MustGet("claims").(utils.JWTClaims)
+
+	restaurantID, err := uuid.Parse(c.Query("restaurant_id"))
+	if err != nil {
+		utils.WriteBadRequest(c.Writer, "Invalid restaurant ID format")
+		return
+	}
+
+	req, err := pagination.ParsePageRequest(c.Query("limit"), c.Query("cursor"), c.Query("sort"))
+	if err != nil {
+		utils.WriteBadRequest(c.Writer, err.Error())
+		return
+	}
+
+	page, err := h.service.List(c.Request.Context(), authz.NewActorFromClaims(claims), restaurantID, req)
 	if err != nil {
 		apperr.WriteHTTPError(c.Writer, err, "Failed to fetch menu items")
 		return
 	}
-	utils.WriteSuccess(c.Writer, items)
+	utils.WriteSuccess(c.Writer, page)
 }
 
 // GetMenuItem handles GET /api/menu-items/{id}
@@ -73,13 +99,15 @@ func (h *MenuItemHandler) GetMenuItems(c *gin.Context) {
 //	@Failure		404	{object}	utils.APIResponse[any]
 //	@Router			/menu-items/{id} [get]
 func (h *MenuItemHandler) GetMenuItem(c *gin.Context) {
+	claims := c.MustGet("claims").(utils.JWTClaims)
+
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
 		utils.WriteBadRequest(c.Writer, "Invalid menu item ID format")
 		return
 	}
-	item, err := h.service.GetByID(c.Request.Context(), id)
+	item, err := h.service.GetByID(c.Request.Context(), authz.NewActorFromClaims(claims), id)
 	if err != nil {
 		apperr.WriteHTTPError(c.Writer, err, "Failed to retrieve menu item")
 		return
@@ -102,6 +130,8 @@ func (h *MenuItemHandler) GetMenuItem(c *gin.Context) {
 //	@Failure		500		{object}	utils.APIResponse[any]
 //	@Router			/menu-items/{id} [patch]
 func (h *MenuItemHandler) UpdateMenuItem(c *gin.Context) {
+	claims := c.MustGet("claims").(utils.JWTClaims)
+
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
@@ -113,7 +143,7 @@ func (h *MenuItemHandler) UpdateMenuItem(c *gin.Context) {
 		utils.WriteBadRequest(c.Writer, err.Error())
 		return
 	}
-	updated, err := h.service.Update(c.Request.Context(), id, &req)
+	updated, err := h.service.Update(c.Request.Context(), authz.NewActorFromClaims(claims), id, &req)
 	if err != nil {
 		apperr.WriteHTTPError(c.Writer, err, "Failed to update menu item")
 		return
@@ -133,13 +163,15 @@ func (h *MenuItemHandler) UpdateMenuItem(c *gin.Context) {
 //	@Failure		500	{object}	utils.APIResponse[any]
 //	@Router			/menu-items/{id} [delete]
 func (h *MenuItemHandler) DeleteMenuItem(c *gin.Context) {
+	claims := c.MustGet("claims").(utils.JWTClaims)
+
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
 		utils.WriteBadRequest(c.Writer, "Invalid menu item ID format")
 		return
 	}
-	if err := h.service.Delete(c.Request.Context(), id); err != nil {
+	if err := h.service.Delete(c.Request.Context(), authz.NewActorFromClaims(claims), id); err != nil {
 		apperr.WriteHTTPError(c.Writer, err, "Failed to delete menu item")
 		return
 	}

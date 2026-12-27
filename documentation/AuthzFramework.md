@@ -38,10 +38,6 @@ Concretely:
 
 ## Applying to a resource (per entity)
 
-Category (`internal/services/category_service.go`) is the first entity
-fully wired up — use it as the reference implementation. For each
-remaining resource (menu item, modifier, order, ...):
-
 1. Declare its `Action` constants next to its service, e.g.
    ```go
    const (

@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"path"
 	"testing"
 
 	"github.com/Jiruu246/rms/internal/dto"
+	"github.com/Jiruu246/rms/internal/ent"
+	"github.com/Jiruu246/rms/pkg/pagination"
 	"github.com/Jiruu246/rms/pkg/utils"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/suite"
@@ -21,235 +22,200 @@ type MenuItemTestSuite struct {
 	IntegrationTestSuite
 }
 
-func (s *MenuItemTestSuite) SetupTest() {
-	count := 0
-	fmt.Printf("%d", count)
-}
-
 func TestMenuItemTestSuite(t *testing.T) {
 	suite.Run(t, new(MenuItemTestSuite))
 }
 
-func (s *MenuItemTestSuite) TestCreateMenuItem() {
+// request calls the API as userID. A string body is sent as raw JSON.
+func (s *MenuItemTestSuite) request(userID uuid.UUID, method, url string, body any) *httptest.ResponseRecorder {
+	var payload []byte
+	switch b := body.(type) {
+	case nil:
+	case string:
+		payload = []byte(b)
+	default:
+		var err error
+		payload, err = json.Marshal(b)
+		s.Require().NoError(err)
+	}
+
+	req := httptest.NewRequest(method, url, bytes.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.CreateServerWithMiddleware(middlewareForUser(userID)).Engine().ServeHTTP(w, req)
+	return w
+}
+
+func decodeData[T any](s *MenuItemTestSuite, w *httptest.ResponseRecorder) T {
+	var response utils.APIResponse[T]
+	s.Require().NoError(json.Unmarshal(w.Body.Bytes(), &response), w.Body.String())
+	return response.Data
+}
+
+func menuItemURL(id uuid.UUID) string {
+	return menuItemAPIBase + "/" + id.String()
+}
+
+func (s *MenuItemTestSuite) setupRestaurant() *ent.Restaurant {
 	restaurant, err := SetupRestaurant(s.client, s.T().Context())
 	s.Require().NoError(err)
+	return restaurant
+}
 
-	tests := []struct {
-		testName       string
-		body           any
-		expectedStatus int
-		validate       func(*httptest.ResponseRecorder)
-	}{
-		{
-			testName: "CreateMenuItem",
-			body: dto.CreateMenuItemRequest{
-				Name:         "Test Menu Item",
-				Description:  "A test menu item description",
-				Price:        9.99,
-				RestaurantID: restaurant.ID,
-			},
-			expectedStatus: http.StatusCreated,
-			validate: func(w *httptest.ResponseRecorder) {
-				var response utils.APIResponse[dto.MenuItem]
-				err := json.Unmarshal(w.Body.Bytes(), &response)
-				s.Require().NoError(err)
-				s.Equal("Test Menu Item", response.Data.Name)
-				s.Equal("A test menu item description", response.Data.Description)
-				s.Equal(9.99, response.Data.Price)
-				s.Equal(restaurant.ID, response.Data.RestaurantID)
-			},
-		},
-	}
+func (s *MenuItemTestSuite) setupMenuItem(restaurant *ent.Restaurant) *ent.MenuItem {
+	item, err := CreateMenuItemForRestaurant(s.client, s.T().Context(), restaurant)
+	s.Require().NoError(err)
+	return item
+}
 
-	for _, tt := range tests {
-		s.Run(tt.testName, func() {
-			var body []byte
-			var err error
-			if tt.body != nil {
-				body, err = json.Marshal(tt.body)
-				s.Require().NoError(err)
-			}
+func (s *MenuItemTestSuite) setupCategory(restaurant *ent.Restaurant) *ent.Category {
+	category, err := s.client.Category.Create().
+		SetName("Drinks").
+		SetRestaurant(restaurant).
+		Save(s.T().Context())
+	s.Require().NoError(err)
+	return category
+}
 
-			req := httptest.NewRequest(http.MethodPost, menuItemAPIBase, bytes.NewBuffer(body))
-			req.Header.Set("Content-Type", "application/json")
-			w := httptest.NewRecorder()
+func (s *MenuItemTestSuite) TestCreateMenuItem() {
+	restaurant := s.setupRestaurant()
+	body := fmt.Sprintf(`{"name": "Flat white", "description": "Double shot", "price": 9.99, "is_available": true, "restaurant_id": %q}`, restaurant.ID)
 
-			server := s.CreateServer()
-			server.Engine().ServeHTTP(w, req)
-			s.Equal(tt.expectedStatus, w.Code)
+	s.Run("Success", func() {
+		w := s.request(restaurant.OwnerID, http.MethodPost, menuItemAPIBase, body)
 
-			tt.validate(w)
-		})
-	}
+		s.Require().Equal(http.StatusCreated, w.Code, w.Body.String())
+		created := decodeData[dto.MenuItem](s, w)
+		s.Equal("Flat white", created.Name)
+		s.Equal("Double shot", created.Description)
+		s.Equal(9.99, created.Price)
+		s.True(created.IsAvailable)
+		s.Equal(restaurant.ID, created.RestaurantID)
+	})
+
+	s.Run("OtherOwnersRestaurant_NotFound", func() {
+		w := s.request(s.setupRestaurant().OwnerID, http.MethodPost, menuItemAPIBase, body)
+		s.Equal(http.StatusNotFound, w.Code)
+	})
 }
 
 func (s *MenuItemTestSuite) TestGetMenuItem() {
-	initialMenuItem, err := CreateMenuItem(s.client, s.T().Context())
+	restaurant := s.setupRestaurant()
+	item := s.setupMenuItem(restaurant)
+
+	s.Run("Success", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, menuItemURL(item.ID), nil)
+
+		s.Require().Equal(http.StatusOK, w.Code)
+		got := decodeData[dto.MenuItem](s, w)
+		s.Equal(item.ID, got.ID)
+		s.Equal(item.Name, got.Name)
+		s.Equal(item.Description, got.Description)
+		s.Equal(item.Price, got.Price)
+	})
+
+	s.Run("Unknown_NotFound", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, menuItemURL(uuid.New()), nil)
+		s.Equal(http.StatusNotFound, w.Code)
+	})
+
+	s.Run("InvalidID_BadRequest", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, menuItemAPIBase+"/invalid-id", nil)
+		s.Equal(http.StatusBadRequest, w.Code)
+	})
+
+	s.Run("OtherOwner_NotFound", func() {
+		w := s.request(s.setupRestaurant().OwnerID, http.MethodGet, menuItemURL(item.ID), nil)
+		s.Equal(http.StatusNotFound, w.Code)
+	})
+}
+
+func (s *MenuItemTestSuite) TestListMenuItems() {
+	restaurant := s.setupRestaurant()
+	category := s.setupCategory(restaurant)
+	first := s.setupMenuItem(restaurant)
+	second := s.setupMenuItem(restaurant)
+	third, err := s.setupMenuItem(restaurant).Update().SetCategory(category).Save(s.T().Context())
 	s.Require().NoError(err)
-	_, err = initialMenuItem.Update().
-		SetName("Initial Menu Item").
-		SetDescription("Initial Description").
-		SetPrice(19.99).
-		Save(s.T().Context())
-	s.Require().NoError(err)
+	otherRestaurant := s.setupRestaurant()
+	s.setupMenuItem(otherRestaurant)
 
-	_, err = CreateMenuItem(s.client, s.T().Context())
-	s.Require().NoError(err)
+	listURL := menuItemAPIBase + "?limit=2&restaurant_id=" + restaurant.ID.String()
 
-	tests := []struct {
-		testName string
-		url      string
-		expected int
-		validate func(*httptest.ResponseRecorder)
-	}{
-		{
-			testName: "GetMenuItemByID_NotFound",
-			url:      path.Join(menuItemAPIBase, uuid.NewString()),
-			expected: http.StatusNotFound,
-			validate: func(w *httptest.ResponseRecorder) {},
-		},
-		{
-			testName: "GetMenuItemByID_InvalidID",
-			url:      path.Join(menuItemAPIBase, "invalid-id"),
-			expected: http.StatusBadRequest,
-			validate: func(w *httptest.ResponseRecorder) {},
-		},
-		{
-			testName: "GetMenuItemByID_Success",
-			url:      path.Join(menuItemAPIBase, initialMenuItem.ID.String()),
-			expected: http.StatusOK,
-			validate: func(w *httptest.ResponseRecorder) {
-				var response utils.APIResponse[dto.MenuItem]
-				err := json.Unmarshal(w.Body.Bytes(), &response)
-				s.Require().NoError(err)
-				s.Equal(initialMenuItem.ID, response.Data.ID)
-				s.Equal("Initial Menu Item", response.Data.Name)
-				s.Equal("Initial Description", response.Data.Description)
-				s.Equal(19.99, response.Data.Price)
-			},
-		},
-		{
-			testName: "GetAllMenuItems",
-			url:      menuItemAPIBase,
-			expected: http.StatusOK,
-			validate: func(w *httptest.ResponseRecorder) {
-				var response utils.APIResponse[[]dto.MenuItem]
-				err := json.Unmarshal(w.Body.Bytes(), &response)
-				s.Require().NoError(err)
-				s.True(response.Success)
-				s.True(len(response.Data) >= 2)
-			},
-		},
-	}
+	s.Run("PagesNewestFirstWithinRestaurant", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, listURL, nil)
+		s.Require().Equal(http.StatusOK, w.Code, w.Body.String())
+		page1 := decodeData[pagination.PageResponse[dto.MenuItemListItem]](s, w)
+		s.Require().Len(page1.Data, 2)
+		s.Equal([]uuid.UUID{third.ID, second.ID}, []uuid.UUID{page1.Data[0].ID, page1.Data[1].ID})
+		s.Equal(&dto.MenuItemCategory{ID: category.ID, Name: "Drinks"}, page1.Data[0].Category)
+		s.Nil(page1.Data[1].Category)
+		s.True(page1.HasMore)
 
-	for _, tt := range tests {
-		s.Run(tt.testName, func() {
-			req := httptest.NewRequest(http.MethodGet, tt.url, nil)
-			req.Header.Set("Content-Type", "application/json")
-			w := httptest.NewRecorder()
+		w = s.request(restaurant.OwnerID, http.MethodGet, listURL+"&cursor="+page1.NextCursor, nil)
+		s.Require().Equal(http.StatusOK, w.Code, w.Body.String())
+		page2 := decodeData[pagination.PageResponse[dto.MenuItemListItem]](s, w)
+		s.Require().Len(page2.Data, 1)
+		s.Equal(first.ID, page2.Data[0].ID)
+		s.False(page2.HasMore)
+	})
 
-			server := s.CreateServer()
-			server.Engine().ServeHTTP(w, req)
-			s.Equal(tt.expected, w.Code)
+	s.Run("EmptyRestaurant_ReturnsEmptyArray", func() {
+		empty := s.setupRestaurant()
+		w := s.request(empty.OwnerID, http.MethodGet, menuItemAPIBase+"?restaurant_id="+empty.ID.String(), nil)
+		s.Equal(http.StatusOK, w.Code)
+		s.Contains(w.Body.String(), `"data":[]`)
+	})
 
-			tt.validate(w)
-		})
-	}
+	s.Run("MissingRestaurantID_BadRequest", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, menuItemAPIBase, nil)
+		s.Equal(http.StatusBadRequest, w.Code)
+	})
+
+	s.Run("OtherRestaurant_NotFound", func() {
+		w := s.request(otherRestaurant.OwnerID, http.MethodGet, listURL, nil)
+		s.Equal(http.StatusNotFound, w.Code)
+	})
 }
 
 func (s *MenuItemTestSuite) TestUpdateMenuItem() {
-	initialMenuItem, err := CreateMenuItem(s.client, s.T().Context())
-	s.Require().NoError(err)
+	restaurant := s.setupRestaurant()
+	item := s.setupMenuItem(restaurant)
 
-	_, err = initialMenuItem.Update().
-		SetName("Initial Menu Item").
-		SetDescription("Initial Description").
-		SetPrice(19.99).
-		Save(s.T().Context())
-	s.Require().NoError(err)
+	s.Run("Partial", func() {
+		w := s.request(restaurant.OwnerID, http.MethodPatch, menuItemURL(item.ID), `{"name": "Updated", "price": 29.99}`)
 
-	_, err = CreateMenuItem(s.client, s.T().Context())
-	s.Require().NoError(err)
+		s.Require().Equal(http.StatusOK, w.Code, w.Body.String())
+		updated := decodeData[dto.MenuItem](s, w)
+		s.Equal("Updated", updated.Name)
+		s.Equal(29.99, updated.Price)
+		s.Equal(item.Description, updated.Description)
+	})
 
-	tests := []struct {
-		testName string
-		url      string
-		body     any
-		expected int
-		validate func(*httptest.ResponseRecorder)
-	}{
-		{
-			testName: "UpdateMenuItem_Partial",
-			url:      path.Join(menuItemAPIBase, initialMenuItem.ID.String()),
-			body: dto.UpdateMenuItemRequest{
-				Name:        ptr("Updated Menu Item"),
-				Description: ptr("Updated description"),
-				Price:       ptrFloat(29.99),
-			},
-			expected: http.StatusOK,
-			validate: func(w *httptest.ResponseRecorder) {
-				var updatedMenuItem utils.APIResponse[dto.MenuItem]
-				err := json.Unmarshal(w.Body.Bytes(), &updatedMenuItem)
-				s.Require().NoError(err)
-				s.Equal(initialMenuItem.ID, updatedMenuItem.Data.ID)
-				s.Equal("Updated Menu Item", updatedMenuItem.Data.Name)
-				s.Equal("Updated description", updatedMenuItem.Data.Description)
-				s.Equal(29.99, updatedMenuItem.Data.Price)
-			},
-		},
-	}
+	s.Run("OtherOwner_NotFoundAndUnchanged", func() {
+		w := s.request(s.setupRestaurant().OwnerID, http.MethodPatch, menuItemURL(item.ID), `{"name": "Hijacked"}`)
+		s.Equal(http.StatusNotFound, w.Code)
 
-	for _, tt := range tests {
-		s.Run(tt.testName, func() {
-			var body []byte
-			var err error
-			if tt.body != nil {
-				body, err = json.Marshal(tt.body)
-				s.Require().NoError(err)
-			}
-
-			req := httptest.NewRequest(http.MethodPatch, tt.url, bytes.NewBuffer(body))
-			req.Header.Set("Content-Type", "application/json")
-			w := httptest.NewRecorder()
-
-			server := s.CreateServer()
-			server.Engine().ServeHTTP(w, req)
-			s.Equal(tt.expected, w.Code)
-
-			tt.validate(w)
-		})
-	}
+		stored, err := s.client.MenuItem.Get(s.T().Context(), item.ID)
+		s.Require().NoError(err)
+		s.Equal("Updated", stored.Name)
+	})
 }
 
 func (s *MenuItemTestSuite) TestDeleteMenuItem() {
-	initialMenuItem, err := CreateMenuItem(s.client, s.T().Context())
-	s.Require().NoError(err)
+	restaurant := s.setupRestaurant()
+	item := s.setupMenuItem(restaurant)
 
-	tests := []struct {
-		testName string
-		url      string
-		expected int
-	}{
-		{
-			testName: "DeleteMenuItem",
-			url:      path.Join(menuItemAPIBase, initialMenuItem.ID.String()),
-			expected: http.StatusNoContent,
-		},
-	}
+	s.Run("OtherOwner_NotFound", func() {
+		w := s.request(s.setupRestaurant().OwnerID, http.MethodDelete, menuItemURL(item.ID), nil)
+		s.Equal(http.StatusNotFound, w.Code)
+	})
 
-	for _, tt := range tests {
-		s.Run(tt.testName, func() {
-			req := httptest.NewRequest(http.MethodDelete, tt.url, nil)
-			req.Header.Set("Content-Type", "application/json")
-			w := httptest.NewRecorder()
+	s.Run("Success", func() {
+		w := s.request(restaurant.OwnerID, http.MethodDelete, menuItemURL(item.ID), nil)
+		s.Equal(http.StatusNoContent, w.Code)
 
-			server := s.CreateServer()
-			server.Engine().ServeHTTP(w, req)
-			s.Equal(tt.expected, w.Code)
-		})
-	}
-}
-
-func ptrFloat(f float64) *float64 {
-	return &f
+		w = s.request(restaurant.OwnerID, http.MethodGet, menuItemURL(item.ID), nil)
+		s.Equal(http.StatusNotFound, w.Code)
+	})
 }

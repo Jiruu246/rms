@@ -33,13 +33,15 @@ type MenuItem struct {
 	Modifiers    []Modifier `json:"modifiers,omitempty"`
 }
 
-// type MenuItemQueryParams struct {
-// 	RestaurantID string
-// 	CategoryID   string
-// 	IsAvailable  string
-// 	Search       string
-// 	SortBy       string
-// 	Order        string
-// 	Page         string
-// 	Limit        string
-// }
+type MenuItemListItem struct {
+	ID          uuid.UUID         `json:"id"`
+	Name        string            `json:"name"`
+	Price       float64           `json:"price"`
+	IsAvailable bool              `json:"is_available"`
+	Category    *MenuItemCategory `json:"category" extensions:"x-nullable"`
+}
+
+type MenuItemCategory struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}

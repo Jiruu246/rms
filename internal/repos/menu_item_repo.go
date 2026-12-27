@@ -85,7 +85,7 @@ func (r *menuItemRepository) Create(ctx context.Context, req *dto.CreateMenuItem
 	create := r.client.MenuItem.Create().
 		SetName(req.Name).
 		SetDescription(req.Description).
-		SetPrice(req.Price).
+		SetPrice(*req.Price).
 		SetIsAvailable(req.IsAvailable).
 		SetRestaurantID(req.RestaurantID).
 		SetNillableCategoryID(req.CategoryID)
@@ -256,6 +256,9 @@ func (r *menuItemRepository) Delete(ctx context.Context, restaurantID uuid.UUID,
 	if err != nil {
 		if ent.IsNotFound(err) {
 			return apperr.NotFound("menu item %s", id)
+		}
+		if ent.IsConstraintError(err) {
+			return apperr.Conflict("This item is part of existing orders and can't be deleted. Mark it as unavailable instead.")
 		}
 		return fmt.Errorf("failed to delete menu item: %w", err)
 	}

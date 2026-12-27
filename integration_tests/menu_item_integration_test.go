@@ -218,6 +218,60 @@ func (s *MenuItemTestSuite) TestDeleteMenuItem() {
 		w = s.request(restaurant.OwnerID, http.MethodGet, menuItemURL(item.ID), nil)
 		s.Equal(http.StatusNotFound, w.Code)
 	})
+
+	s.Run("AlreadyOrdered_Conflict", func() {
+		ordered := s.setupMenuItem(restaurant)
+		order, err := SetupOrder(s.client, s.T().Context())
+		s.Require().NoError(err)
+		_, err = s.client.OrderItem.Create().
+			SetOrder(order).
+			SetMenuItem(ordered).
+			SetQuantity(1).
+			SetItemName(ordered.Name).
+			SetItemPrice(ordered.Price).
+			Save(s.T().Context())
+		s.Require().NoError(err)
+
+		w := s.request(restaurant.OwnerID, http.MethodDelete, menuItemURL(ordered.ID), nil)
+		s.Equal(http.StatusConflict, w.Code)
+	})
+}
+
+func (s *MenuItemTestSuite) TestMenuItemValidation() {
+	restaurant := s.setupRestaurant()
+	item := s.setupMenuItem(restaurant)
+
+	createCases := map[string]struct {
+		fields   string
+		expected int
+	}{
+		"FreeItem":      {`"name": "Tap water", "price": 0`, http.StatusCreated},
+		"MissingPrice":  {`"name": "Tap water"`, http.StatusBadRequest},
+		"NegativePrice": {`"name": "Tap water", "price": -1`, http.StatusBadRequest},
+		"EmptyName":     {`"name": "", "price": 1`, http.StatusBadRequest},
+	}
+	for name, tt := range createCases {
+		s.Run("Create_"+name, func() {
+			body := fmt.Sprintf(`{%s, "restaurant_id": %q}`, tt.fields, restaurant.ID)
+			w := s.request(restaurant.OwnerID, http.MethodPost, menuItemAPIBase, body)
+			s.Equal(tt.expected, w.Code, w.Body.String())
+		})
+	}
+
+	updateCases := map[string]struct {
+		body     string
+		expected int
+	}{
+		"FreeItem":      {`{"price": 0}`, http.StatusOK},
+		"NegativePrice": {`{"price": -1}`, http.StatusBadRequest},
+		"EmptyName":     {`{"name": ""}`, http.StatusBadRequest},
+	}
+	for name, tt := range updateCases {
+		s.Run("Update_"+name, func() {
+			w := s.request(restaurant.OwnerID, http.MethodPatch, menuItemURL(item.ID), tt.body)
+			s.Equal(tt.expected, w.Code, w.Body.String())
+		})
+	}
 }
 
 func (s *MenuItemTestSuite) TestMenuItemCategory() {

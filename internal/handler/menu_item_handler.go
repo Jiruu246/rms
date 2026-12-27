@@ -160,6 +160,7 @@ func (h *MenuItemHandler) UpdateMenuItem(c *gin.Context) {
 //	@Success		204	"No Content"
 //	@Failure		400	{object}	utils.APIResponse[any]
 //	@Failure		404	{object}	utils.APIResponse[any]
+//	@Failure		409	{object}	utils.APIResponse[any]
 //	@Failure		500	{object}	utils.APIResponse[any]
 //	@Router			/menu-items/{id} [delete]
 func (h *MenuItemHandler) DeleteMenuItem(c *gin.Context) {

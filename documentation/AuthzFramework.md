@@ -30,21 +30,16 @@ Concretely:
 |------|------|---------|
 | `actor.go` | `Actor{UserID, Role}` | The authenticated caller. Built via `NewActorFromClaims(utils.JWTClaims)`. Carries no DB state. |
 | `actor.go` | `WithActor` / `ActorFromContext` | Optional context plumbing, for when a plain `context.Context` needs to carry the actor deeper than a function argument. |
-| `resource.go` | `Resource{Type, ID, RestaurantID, OwnerUserID, Attributes}` | Describes *what* is being acted on. `RestaurantID` is the tenant boundary — every entity in this system hangs off a restaurant (see root `CLAUDE.md`). `Attributes` is an escape hatch for policy rules that need something beyond ownership/restaurant. |
-| `action.go` | `Action` (string) | Names the operation, `"resource:verb"` (e.g. `"menu_item:update"`). Constants are declared per-resource, next to that resource's service — not in this package. |
+| `resource.go` | `Resource{Type, ID, RestaurantID, OwnerUserID, Attributes}` | Describes *what* is being acted on. `Type` is a `ResourceType` constant. `RestaurantID` is the tenant boundary — every entity in this system hangs off a restaurant (see root `CLAUDE.md`). `Attributes` is an escape hatch for policy rules that need something beyond ownership/restaurant. |
+| `action.go` | `Action`: `ActionRead`, `ActionWrite` | What the actor wants to do. `ActionWrite` covers create, update and delete. |
 | `decision.go` | `Decision{Reason, Mode}`, `AccessMode` | What was decided and why, for audit logging. `nil` error from `Authorize` = allowed; a denied decision fails with `apperr.ErrForbidden` (see `documentation/ErrorHandlingFramework.md`) — this package defines no sentinels of its own. |
 | `authorizer.go` | `Authorizer` interface, `Request{Actor, Action, Resource}` | The single method services call: `Authorize(ctx, Request) (Decision, error)`. |
 | `policy.go` | `PolicyAuthorizer` | Default `Authorizer` impl: admin role bypasses everything; otherwise `Resource.OwnerUserID == Actor.UserID` or deny (returns `apperr.ErrForbidden`). |
 
 ## Applying to a resource (per entity)
 
-1. Declare its `Action` constants next to its service, e.g.
-   ```go
-   const (
-       ActionUpdateRestaurant authz.Action = "restaurant:update"
-       ActionDeleteRestaurant authz.Action = "restaurant:delete"
-   )
-   ```
+1. Add a `ResourceType` constant for it in `internal/authz/resource.go`. Use the
+   shared `authz.ActionRead` and `authz.ActionWrite` for actions.
 2. Make sure the entity's schema carries a denormalized `restaurant_id`
    column + edge straight to `Restaurant` — even for resources nested more
    than one level deep (e.g. `ModifierOption` under `Modifier`, `OrderItem`

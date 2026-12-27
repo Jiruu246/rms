@@ -12,13 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const (
-	ActionCreateMenuItem authz.Action = "menu_item:create"
-	ActionReadMenuItem   authz.Action = "menu_item:read"
-	ActionUpdateMenuItem authz.Action = "menu_item:update"
-	ActionDeleteMenuItem authz.Action = "menu_item:delete"
-)
-
 type MenuItemService interface {
 	Create(ctx context.Context, actor authz.Actor, req *dto.CreateMenuItemRequest) (*dto.MenuItem, error)
 	List(ctx context.Context, actor authz.Actor, restaurantID uuid.UUID, req pagination.PageRequest) (*pagination.PageResponse[*dto.MenuItemListItem], error)
@@ -46,7 +39,7 @@ func NewMenuItemService(repo repos.MenuItemRepository, categoryRepo repos.Catego
 // Create requires the actor to own the target restaurant, since the item does
 // not exist yet and so has no resource of its own to check.
 func (s *menuItemService) Create(ctx context.Context, actor authz.Actor, req *dto.CreateMenuItemRequest) (*dto.MenuItem, error) {
-	if err := s.restaurantService.AuthorizeOwnership(ctx, actor, ActionCreateMenuItem, req.RestaurantID); err != nil {
+	if err := s.restaurantService.AuthorizeOwnership(ctx, actor, authz.ActionWrite, req.RestaurantID); err != nil {
 		return nil, err
 	}
 
@@ -70,7 +63,7 @@ func (s *menuItemService) validateCategoryOwner(ctx context.Context, restaurantI
 }
 
 func (s *menuItemService) List(ctx context.Context, actor authz.Actor, restaurantID uuid.UUID, req pagination.PageRequest) (*pagination.PageResponse[*dto.MenuItemListItem], error) {
-	if err := s.restaurantService.AuthorizeOwnership(ctx, actor, ActionReadMenuItem, restaurantID); err != nil {
+	if err := s.restaurantService.AuthorizeOwnership(ctx, actor, authz.ActionRead, restaurantID); err != nil {
 		return nil, err
 	}
 
@@ -78,7 +71,7 @@ func (s *menuItemService) List(ctx context.Context, actor authz.Actor, restauran
 }
 
 func (s *menuItemService) GetByID(ctx context.Context, actor authz.Actor, id uuid.UUID) (*dto.MenuItem, error) {
-	resource, err := s.authorize(ctx, actor, ActionReadMenuItem, id)
+	resource, err := s.authorize(ctx, actor, authz.ActionRead, id)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +80,7 @@ func (s *menuItemService) GetByID(ctx context.Context, actor authz.Actor, id uui
 }
 
 func (s *menuItemService) Update(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error) {
-	resource, err := s.authorize(ctx, actor, ActionUpdateMenuItem, id)
+	resource, err := s.authorize(ctx, actor, authz.ActionWrite, id)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +93,7 @@ func (s *menuItemService) Update(ctx context.Context, actor authz.Actor, id uuid
 }
 
 func (s *menuItemService) Delete(ctx context.Context, actor authz.Actor, id uuid.UUID) error {
-	resource, err := s.authorize(ctx, actor, ActionDeleteMenuItem, id)
+	resource, err := s.authorize(ctx, actor, authz.ActionWrite, id)
 	if err != nil {
 		return err
 	}

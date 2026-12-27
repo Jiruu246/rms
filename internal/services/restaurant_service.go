@@ -10,12 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const (
-	ActionReadRestaurant   authz.Action = "restaurant:read"
-	ActionUpdateRestaurant authz.Action = "restaurant:update"
-	ActionDeleteRestaurant authz.Action = "restaurant:delete"
-)
-
 // restaurantImageSlotPurposes declares which upload purpose each restaurant
 // image slot accepts. The shared flow lives in media_slots.go.
 var restaurantImageSlotPurposes = map[dto.RestaurantImageSlot]mediaupload.Purpose{
@@ -52,7 +46,7 @@ func NewRestaurantService(transactor repos.Transactor, repo repos.RestaurantRepo
 		media:    mediaService,
 		purposes: restaurantImageSlotPurposes,
 		authorize: func(ctx context.Context, actor authz.Actor, id uuid.UUID) error {
-			return s.AuthorizeOwnership(ctx, actor, ActionUpdateRestaurant, id)
+			return s.AuthorizeOwnership(ctx, actor, authz.ActionWrite, id)
 		},
 		swap:   repo.SwapImage,
 		reload: repo.GetByID,
@@ -65,7 +59,7 @@ func (s *restaurantService) Create(ctx context.Context, data *dto.CreateRestaura
 }
 
 func (s *restaurantService) GetByID(ctx context.Context, actor authz.Actor, id uuid.UUID) (*dto.Restaurant, error) {
-	if err := s.AuthorizeOwnership(ctx, actor, ActionReadRestaurant, id); err != nil {
+	if err := s.AuthorizeOwnership(ctx, actor, authz.ActionRead, id); err != nil {
 		return nil, err
 	}
 	return s.restaurantRepo.GetByID(ctx, id)
@@ -76,7 +70,7 @@ func (s *restaurantService) GetAll(ctx context.Context, actor authz.Actor) ([]*d
 }
 
 func (s *restaurantService) Update(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.UpdateRestaurantRequest) (*dto.Restaurant, error) {
-	if err := s.AuthorizeOwnership(ctx, actor, ActionUpdateRestaurant, id); err != nil {
+	if err := s.AuthorizeOwnership(ctx, actor, authz.ActionWrite, id); err != nil {
 		return nil, err
 	}
 
@@ -97,7 +91,7 @@ func (s *restaurantService) ClearImage(ctx context.Context, actor authz.Actor, i
 
 // TODO: Need to think about resource cleaning when deleting a restaurant
 // func (s *restaurantService) Delete(ctx context.Context, actor authz.Actor, id uuid.UUID) error {
-// 	if err := s.AuthorizeOwnership(ctx, actor, ActionDeleteRestaurant, id); err != nil {
+// 	if err := s.AuthorizeOwnership(ctx, actor, authz.ActionWrite, id); err != nil {
 // 		return err
 // 	}
 // 	return s.restaurantRepo.Delete(ctx, id)

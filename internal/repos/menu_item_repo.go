@@ -281,7 +281,7 @@ func (r *menuItemRepository) GetAuthorizationResource(ctx context.Context, id uu
 	}
 
 	return authz.Resource{
-		Type:         "menu_item",
+		Type:         authz.ResourceMenuItem,
 		ID:           id,
 		RestaurantID: rest.ID,
 		OwnerUserID:  rest.OwnerID,

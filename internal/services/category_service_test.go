@@ -155,7 +155,7 @@ func TestCategoryService_Create(t *testing.T) {
 				RestaurantID: restaurantID,
 			},
 			mockSetup: func(mockRepo *MockCategoryRepository, mockRestaurantService *MockRestaurantService, req *dto.CreateCategoryRequest) {
-				mockRestaurantService.On("AuthorizeOwnership", mock.Anything, adminActor, ActionCreateCategory, restaurantID).
+				mockRestaurantService.On("AuthorizeOwnership", mock.Anything, adminActor, authz.ActionWrite, restaurantID).
 					Return(nil)
 				expectedCategory := &dto.Category{
 					Name:         "Test Category",
@@ -177,7 +177,7 @@ func TestCategoryService_Create(t *testing.T) {
 				RestaurantID: restaurantID,
 			},
 			mockSetup: func(mockRepo *MockCategoryRepository, mockRestaurantService *MockRestaurantService, req *dto.CreateCategoryRequest) {
-				mockRestaurantService.On("AuthorizeOwnership", mock.Anything, adminActor, ActionCreateCategory, restaurantID).
+				mockRestaurantService.On("AuthorizeOwnership", mock.Anything, adminActor, authz.ActionWrite, restaurantID).
 					Return(nil)
 				mockRepo.On("Create", mock.Anything, req).Return(nil, errors.New("database error"))
 			},
@@ -228,7 +228,7 @@ func TestCategoryService_GetByID(t *testing.T) {
 			id:   testId,
 			mockSetup: func(mockRepo *MockCategoryRepository) {
 				mockRepo.On("GetAuthorizationResource", mock.Anything, testId).
-					Return(authz.Resource{Type: "category", ID: testId, RestaurantID: restaurantID}, nil)
+					Return(authz.Resource{Type: authz.ResourceCategory, ID: testId, RestaurantID: restaurantID}, nil)
 				expectedCategory := &dto.Category{
 					ID: testId,
 				}
@@ -241,7 +241,7 @@ func TestCategoryService_GetByID(t *testing.T) {
 			id:   testId,
 			mockSetup: func(mockRepo *MockCategoryRepository) {
 				mockRepo.On("GetAuthorizationResource", mock.Anything, testId).
-					Return(authz.Resource{Type: "category", ID: testId, RestaurantID: restaurantID}, nil)
+					Return(authz.Resource{Type: authz.ResourceCategory, ID: testId, RestaurantID: restaurantID}, nil)
 				mockRepo.On("GetByID", mock.Anything, restaurantID, testId).Return(nil, errors.New("category not found"))
 			},
 			expectedError: "category not found",
@@ -297,7 +297,7 @@ func TestCategoryService_Update(t *testing.T) {
 			},
 			mockSetup: func(mockRepo *MockCategoryRepository, req *dto.UpdateCategoryRequest) {
 				mockRepo.On("GetAuthorizationResource", mock.Anything, id).
-					Return(authz.Resource{Type: "category", ID: id, RestaurantID: restaurantID}, nil)
+					Return(authz.Resource{Type: authz.ResourceCategory, ID: id, RestaurantID: restaurantID}, nil)
 				mockRepo.On("Update", mock.Anything, restaurantID, id, req).Return(&dto.Category{
 					ID:           id,
 					Name:         name_new,
@@ -316,7 +316,7 @@ func TestCategoryService_Update(t *testing.T) {
 			},
 			mockSetup: func(mockRepo *MockCategoryRepository, req *dto.UpdateCategoryRequest) {
 				mockRepo.On("GetAuthorizationResource", mock.Anything, id).
-					Return(authz.Resource{Type: "category", ID: id, RestaurantID: restaurantID}, nil)
+					Return(authz.Resource{Type: authz.ResourceCategory, ID: id, RestaurantID: restaurantID}, nil)
 				mockRepo.On("Update", mock.Anything, restaurantID, id, req).Return(&dto.Category{
 					ID:           id,
 					Name:         name_new,
@@ -367,7 +367,7 @@ func TestCategoryService_Delete(t *testing.T) {
 			id:   id,
 			mockSetup: func(mockRepo *MockCategoryRepository) {
 				mockRepo.On("GetAuthorizationResource", mock.Anything, id).
-					Return(authz.Resource{Type: "category", ID: id, RestaurantID: restaurantID}, nil)
+					Return(authz.Resource{Type: authz.ResourceCategory, ID: id, RestaurantID: restaurantID}, nil)
 				mockRepo.On("Delete", mock.Anything, restaurantID, id).Return(nil)
 			},
 			expectedError: "",
@@ -377,7 +377,7 @@ func TestCategoryService_Delete(t *testing.T) {
 			id:   id,
 			mockSetup: func(mockRepo *MockCategoryRepository) {
 				mockRepo.On("GetAuthorizationResource", mock.Anything, id).
-					Return(authz.Resource{Type: "category", ID: id, RestaurantID: restaurantID}, nil)
+					Return(authz.Resource{Type: authz.ResourceCategory, ID: id, RestaurantID: restaurantID}, nil)
 				mockRepo.On("Delete", mock.Anything, restaurantID, id).Return(errors.New("database error"))
 			},
 			expectedError: "database error",
@@ -417,7 +417,7 @@ func TestCategoryService_List(t *testing.T) {
 		{
 			name: "successful retrieval with categories",
 			mockSetup: func(mockRepo *MockCategoryRepository, mockRestaurantService *MockRestaurantService) {
-				mockRestaurantService.On("AuthorizeOwnership", mock.Anything, adminActor, ActionReadCategory, restaurantID).
+				mockRestaurantService.On("AuthorizeOwnership", mock.Anything, adminActor, authz.ActionRead, restaurantID).
 					Return(nil)
 				page := &pagination.PageResponse[*dto.CategoryListItem]{
 					Data: []*dto.CategoryListItem{
@@ -433,7 +433,7 @@ func TestCategoryService_List(t *testing.T) {
 		{
 			name: "successful retrieval with empty result",
 			mockSetup: func(mockRepo *MockCategoryRepository, mockRestaurantService *MockRestaurantService) {
-				mockRestaurantService.On("AuthorizeOwnership", mock.Anything, adminActor, ActionReadCategory, restaurantID).
+				mockRestaurantService.On("AuthorizeOwnership", mock.Anything, adminActor, authz.ActionRead, restaurantID).
 					Return(nil)
 				page := &pagination.PageResponse[*dto.CategoryListItem]{Data: []*dto.CategoryListItem{}}
 				mockRepo.On("List", mock.Anything, restaurantID, req).Return(page, nil)
@@ -444,7 +444,7 @@ func TestCategoryService_List(t *testing.T) {
 		{
 			name: "repository error",
 			mockSetup: func(mockRepo *MockCategoryRepository, mockRestaurantService *MockRestaurantService) {
-				mockRestaurantService.On("AuthorizeOwnership", mock.Anything, adminActor, ActionReadCategory, restaurantID).
+				mockRestaurantService.On("AuthorizeOwnership", mock.Anything, adminActor, authz.ActionRead, restaurantID).
 					Return(nil)
 				mockRepo.On("List", mock.Anything, restaurantID, req).Return(nil, errors.New("database error"))
 			},

@@ -64,7 +64,7 @@ func (_c *OrderItemCreate) SetItemPrice(v float64) *OrderItemCreate {
 }
 
 // SetMenuItemID sets the "menu_item_id" field.
-func (_c *OrderItemCreate) SetMenuItemID(v int64) *OrderItemCreate {
+func (_c *OrderItemCreate) SetMenuItemID(v uuid.UUID) *OrderItemCreate {
 	_c.mutation.SetMenuItemID(v)
 	return _c
 }
@@ -268,7 +268,7 @@ func (_c *OrderItemCreate) createSpec() (*OrderItem, *sqlgraph.CreateSpec) {
 			Columns: []string{orderitem.MenuItemColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

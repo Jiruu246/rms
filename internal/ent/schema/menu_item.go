@@ -2,8 +2,10 @@ package schema
 
 import (
 	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
 	"entgo.io/ent/schema/mixin"
 	"github.com/google/uuid"
 )
@@ -15,15 +17,15 @@ type MenuItem struct {
 func (MenuItem) Mixin() []ent.Mixin {
 	return []ent.Mixin{
 		mixin.UpdateTime{},
+		mixin.CreateTime{},
 	}
 }
 
 func (MenuItem) Fields() []ent.Field {
 	return []ent.Field{
-		field.Int64("id").
-			Positive().
-			Immutable().
-			Unique(),
+		field.UUID("id", uuid.UUID{}).
+			Default(uuid.New).
+			Immutable(),
 		field.String("name").
 			NotEmpty().
 			MaxLen(255).
@@ -46,6 +48,20 @@ func (MenuItem) Fields() []ent.Field {
 		field.UUID("category_id", uuid.UUID{}).
 			Optional().
 			Comment("ID of the category this menu item belongs to"),
+		field.Time("deleted_at").
+			Optional().
+			Nillable().
+			Comment("When the menu item was deleted; null while it is on the menu"),
+	}
+}
+
+func (MenuItem) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("restaurant_id", "create_time", "id").
+			Annotations(
+				entsql.DescColumns("create_time"),
+				entsql.IndexWhere("deleted_at IS NULL"),
+			),
 	}
 }
 

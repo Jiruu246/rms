@@ -68,8 +68,8 @@ type CategoryMutation struct {
 	clearedFields     map[string]struct{}
 	restaurant        *uuid.UUID
 	clearedrestaurant bool
-	menu_items        map[int64]struct{}
-	removedmenu_items map[int64]struct{}
+	menu_items        map[uuid.UUID]struct{}
+	removedmenu_items map[uuid.UUID]struct{}
 	clearedmenu_items bool
 	done              bool
 	oldValue          func(context.Context) (*Category, error)
@@ -480,9 +480,9 @@ func (m *CategoryMutation) ResetRestaurant() {
 }
 
 // AddMenuItemIDs adds the "menu_items" edge to the MenuItem entity by ids.
-func (m *CategoryMutation) AddMenuItemIDs(ids ...int64) {
+func (m *CategoryMutation) AddMenuItemIDs(ids ...uuid.UUID) {
 	if m.menu_items == nil {
-		m.menu_items = make(map[int64]struct{})
+		m.menu_items = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
 		m.menu_items[ids[i]] = struct{}{}
@@ -500,9 +500,9 @@ func (m *CategoryMutation) MenuItemsCleared() bool {
 }
 
 // RemoveMenuItemIDs removes the "menu_items" edge to the MenuItem entity by IDs.
-func (m *CategoryMutation) RemoveMenuItemIDs(ids ...int64) {
+func (m *CategoryMutation) RemoveMenuItemIDs(ids ...uuid.UUID) {
 	if m.removedmenu_items == nil {
-		m.removedmenu_items = make(map[int64]struct{})
+		m.removedmenu_items = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
 		delete(m.menu_items, ids[i])
@@ -511,7 +511,7 @@ func (m *CategoryMutation) RemoveMenuItemIDs(ids ...int64) {
 }
 
 // RemovedMenuItems returns the removed IDs of the "menu_items" edge to the MenuItem entity.
-func (m *CategoryMutation) RemovedMenuItemsIDs() (ids []int64) {
+func (m *CategoryMutation) RemovedMenuItemsIDs() (ids []uuid.UUID) {
 	for id := range m.removedmenu_items {
 		ids = append(ids, id)
 	}
@@ -519,7 +519,7 @@ func (m *CategoryMutation) RemovedMenuItemsIDs() (ids []int64) {
 }
 
 // MenuItemsIDs returns the "menu_items" edge IDs in the mutation.
-func (m *CategoryMutation) MenuItemsIDs() (ids []int64) {
+func (m *CategoryMutation) MenuItemsIDs() (ids []uuid.UUID) {
 	for id := range m.menu_items {
 		ids = append(ids, id)
 	}
@@ -2357,14 +2357,16 @@ type MenuItemMutation struct {
 	config
 	op                 Op
 	typ                string
-	id                 *int64
+	id                 *uuid.UUID
 	update_time        *time.Time
+	create_time        *time.Time
 	name               *string
 	description        *string
 	price              *float64
 	addprice           *float64
 	image_url          *string
 	is_available       *bool
+	deleted_at         *time.Time
 	clearedFields      map[string]struct{}
 	restaurant         *uuid.UUID
 	clearedrestaurant  bool
@@ -2401,7 +2403,7 @@ func newMenuItemMutation(c config, op Op, opts ...menuitemOption) *MenuItemMutat
 }
 
 // withMenuItemID sets the ID field of the mutation.
-func withMenuItemID(id int64) menuitemOption {
+func withMenuItemID(id uuid.UUID) menuitemOption {
 	return func(m *MenuItemMutation) {
 		var (
 			err   error
@@ -2453,13 +2455,13 @@ func (m MenuItemMutation) Tx() (*Tx, error) {
 
 // SetID sets the value of the id field. Note that this
 // operation is only accepted on creation of MenuItem entities.
-func (m *MenuItemMutation) SetID(id int64) {
+func (m *MenuItemMutation) SetID(id uuid.UUID) {
 	m.id = &id
 }
 
 // ID returns the ID value in the mutation. Note that the ID is only available
 // if it was provided to the builder or after it was returned from the database.
-func (m *MenuItemMutation) ID() (id int64, exists bool) {
+func (m *MenuItemMutation) ID() (id uuid.UUID, exists bool) {
 	if m.id == nil {
 		return
 	}
@@ -2470,12 +2472,12 @@ func (m *MenuItemMutation) ID() (id int64, exists bool) {
 // That means, if the mutation is applied within a transaction with an isolation level such
 // as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
 // or updated by the mutation.
-func (m *MenuItemMutation) IDs(ctx context.Context) ([]int64, error) {
+func (m *MenuItemMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
 	switch {
 	case m.op.Is(OpUpdateOne | OpDeleteOne):
 		id, exists := m.ID()
 		if exists {
-			return []int64{id}, nil
+			return []uuid.UUID{id}, nil
 		}
 		fallthrough
 	case m.op.Is(OpUpdate | OpDelete):
@@ -2519,6 +2521,42 @@ func (m *MenuItemMutation) OldUpdateTime(ctx context.Context) (v time.Time, err 
 // ResetUpdateTime resets all changes to the "update_time" field.
 func (m *MenuItemMutation) ResetUpdateTime() {
 	m.update_time = nil
+}
+
+// SetCreateTime sets the "create_time" field.
+func (m *MenuItemMutation) SetCreateTime(t time.Time) {
+	m.create_time = &t
+}
+
+// CreateTime returns the value of the "create_time" field in the mutation.
+func (m *MenuItemMutation) CreateTime() (r time.Time, exists bool) {
+	v := m.create_time
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreateTime returns the old "create_time" field's value of the MenuItem entity.
+// If the MenuItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MenuItemMutation) OldCreateTime(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreateTime is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreateTime requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreateTime: %w", err)
+	}
+	return oldValue.CreateTime, nil
+}
+
+// ResetCreateTime resets all changes to the "create_time" field.
+func (m *MenuItemMutation) ResetCreateTime() {
+	m.create_time = nil
 }
 
 // SetName sets the "name" field.
@@ -2819,6 +2857,55 @@ func (m *MenuItemMutation) ResetCategoryID() {
 	delete(m.clearedFields, menuitem.FieldCategoryID)
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (m *MenuItemMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *MenuItemMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the MenuItem entity.
+// If the MenuItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MenuItemMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *MenuItemMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[menuitem.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *MenuItemMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[menuitem.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *MenuItemMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, menuitem.FieldDeletedAt)
+}
+
 // ClearRestaurant clears the "restaurant" edge to the Restaurant entity.
 func (m *MenuItemMutation) ClearRestaurant() {
 	m.clearedrestaurant = true
@@ -3015,9 +3102,12 @@ func (m *MenuItemMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MenuItemMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 10)
 	if m.update_time != nil {
 		fields = append(fields, menuitem.FieldUpdateTime)
+	}
+	if m.create_time != nil {
+		fields = append(fields, menuitem.FieldCreateTime)
 	}
 	if m.name != nil {
 		fields = append(fields, menuitem.FieldName)
@@ -3040,6 +3130,9 @@ func (m *MenuItemMutation) Fields() []string {
 	if m.category != nil {
 		fields = append(fields, menuitem.FieldCategoryID)
 	}
+	if m.deleted_at != nil {
+		fields = append(fields, menuitem.FieldDeletedAt)
+	}
 	return fields
 }
 
@@ -3050,6 +3143,8 @@ func (m *MenuItemMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case menuitem.FieldUpdateTime:
 		return m.UpdateTime()
+	case menuitem.FieldCreateTime:
+		return m.CreateTime()
 	case menuitem.FieldName:
 		return m.Name()
 	case menuitem.FieldDescription:
@@ -3064,6 +3159,8 @@ func (m *MenuItemMutation) Field(name string) (ent.Value, bool) {
 		return m.RestaurantID()
 	case menuitem.FieldCategoryID:
 		return m.CategoryID()
+	case menuitem.FieldDeletedAt:
+		return m.DeletedAt()
 	}
 	return nil, false
 }
@@ -3075,6 +3172,8 @@ func (m *MenuItemMutation) OldField(ctx context.Context, name string) (ent.Value
 	switch name {
 	case menuitem.FieldUpdateTime:
 		return m.OldUpdateTime(ctx)
+	case menuitem.FieldCreateTime:
+		return m.OldCreateTime(ctx)
 	case menuitem.FieldName:
 		return m.OldName(ctx)
 	case menuitem.FieldDescription:
@@ -3089,6 +3188,8 @@ func (m *MenuItemMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldRestaurantID(ctx)
 	case menuitem.FieldCategoryID:
 		return m.OldCategoryID(ctx)
+	case menuitem.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown MenuItem field %s", name)
 }
@@ -3104,6 +3205,13 @@ func (m *MenuItemMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUpdateTime(v)
+		return nil
+	case menuitem.FieldCreateTime:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreateTime(v)
 		return nil
 	case menuitem.FieldName:
 		v, ok := value.(string)
@@ -3153,6 +3261,13 @@ func (m *MenuItemMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCategoryID(v)
+		return nil
+	case menuitem.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown MenuItem field %s", name)
@@ -3205,6 +3320,9 @@ func (m *MenuItemMutation) ClearedFields() []string {
 	if m.FieldCleared(menuitem.FieldCategoryID) {
 		fields = append(fields, menuitem.FieldCategoryID)
 	}
+	if m.FieldCleared(menuitem.FieldDeletedAt) {
+		fields = append(fields, menuitem.FieldDeletedAt)
+	}
 	return fields
 }
 
@@ -3225,6 +3343,9 @@ func (m *MenuItemMutation) ClearField(name string) error {
 	case menuitem.FieldCategoryID:
 		m.ClearCategoryID()
 		return nil
+	case menuitem.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
 	}
 	return fmt.Errorf("unknown MenuItem nullable field %s", name)
 }
@@ -3235,6 +3356,9 @@ func (m *MenuItemMutation) ResetField(name string) error {
 	switch name {
 	case menuitem.FieldUpdateTime:
 		m.ResetUpdateTime()
+		return nil
+	case menuitem.FieldCreateTime:
+		m.ResetCreateTime()
 		return nil
 	case menuitem.FieldName:
 		m.ResetName()
@@ -3256,6 +3380,9 @@ func (m *MenuItemMutation) ResetField(name string) error {
 		return nil
 	case menuitem.FieldCategoryID:
 		m.ResetCategoryID()
+		return nil
+	case menuitem.FieldDeletedAt:
+		m.ResetDeletedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown MenuItem field %s", name)
@@ -3425,8 +3552,8 @@ type ModifierMutation struct {
 	modifier_options        map[uuid.UUID]struct{}
 	removedmodifier_options map[uuid.UUID]struct{}
 	clearedmodifier_options bool
-	menu_items              map[int64]struct{}
-	removedmenu_items       map[int64]struct{}
+	menu_items              map[uuid.UUID]struct{}
+	removedmenu_items       map[uuid.UUID]struct{}
 	clearedmenu_items       bool
 	done                    bool
 	oldValue                func(context.Context) (*Modifier, error)
@@ -3855,9 +3982,9 @@ func (m *ModifierMutation) ResetModifierOptions() {
 }
 
 // AddMenuItemIDs adds the "menu_items" edge to the MenuItem entity by ids.
-func (m *ModifierMutation) AddMenuItemIDs(ids ...int64) {
+func (m *ModifierMutation) AddMenuItemIDs(ids ...uuid.UUID) {
 	if m.menu_items == nil {
-		m.menu_items = make(map[int64]struct{})
+		m.menu_items = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
 		m.menu_items[ids[i]] = struct{}{}
@@ -3875,9 +4002,9 @@ func (m *ModifierMutation) MenuItemsCleared() bool {
 }
 
 // RemoveMenuItemIDs removes the "menu_items" edge to the MenuItem entity by IDs.
-func (m *ModifierMutation) RemoveMenuItemIDs(ids ...int64) {
+func (m *ModifierMutation) RemoveMenuItemIDs(ids ...uuid.UUID) {
 	if m.removedmenu_items == nil {
-		m.removedmenu_items = make(map[int64]struct{})
+		m.removedmenu_items = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
 		delete(m.menu_items, ids[i])
@@ -3886,7 +4013,7 @@ func (m *ModifierMutation) RemoveMenuItemIDs(ids ...int64) {
 }
 
 // RemovedMenuItems returns the removed IDs of the "menu_items" edge to the MenuItem entity.
-func (m *ModifierMutation) RemovedMenuItemsIDs() (ids []int64) {
+func (m *ModifierMutation) RemovedMenuItemsIDs() (ids []uuid.UUID) {
 	for id := range m.removedmenu_items {
 		ids = append(ids, id)
 	}
@@ -3894,7 +4021,7 @@ func (m *ModifierMutation) RemovedMenuItemsIDs() (ids []int64) {
 }
 
 // MenuItemsIDs returns the "menu_items" edge IDs in the mutation.
-func (m *ModifierMutation) MenuItemsIDs() (ids []int64) {
+func (m *ModifierMutation) MenuItemsIDs() (ids []uuid.UUID) {
 	for id := range m.menu_items {
 		ids = append(ids, id)
 	}
@@ -5822,7 +5949,7 @@ type OrderItemMutation struct {
 	clearedFields                      map[string]struct{}
 	_order                             *uuid.UUID
 	cleared_order                      bool
-	menu_item                          *int64
+	menu_item                          *uuid.UUID
 	clearedmenu_item                   bool
 	order_item_modifier_options        map[int]struct{}
 	removedorder_item_modifier_options map[int]struct{}
@@ -6134,12 +6261,12 @@ func (m *OrderItemMutation) ResetItemPrice() {
 }
 
 // SetMenuItemID sets the "menu_item_id" field.
-func (m *OrderItemMutation) SetMenuItemID(i int64) {
-	m.menu_item = &i
+func (m *OrderItemMutation) SetMenuItemID(u uuid.UUID) {
+	m.menu_item = &u
 }
 
 // MenuItemID returns the value of the "menu_item_id" field in the mutation.
-func (m *OrderItemMutation) MenuItemID() (r int64, exists bool) {
+func (m *OrderItemMutation) MenuItemID() (r uuid.UUID, exists bool) {
 	v := m.menu_item
 	if v == nil {
 		return
@@ -6150,7 +6277,7 @@ func (m *OrderItemMutation) MenuItemID() (r int64, exists bool) {
 // OldMenuItemID returns the old "menu_item_id" field's value of the OrderItem entity.
 // If the OrderItem object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OrderItemMutation) OldMenuItemID(ctx context.Context) (v int64, err error) {
+func (m *OrderItemMutation) OldMenuItemID(ctx context.Context) (v uuid.UUID, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldMenuItemID is only allowed on UpdateOne operations")
 	}
@@ -6246,7 +6373,7 @@ func (m *OrderItemMutation) MenuItemCleared() bool {
 // MenuItemIDs returns the "menu_item" edge IDs in the mutation.
 // Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
 // MenuItemID instead. It exists only for internal usage by the builders.
-func (m *OrderItemMutation) MenuItemIDs() (ids []int64) {
+func (m *OrderItemMutation) MenuItemIDs() (ids []uuid.UUID) {
 	if id := m.menu_item; id != nil {
 		ids = append(ids, *id)
 	}
@@ -6445,7 +6572,7 @@ func (m *OrderItemMutation) SetField(name string, value ent.Value) error {
 		m.SetItemPrice(v)
 		return nil
 	case orderitem.FieldMenuItemID:
-		v, ok := value.(int64)
+		v, ok := value.(uuid.UUID)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -8301,8 +8428,8 @@ type RestaurantMutation struct {
 	clearedFields            map[string]struct{}
 	user                     *uuid.UUID
 	cleareduser              bool
-	menu_items               map[int64]struct{}
-	removedmenu_items        map[int64]struct{}
+	menu_items               map[uuid.UUID]struct{}
+	removedmenu_items        map[uuid.UUID]struct{}
 	clearedmenu_items        bool
 	categories               map[uuid.UUID]struct{}
 	removedcategories        map[uuid.UUID]struct{}
@@ -9199,9 +9326,9 @@ func (m *RestaurantMutation) ResetUser() {
 }
 
 // AddMenuItemIDs adds the "menu_items" edge to the MenuItem entity by ids.
-func (m *RestaurantMutation) AddMenuItemIDs(ids ...int64) {
+func (m *RestaurantMutation) AddMenuItemIDs(ids ...uuid.UUID) {
 	if m.menu_items == nil {
-		m.menu_items = make(map[int64]struct{})
+		m.menu_items = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
 		m.menu_items[ids[i]] = struct{}{}
@@ -9219,9 +9346,9 @@ func (m *RestaurantMutation) MenuItemsCleared() bool {
 }
 
 // RemoveMenuItemIDs removes the "menu_items" edge to the MenuItem entity by IDs.
-func (m *RestaurantMutation) RemoveMenuItemIDs(ids ...int64) {
+func (m *RestaurantMutation) RemoveMenuItemIDs(ids ...uuid.UUID) {
 	if m.removedmenu_items == nil {
-		m.removedmenu_items = make(map[int64]struct{})
+		m.removedmenu_items = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
 		delete(m.menu_items, ids[i])
@@ -9230,7 +9357,7 @@ func (m *RestaurantMutation) RemoveMenuItemIDs(ids ...int64) {
 }
 
 // RemovedMenuItems returns the removed IDs of the "menu_items" edge to the MenuItem entity.
-func (m *RestaurantMutation) RemovedMenuItemsIDs() (ids []int64) {
+func (m *RestaurantMutation) RemovedMenuItemsIDs() (ids []uuid.UUID) {
 	for id := range m.removedmenu_items {
 		ids = append(ids, id)
 	}
@@ -9238,7 +9365,7 @@ func (m *RestaurantMutation) RemovedMenuItemsIDs() (ids []int64) {
 }
 
 // MenuItemsIDs returns the "menu_items" edge IDs in the mutation.
-func (m *RestaurantMutation) MenuItemsIDs() (ids []int64) {
+func (m *RestaurantMutation) MenuItemsIDs() (ids []uuid.UUID) {
 	for id := range m.menu_items {
 		ids = append(ids, id)
 	}

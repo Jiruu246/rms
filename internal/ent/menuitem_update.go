@@ -156,6 +156,26 @@ func (_u *MenuItemUpdate) ClearCategoryID() *MenuItemUpdate {
 	return _u
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *MenuItemUpdate) SetDeletedAt(v time.Time) *MenuItemUpdate {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *MenuItemUpdate) SetNillableDeletedAt(v *time.Time) *MenuItemUpdate {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *MenuItemUpdate) ClearDeletedAt() *MenuItemUpdate {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
 // SetRestaurant sets the "restaurant" edge to the Restaurant entity.
 func (_u *MenuItemUpdate) SetRestaurant(v *Restaurant) *MenuItemUpdate {
 	return _u.SetRestaurantID(v.ID)
@@ -318,7 +338,7 @@ func (_u *MenuItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(menuitem.Table, menuitem.Columns, sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64))
+	_spec := sqlgraph.NewUpdateSpec(menuitem.Table, menuitem.Columns, sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -349,6 +369,12 @@ func (_u *MenuItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.IsAvailable(); ok {
 		_spec.SetField(menuitem.FieldIsAvailable, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(menuitem.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(menuitem.FieldDeletedAt, field.TypeTime)
 	}
 	if _u.mutation.RestaurantCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -641,6 +667,26 @@ func (_u *MenuItemUpdateOne) ClearCategoryID() *MenuItemUpdateOne {
 	return _u
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *MenuItemUpdateOne) SetDeletedAt(v time.Time) *MenuItemUpdateOne {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *MenuItemUpdateOne) SetNillableDeletedAt(v *time.Time) *MenuItemUpdateOne {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *MenuItemUpdateOne) ClearDeletedAt() *MenuItemUpdateOne {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
 // SetRestaurant sets the "restaurant" edge to the Restaurant entity.
 func (_u *MenuItemUpdateOne) SetRestaurant(v *Restaurant) *MenuItemUpdateOne {
 	return _u.SetRestaurantID(v.ID)
@@ -816,7 +862,7 @@ func (_u *MenuItemUpdateOne) sqlSave(ctx context.Context) (_node *MenuItem, err 
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(menuitem.Table, menuitem.Columns, sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64))
+	_spec := sqlgraph.NewUpdateSpec(menuitem.Table, menuitem.Columns, sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID))
 	id, ok := _u.mutation.ID()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "MenuItem.id" for update`)}
@@ -864,6 +910,12 @@ func (_u *MenuItemUpdateOne) sqlSave(ctx context.Context) (_node *MenuItem, err 
 	}
 	if value, ok := _u.mutation.IsAvailable(); ok {
 		_spec.SetField(menuitem.FieldIsAvailable, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(menuitem.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(menuitem.FieldDeletedAt, field.TypeTime)
 	}
 	if _u.mutation.RestaurantCleared() {
 		edge := &sqlgraph.EdgeSpec{

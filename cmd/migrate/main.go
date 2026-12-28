@@ -128,10 +128,71 @@ func migrateUp(ctx context.Context, client *ent.Client, db *sql.DB) error {
 	if err := clearLegacyMediaUploads(ctx, db); err != nil {
 		return fmt.Errorf("failed to clear legacy media_uploads rows: %w", err)
 	}
+	// TODO: one-off fixup for the menu_items integer -> UUID id change. Remove
+	// together with dropIntegerMenuItems once every environment has run apply
+	// past this point.
+	if err := dropIntegerMenuItems(ctx, db); err != nil {
+		return fmt.Errorf("failed to drop integer-keyed menu items: %w", err)
+	}
 	return client.Schema.Create(ctx,
 		migrate.WithDropColumn(true),
 		migrate.WithDropIndex(true),
 	)
+}
+
+// dropIntegerMenuItems drops the empty menu item tables that still use integer
+// ids, so ent's auto-migration recreates them with UUIDs. Postgres can't cast
+// bigint to uuid.
+//
+// It refuses to run if there are menu items or order items, because their ids
+// would have to be remapped by hand. It is a no-op once menu_items.id is a UUID,
+// so it is safe to run on every apply.
+func dropIntegerMenuItems(ctx context.Context, db *sql.DB) error {
+	var isInteger bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM information_schema.columns
+		WHERE table_schema = current_schema()
+			AND table_name = 'menu_items' AND column_name = 'id' AND data_type = 'bigint'
+	)`).Scan(&isInteger); err != nil {
+		return fmt.Errorf("failed to check menu_items.id: %w", err)
+	}
+	if !isInteger {
+		return nil
+	}
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer func() {
+		if err := tx.Rollback(); err != nil && err != sql.ErrTxDone {
+			log.Printf("failed to rollback menu item transaction: %v", err)
+		}
+	}()
+
+	// Locked so nothing can be inserted between the check and the drop.
+	if _, err := tx.ExecContext(ctx, `LOCK TABLE menu_items, order_items IN ACCESS EXCLUSIVE MODE`); err != nil {
+		return fmt.Errorf("failed to lock tables: %w", err)
+	}
+	var hasRows bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM menu_items) OR EXISTS (SELECT 1 FROM order_items)`).Scan(&hasRows); err != nil {
+		return fmt.Errorf("failed to check for rows: %w", err)
+	}
+	if hasRows {
+		return fmt.Errorf("menu_items or order_items is not empty; migrate or delete those rows first")
+	}
+
+	for _, stmt := range []string{
+		`DROP TABLE IF EXISTS order_item_modifier_options`,
+		`DROP TABLE order_items`,
+		`ALTER TABLE IF EXISTS modifiers DROP COLUMN IF EXISTS menu_item_modifiers`,
+		`DROP TABLE menu_items`,
+	} {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("%s: %w", stmt, err)
+		}
+	}
+	return tx.Commit()
 }
 
 // backfillRestaurantOwnerID copies the legacy restaurants.user_id column into

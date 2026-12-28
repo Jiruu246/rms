@@ -830,7 +830,7 @@ func (c *MenuItemClient) UpdateOne(_m *MenuItem) *MenuItemUpdateOne {
 }
 
 // UpdateOneID returns an update builder for the given id.
-func (c *MenuItemClient) UpdateOneID(id int64) *MenuItemUpdateOne {
+func (c *MenuItemClient) UpdateOneID(id uuid.UUID) *MenuItemUpdateOne {
 	mutation := newMenuItemMutation(c.config, OpUpdateOne, withMenuItemID(id))
 	return &MenuItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
 }
@@ -847,7 +847,7 @@ func (c *MenuItemClient) DeleteOne(_m *MenuItem) *MenuItemDeleteOne {
 }
 
 // DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *MenuItemClient) DeleteOneID(id int64) *MenuItemDeleteOne {
+func (c *MenuItemClient) DeleteOneID(id uuid.UUID) *MenuItemDeleteOne {
 	builder := c.Delete().Where(menuitem.ID(id))
 	builder.mutation.id = &id
 	builder.mutation.op = OpDeleteOne
@@ -864,12 +864,12 @@ func (c *MenuItemClient) Query() *MenuItemQuery {
 }
 
 // Get returns a MenuItem entity by its id.
-func (c *MenuItemClient) Get(ctx context.Context, id int64) (*MenuItem, error) {
+func (c *MenuItemClient) Get(ctx context.Context, id uuid.UUID) (*MenuItem, error) {
 	return c.Query().Where(menuitem.ID(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
-func (c *MenuItemClient) GetX(ctx context.Context, id int64) *MenuItem {
+func (c *MenuItemClient) GetX(ctx context.Context, id uuid.UUID) *MenuItem {
 	obj, err := c.Get(ctx, id)
 	if err != nil {
 		panic(err)

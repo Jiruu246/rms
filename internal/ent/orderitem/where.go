@@ -75,7 +75,7 @@ func ItemPrice(v float64) predicate.OrderItem {
 }
 
 // MenuItemID applies equality check predicate on the "menu_item_id" field. It's identical to MenuItemIDEQ.
-func MenuItemID(v int64) predicate.OrderItem {
+func MenuItemID(v uuid.UUID) predicate.OrderItem {
 	return predicate.OrderItem(sql.FieldEQ(FieldMenuItemID, v))
 }
 
@@ -305,22 +305,22 @@ func ItemPriceLTE(v float64) predicate.OrderItem {
 }
 
 // MenuItemIDEQ applies the EQ predicate on the "menu_item_id" field.
-func MenuItemIDEQ(v int64) predicate.OrderItem {
+func MenuItemIDEQ(v uuid.UUID) predicate.OrderItem {
 	return predicate.OrderItem(sql.FieldEQ(FieldMenuItemID, v))
 }
 
 // MenuItemIDNEQ applies the NEQ predicate on the "menu_item_id" field.
-func MenuItemIDNEQ(v int64) predicate.OrderItem {
+func MenuItemIDNEQ(v uuid.UUID) predicate.OrderItem {
 	return predicate.OrderItem(sql.FieldNEQ(FieldMenuItemID, v))
 }
 
 // MenuItemIDIn applies the In predicate on the "menu_item_id" field.
-func MenuItemIDIn(vs ...int64) predicate.OrderItem {
+func MenuItemIDIn(vs ...uuid.UUID) predicate.OrderItem {
 	return predicate.OrderItem(sql.FieldIn(FieldMenuItemID, vs...))
 }
 
 // MenuItemIDNotIn applies the NotIn predicate on the "menu_item_id" field.
-func MenuItemIDNotIn(vs ...int64) predicate.OrderItem {
+func MenuItemIDNotIn(vs ...uuid.UUID) predicate.OrderItem {
 	return predicate.OrderItem(sql.FieldNotIn(FieldMenuItemID, vs...))
 }
 

@@ -200,8 +200,6 @@ func (r *restaurantRepository) GetAuthorizationResource(ctx context.Context, id 
 	}
 
 	return authz.Resource{
-		Type:         "restaurant",
-		ID:           row.ID,
 		RestaurantID: row.ID,
 		OwnerUserID:  row.OwnerID,
 	}, nil

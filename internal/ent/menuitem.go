@@ -19,9 +19,11 @@ import (
 type MenuItem struct {
 	config `json:"-"`
 	// ID of the ent.
-	ID int64 `json:"id,omitempty"`
+	ID uuid.UUID `json:"id,omitempty"`
 	// UpdateTime holds the value of the "update_time" field.
 	UpdateTime time.Time `json:"update_time,omitempty"`
+	// CreateTime holds the value of the "create_time" field.
+	CreateTime time.Time `json:"create_time,omitempty"`
 	// Menu item name
 	Name string `json:"name,omitempty"`
 	// Menu item description
@@ -36,6 +38,8 @@ type MenuItem struct {
 	RestaurantID uuid.UUID `json:"restaurant_id,omitempty"`
 	// ID of the category this menu item belongs to
 	CategoryID uuid.UUID `json:"category_id,omitempty"`
+	// When the menu item was deleted; null while it is on the menu
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the MenuItemQuery when eager-loading is set.
 	Edges               MenuItemEdges `json:"edges"`
@@ -107,13 +111,11 @@ func (*MenuItem) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case menuitem.FieldPrice:
 			values[i] = new(sql.NullFloat64)
-		case menuitem.FieldID:
-			values[i] = new(sql.NullInt64)
 		case menuitem.FieldName, menuitem.FieldDescription, menuitem.FieldImageURL:
 			values[i] = new(sql.NullString)
-		case menuitem.FieldUpdateTime:
+		case menuitem.FieldUpdateTime, menuitem.FieldCreateTime, menuitem.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
-		case menuitem.FieldRestaurantID, menuitem.FieldCategoryID:
+		case menuitem.FieldID, menuitem.FieldRestaurantID, menuitem.FieldCategoryID:
 			values[i] = new(uuid.UUID)
 		case menuitem.ForeignKeys[0]: // modifier_menu_items
 			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
@@ -133,16 +135,22 @@ func (_m *MenuItem) assignValues(columns []string, values []any) error {
 	for i := range columns {
 		switch columns[i] {
 		case menuitem.FieldID:
-			value, ok := values[i].(*sql.NullInt64)
-			if !ok {
-				return fmt.Errorf("unexpected type %T for field id", value)
+			if value, ok := values[i].(*uuid.UUID); !ok {
+				return fmt.Errorf("unexpected type %T for field id", values[i])
+			} else if value != nil {
+				_m.ID = *value
 			}
-			_m.ID = int64(value.Int64)
 		case menuitem.FieldUpdateTime:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field update_time", values[i])
 			} else if value.Valid {
 				_m.UpdateTime = value.Time
+			}
+		case menuitem.FieldCreateTime:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field create_time", values[i])
+			} else if value.Valid {
+				_m.CreateTime = value.Time
 			}
 		case menuitem.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -185,6 +193,13 @@ func (_m *MenuItem) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field category_id", values[i])
 			} else if value != nil {
 				_m.CategoryID = *value
+			}
+		case menuitem.FieldDeletedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
+			} else if value.Valid {
+				_m.DeletedAt = new(time.Time)
+				*_m.DeletedAt = value.Time
 			}
 		case menuitem.ForeignKeys[0]:
 			if value, ok := values[i].(*sql.NullScanner); !ok {
@@ -252,6 +267,9 @@ func (_m *MenuItem) String() string {
 	builder.WriteString("update_time=")
 	builder.WriteString(_m.UpdateTime.Format(time.ANSIC))
 	builder.WriteString(", ")
+	builder.WriteString("create_time=")
+	builder.WriteString(_m.CreateTime.Format(time.ANSIC))
+	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
 	builder.WriteString(", ")
@@ -272,6 +290,11 @@ func (_m *MenuItem) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("category_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CategoryID))
+	builder.WriteString(", ")
+	if v := _m.DeletedAt; v != nil {
+		builder.WriteString("deleted_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

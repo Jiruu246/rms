@@ -47,7 +47,7 @@ type ModifierItemData struct {
 }
 
 type OrderItemData struct {
-	MenuItemID          int64
+	MenuItemID          uuid.UUID
 	Quantity            int
 	ItemName            string
 	ItemPrice           float64

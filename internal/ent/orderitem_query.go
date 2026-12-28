@@ -522,8 +522,8 @@ func (_q *OrderItemQuery) loadOrder(ctx context.Context, query *OrderQuery, node
 	return nil
 }
 func (_q *OrderItemQuery) loadMenuItem(ctx context.Context, query *MenuItemQuery, nodes []*OrderItem, init func(*OrderItem), assign func(*OrderItem, *MenuItem)) error {
-	ids := make([]int64, 0, len(nodes))
-	nodeids := make(map[int64][]*OrderItem)
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*OrderItem)
 	for i := range nodes {
 		fk := nodes[i].MenuItemID
 		if _, ok := nodeids[fk]; !ok {

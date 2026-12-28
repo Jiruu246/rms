@@ -150,15 +150,14 @@ in — the client never supplies purpose directly.
 1. Authorize the actor against the resource     (e.g. RestaurantService.AuthorizeOwnership)
 2. Resolve the purpose from resource + slot     (e.g. restaurantImageSlotPurposes)
 3. Validate the purpose                          (mediaupload.PurposeValidator)
-4. Authorize the actor for media_upload:create   (authz.PolicyAuthorizer, self-ownership)
-5. Look up the purpose's constraints             (purposeConstraints for that purpose)
-6. Check the declared content-type/size against them (apperr.Invalid, 400, if not)
-7. Generate the staging key and final key       (uploads/{uuid} and
+4. Look up the purpose's constraints             (purposeConstraints for that purpose)
+5. Check the declared content-type/size against them (apperr.Invalid, 400, if not)
+6. Generate the staging key and final key       (uploads/{uuid} and
                                                   media/{yyyy}/{mm}/{uuid} — backend-only)
-8. Request an upload grant binding the declared  (StorageProvider.CreateUploadGrant)
+7. Request an upload grant binding the declared  (StorageProvider.CreateUploadGrant)
    content-type and size
-9. Persist the MediaUpload session               (ExpiresAt = the grant's actual expiry)
-10. Return {upload_id, expires_at, upload, constraints}
+8. Persist the MediaUpload session               (ExpiresAt = the grant's actual expiry)
+9. Return {upload_id, expires_at, upload, constraints}
 ```
 
 Notes on ordering vs. what you might expect from the step list above: the
@@ -213,7 +212,7 @@ envelope):
 ```
 
 `constraints` is derived from the same per-purpose policy (`purposeConstraints`
-in `MediaService`) that Flow 1 step 6 enforces server-side, so the
+in `MediaService`) that Flow 1 step 5 enforces server-side, so the
 two can never drift apart — it exists so the client can validate a file
 before requesting an upload without hardcoding limits.
 
@@ -640,11 +639,11 @@ error content itself:
 
 | Situation | Sentinel | HTTP |
 |-----------|----------|------|
-| Unknown purpose, declared content-type/size violates the purpose's policy (Flow 1, step 6), upload's purpose doesn't match the caller's expected purpose (Flow 3b) | `apperr.ErrInvalid` | 400 |
+| Unknown purpose, declared content-type/size violates the purpose's policy (Flow 1, step 5), upload's purpose doesn't match the caller's expected purpose (Flow 3b) | `apperr.ErrInvalid` | 400 |
 | Malformed upload ID or restaurant ID in the URL path, unrecognized `:slot` (anything other than `logo`/`cover`) | none — handler-level `utils.WriteBadRequest` | 400 |
 | Upload is unknown, owned by someone else, or already consumed (consuming deletes the row, so all three look the same) | `apperr.ErrNotFound` | 404 |
 | Upload expired, or no object uploaded yet | `apperr.ErrConflict` | 409 |
-| Actor fails `authz.PolicyAuthorizer` (self-ownership check) | `apperr.ErrForbidden` | 404 (never 403 — see error-handling doc) |
+| Actor does not own the restaurant (`authz.Authorize`) | `apperr.ErrForbidden` | 404 (never 403 — see error-handling doc) |
 | Missing/invalid `Authorization` header | `apperr.ErrUnauthorized` (via JWT middleware) | 401 |
 | Anything else (provider/network failure, unexpected bug, including the object-key self-check) | none — opaque `error` | 500, generic fallback message; real error only logged server-side |
 

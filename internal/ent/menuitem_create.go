@@ -39,6 +39,20 @@ func (_c *MenuItemCreate) SetNillableUpdateTime(v *time.Time) *MenuItemCreate {
 	return _c
 }
 
+// SetCreateTime sets the "create_time" field.
+func (_c *MenuItemCreate) SetCreateTime(v time.Time) *MenuItemCreate {
+	_c.mutation.SetCreateTime(v)
+	return _c
+}
+
+// SetNillableCreateTime sets the "create_time" field if the given value is not nil.
+func (_c *MenuItemCreate) SetNillableCreateTime(v *time.Time) *MenuItemCreate {
+	if v != nil {
+		_c.SetCreateTime(*v)
+	}
+	return _c
+}
+
 // SetName sets the "name" field.
 func (_c *MenuItemCreate) SetName(v string) *MenuItemCreate {
 	_c.mutation.SetName(v)
@@ -113,9 +127,31 @@ func (_c *MenuItemCreate) SetNillableCategoryID(v *uuid.UUID) *MenuItemCreate {
 	return _c
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *MenuItemCreate) SetDeletedAt(v time.Time) *MenuItemCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *MenuItemCreate) SetNillableDeletedAt(v *time.Time) *MenuItemCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
-func (_c *MenuItemCreate) SetID(v int64) *MenuItemCreate {
+func (_c *MenuItemCreate) SetID(v uuid.UUID) *MenuItemCreate {
 	_c.mutation.SetID(v)
+	return _c
+}
+
+// SetNillableID sets the "id" field if the given value is not nil.
+func (_c *MenuItemCreate) SetNillableID(v *uuid.UUID) *MenuItemCreate {
+	if v != nil {
+		_c.SetID(*v)
+	}
 	return _c
 }
 
@@ -198,6 +234,10 @@ func (_c *MenuItemCreate) defaults() {
 		v := menuitem.DefaultUpdateTime()
 		_c.mutation.SetUpdateTime(v)
 	}
+	if _, ok := _c.mutation.CreateTime(); !ok {
+		v := menuitem.DefaultCreateTime()
+		_c.mutation.SetCreateTime(v)
+	}
 	if _, ok := _c.mutation.Description(); !ok {
 		v := menuitem.DefaultDescription
 		_c.mutation.SetDescription(v)
@@ -206,12 +246,19 @@ func (_c *MenuItemCreate) defaults() {
 		v := menuitem.DefaultIsAvailable
 		_c.mutation.SetIsAvailable(v)
 	}
+	if _, ok := _c.mutation.ID(); !ok {
+		v := menuitem.DefaultID()
+		_c.mutation.SetID(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *MenuItemCreate) check() error {
 	if _, ok := _c.mutation.UpdateTime(); !ok {
 		return &ValidationError{Name: "update_time", err: errors.New(`ent: missing required field "MenuItem.update_time"`)}
+	}
+	if _, ok := _c.mutation.CreateTime(); !ok {
+		return &ValidationError{Name: "create_time", err: errors.New(`ent: missing required field "MenuItem.create_time"`)}
 	}
 	if _, ok := _c.mutation.Name(); !ok {
 		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "MenuItem.name"`)}
@@ -243,11 +290,6 @@ func (_c *MenuItemCreate) check() error {
 	if _, ok := _c.mutation.RestaurantID(); !ok {
 		return &ValidationError{Name: "restaurant_id", err: errors.New(`ent: missing required field "MenuItem.restaurant_id"`)}
 	}
-	if v, ok := _c.mutation.ID(); ok {
-		if err := menuitem.IDValidator(v); err != nil {
-			return &ValidationError{Name: "id", err: fmt.Errorf(`ent: validator failed for field "MenuItem.id": %w`, err)}
-		}
-	}
 	if len(_c.mutation.RestaurantIDs()) == 0 {
 		return &ValidationError{Name: "restaurant", err: errors.New(`ent: missing required edge "MenuItem.restaurant"`)}
 	}
@@ -265,9 +307,12 @@ func (_c *MenuItemCreate) sqlSave(ctx context.Context) (*MenuItem, error) {
 		}
 		return nil, err
 	}
-	if _spec.ID.Value != _node.ID {
-		id := _spec.ID.Value.(int64)
-		_node.ID = int64(id)
+	if _spec.ID.Value != nil {
+		if id, ok := _spec.ID.Value.(*uuid.UUID); ok {
+			_node.ID = *id
+		} else if err := _node.ID.Scan(_spec.ID.Value); err != nil {
+			return nil, err
+		}
 	}
 	_c.mutation.id = &_node.ID
 	_c.mutation.done = true
@@ -277,15 +322,19 @@ func (_c *MenuItemCreate) sqlSave(ctx context.Context) (*MenuItem, error) {
 func (_c *MenuItemCreate) createSpec() (*MenuItem, *sqlgraph.CreateSpec) {
 	var (
 		_node = &MenuItem{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(menuitem.Table, sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64))
+		_spec = sqlgraph.NewCreateSpec(menuitem.Table, sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID))
 	)
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
-		_spec.ID.Value = id
+		_spec.ID.Value = &id
 	}
 	if value, ok := _c.mutation.UpdateTime(); ok {
 		_spec.SetField(menuitem.FieldUpdateTime, field.TypeTime, value)
 		_node.UpdateTime = value
+	}
+	if value, ok := _c.mutation.CreateTime(); ok {
+		_spec.SetField(menuitem.FieldCreateTime, field.TypeTime, value)
+		_node.CreateTime = value
 	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(menuitem.FieldName, field.TypeString, value)
@@ -306,6 +355,10 @@ func (_c *MenuItemCreate) createSpec() (*MenuItem, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.IsAvailable(); ok {
 		_spec.SetField(menuitem.FieldIsAvailable, field.TypeBool, value)
 		_node.IsAvailable = value
+	}
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(menuitem.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
 	}
 	if nodes := _c.mutation.RestaurantIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -421,10 +474,6 @@ func (_c *MenuItemCreateBulk) Save(ctx context.Context) ([]*MenuItem, error) {
 					return nil, err
 				}
 				mutation.id = &nodes[i].ID
-				if specs[i].ID.Value != nil && nodes[i].ID == 0 {
-					id := specs[i].ID.Value.(int64)
-					nodes[i].ID = int64(id)
-				}
 				mutation.done = true
 				return nodes[i], nil
 			})

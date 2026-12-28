@@ -55,7 +55,7 @@ type OrderItem struct {
 	ID                  uuid.UUID                 `json:"id"`
 	Quantity            int                       `json:"quantity"`
 	SpecialInstructions string                    `json:"special_instructions"`
-	MenuItemID          int64                     `json:"menu_item_id"`
+	MenuItemID          uuid.UUID                     `json:"menu_item_id"`
 	ItemName            string                    `json:"item_name"`
 	ItemPrice           float64                   `json:"item_price"`
 	ModifierOptions     []OrderItemModifierOption `json:"modifier_options"`

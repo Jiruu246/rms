@@ -108,13 +108,13 @@ func (_u *OrderItemUpdate) AddItemPrice(v float64) *OrderItemUpdate {
 }
 
 // SetMenuItemID sets the "menu_item_id" field.
-func (_u *OrderItemUpdate) SetMenuItemID(v int64) *OrderItemUpdate {
+func (_u *OrderItemUpdate) SetMenuItemID(v uuid.UUID) *OrderItemUpdate {
 	_u.mutation.SetMenuItemID(v)
 	return _u
 }
 
 // SetNillableMenuItemID sets the "menu_item_id" field if the given value is not nil.
-func (_u *OrderItemUpdate) SetNillableMenuItemID(v *int64) *OrderItemUpdate {
+func (_u *OrderItemUpdate) SetNillableMenuItemID(v *uuid.UUID) *OrderItemUpdate {
 	if v != nil {
 		_u.SetMenuItemID(*v)
 	}
@@ -316,7 +316,7 @@ func (_u *OrderItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Columns: []string{orderitem.MenuItemColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -329,7 +329,7 @@ func (_u *OrderItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Columns: []string{orderitem.MenuItemColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -479,13 +479,13 @@ func (_u *OrderItemUpdateOne) AddItemPrice(v float64) *OrderItemUpdateOne {
 }
 
 // SetMenuItemID sets the "menu_item_id" field.
-func (_u *OrderItemUpdateOne) SetMenuItemID(v int64) *OrderItemUpdateOne {
+func (_u *OrderItemUpdateOne) SetMenuItemID(v uuid.UUID) *OrderItemUpdateOne {
 	_u.mutation.SetMenuItemID(v)
 	return _u
 }
 
 // SetNillableMenuItemID sets the "menu_item_id" field if the given value is not nil.
-func (_u *OrderItemUpdateOne) SetNillableMenuItemID(v *int64) *OrderItemUpdateOne {
+func (_u *OrderItemUpdateOne) SetNillableMenuItemID(v *uuid.UUID) *OrderItemUpdateOne {
 	if v != nil {
 		_u.SetMenuItemID(*v)
 	}
@@ -717,7 +717,7 @@ func (_u *OrderItemUpdateOne) sqlSave(ctx context.Context) (_node *OrderItem, er
 			Columns: []string{orderitem.MenuItemColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -730,7 +730,7 @@ func (_u *OrderItemUpdateOne) sqlSave(ctx context.Context) (_node *OrderItem, er
 			Columns: []string{orderitem.MenuItemColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

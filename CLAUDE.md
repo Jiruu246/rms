@@ -97,7 +97,7 @@ Exposes: `ListCategories(ctx, client, req, filters)`, `NewCategoryQueryExecutor(
 2. Implement `New<Entity>QueryExecutor(q *ent.<Entity>Query) pagination.QueryExecutor[*ent.<Entity>]`
 3. Implement `List<Entity>s(ctx, client, req, filters)` — apply filters to `q` before wrapping
 4. Add a `List(ctx, req)` method to the entity's repository interface/struct that calls `List<Entity>s` and maps `*ent.<Entity>` rows to the entity's DTO
-5. Add composite DB indexes `(field, id)` for every sortable field in the ent schema
+5. Add a composite DB index for every sortable field in the ent schema. Start it with the column every list filters by, e.g. `(restaurant_id, field, id)`, and match the default sort direction (`entsql.DescColumns`)
 
 ### Sentinel errors (map to HTTP status in handlers)
 

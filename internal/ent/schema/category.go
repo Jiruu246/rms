@@ -2,6 +2,7 @@ package schema
 
 import (
 	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -46,11 +47,13 @@ func (Category) Fields() []ent.Field {
 }
 
 // Indexes declares composite indexes to support cursor pagination.
-// create_time is the default sort key (internal/repos/category_repo.go);
-// this composite index lets keyset seeks avoid a full table scan.
+// Lists are always filtered by restaurant and default to newest first with id
+// ascending as the tie-breaker (internal/repos/category_repo.go), so the index has
+// the same columns and directions.
 func (Category) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("create_time", "id"),
+		index.Fields("restaurant_id", "create_time", "id").
+			Annotations(entsql.DescColumns("create_time")),
 	}
 }
 

@@ -101,6 +101,11 @@ func CategoryID(v uuid.UUID) predicate.MenuItem {
 	return predicate.MenuItem(sql.FieldEQ(FieldCategoryID, v))
 }
 
+// DeletedAt applies equality check predicate on the "deleted_at" field. It's identical to DeletedAtEQ.
+func DeletedAt(v time.Time) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldEQ(FieldDeletedAt, v))
+}
+
 // UpdateTimeEQ applies the EQ predicate on the "update_time" field.
 func UpdateTimeEQ(v time.Time) predicate.MenuItem {
 	return predicate.MenuItem(sql.FieldEQ(FieldUpdateTime, v))
@@ -484,6 +489,56 @@ func CategoryIDIsNil() predicate.MenuItem {
 // CategoryIDNotNil applies the NotNil predicate on the "category_id" field.
 func CategoryIDNotNil() predicate.MenuItem {
 	return predicate.MenuItem(sql.FieldNotNull(FieldCategoryID))
+}
+
+// DeletedAtEQ applies the EQ predicate on the "deleted_at" field.
+func DeletedAtEQ(v time.Time) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldEQ(FieldDeletedAt, v))
+}
+
+// DeletedAtNEQ applies the NEQ predicate on the "deleted_at" field.
+func DeletedAtNEQ(v time.Time) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldNEQ(FieldDeletedAt, v))
+}
+
+// DeletedAtIn applies the In predicate on the "deleted_at" field.
+func DeletedAtIn(vs ...time.Time) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldIn(FieldDeletedAt, vs...))
+}
+
+// DeletedAtNotIn applies the NotIn predicate on the "deleted_at" field.
+func DeletedAtNotIn(vs ...time.Time) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldNotIn(FieldDeletedAt, vs...))
+}
+
+// DeletedAtGT applies the GT predicate on the "deleted_at" field.
+func DeletedAtGT(v time.Time) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldGT(FieldDeletedAt, v))
+}
+
+// DeletedAtGTE applies the GTE predicate on the "deleted_at" field.
+func DeletedAtGTE(v time.Time) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldGTE(FieldDeletedAt, v))
+}
+
+// DeletedAtLT applies the LT predicate on the "deleted_at" field.
+func DeletedAtLT(v time.Time) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldLT(FieldDeletedAt, v))
+}
+
+// DeletedAtLTE applies the LTE predicate on the "deleted_at" field.
+func DeletedAtLTE(v time.Time) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldLTE(FieldDeletedAt, v))
+}
+
+// DeletedAtIsNil applies the IsNil predicate on the "deleted_at" field.
+func DeletedAtIsNil() predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldIsNull(FieldDeletedAt))
+}
+
+// DeletedAtNotNil applies the NotNil predicate on the "deleted_at" field.
+func DeletedAtNotNil() predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldNotNull(FieldDeletedAt))
 }
 
 // HasRestaurant applies the HasEdge predicate on the "restaurant" edge.

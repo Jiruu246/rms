@@ -52,7 +52,6 @@ definitions:
   github_com_Jiruu246_rms_internal_dto.CreateMenuItemRequest:
     properties:
       category_id:
-        description: CategoryID is optional; null or omitted leaves the item uncategorized.
         type: string
         x-nullable: true
       description:
@@ -65,8 +64,6 @@ definitions:
         minLength: 1
         type: string
       price:
-        description: Price is a pointer so a free item (0) is told apart from a missing
-          price.
         minimum: 0
         type: number
       restaurant_id:
@@ -383,7 +380,6 @@ definitions:
   github_com_Jiruu246_rms_internal_dto.UpdateMenuItemRequest:
     properties:
       category_id:
-        description: CategoryID set to null makes the item uncategorized.
         format: uuid
         type: string
         x-nullable: true
@@ -1187,10 +1183,6 @@ paths:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
         "404":
           description: Not Found
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-        "409":
-          description: Conflict
           schema:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
         "500":

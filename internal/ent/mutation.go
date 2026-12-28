@@ -2366,6 +2366,7 @@ type MenuItemMutation struct {
 	addprice           *float64
 	image_url          *string
 	is_available       *bool
+	deleted_at         *time.Time
 	clearedFields      map[string]struct{}
 	restaurant         *uuid.UUID
 	clearedrestaurant  bool
@@ -2856,6 +2857,55 @@ func (m *MenuItemMutation) ResetCategoryID() {
 	delete(m.clearedFields, menuitem.FieldCategoryID)
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (m *MenuItemMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *MenuItemMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the MenuItem entity.
+// If the MenuItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MenuItemMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *MenuItemMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[menuitem.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *MenuItemMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[menuitem.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *MenuItemMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, menuitem.FieldDeletedAt)
+}
+
 // ClearRestaurant clears the "restaurant" edge to the Restaurant entity.
 func (m *MenuItemMutation) ClearRestaurant() {
 	m.clearedrestaurant = true
@@ -3052,7 +3102,7 @@ func (m *MenuItemMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MenuItemMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 10)
 	if m.update_time != nil {
 		fields = append(fields, menuitem.FieldUpdateTime)
 	}
@@ -3080,6 +3130,9 @@ func (m *MenuItemMutation) Fields() []string {
 	if m.category != nil {
 		fields = append(fields, menuitem.FieldCategoryID)
 	}
+	if m.deleted_at != nil {
+		fields = append(fields, menuitem.FieldDeletedAt)
+	}
 	return fields
 }
 
@@ -3106,6 +3159,8 @@ func (m *MenuItemMutation) Field(name string) (ent.Value, bool) {
 		return m.RestaurantID()
 	case menuitem.FieldCategoryID:
 		return m.CategoryID()
+	case menuitem.FieldDeletedAt:
+		return m.DeletedAt()
 	}
 	return nil, false
 }
@@ -3133,6 +3188,8 @@ func (m *MenuItemMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldRestaurantID(ctx)
 	case menuitem.FieldCategoryID:
 		return m.OldCategoryID(ctx)
+	case menuitem.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown MenuItem field %s", name)
 }
@@ -3205,6 +3262,13 @@ func (m *MenuItemMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCategoryID(v)
 		return nil
+	case menuitem.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
 	}
 	return fmt.Errorf("unknown MenuItem field %s", name)
 }
@@ -3256,6 +3320,9 @@ func (m *MenuItemMutation) ClearedFields() []string {
 	if m.FieldCleared(menuitem.FieldCategoryID) {
 		fields = append(fields, menuitem.FieldCategoryID)
 	}
+	if m.FieldCleared(menuitem.FieldDeletedAt) {
+		fields = append(fields, menuitem.FieldDeletedAt)
+	}
 	return fields
 }
 
@@ -3275,6 +3342,9 @@ func (m *MenuItemMutation) ClearField(name string) error {
 		return nil
 	case menuitem.FieldCategoryID:
 		m.ClearCategoryID()
+		return nil
+	case menuitem.FieldDeletedAt:
+		m.ClearDeletedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown MenuItem nullable field %s", name)
@@ -3310,6 +3380,9 @@ func (m *MenuItemMutation) ResetField(name string) error {
 		return nil
 	case menuitem.FieldCategoryID:
 		m.ResetCategoryID()
+		return nil
+	case menuitem.FieldDeletedAt:
+		m.ResetDeletedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown MenuItem field %s", name)

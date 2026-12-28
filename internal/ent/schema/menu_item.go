@@ -48,13 +48,20 @@ func (MenuItem) Fields() []ent.Field {
 		field.UUID("category_id", uuid.UUID{}).
 			Optional().
 			Comment("ID of the category this menu item belongs to"),
+		field.Time("deleted_at").
+			Optional().
+			Nillable().
+			Comment("When the menu item was deleted; null while it is on the menu"),
 	}
 }
 
 func (MenuItem) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("restaurant_id", "create_time", "id").
-			Annotations(entsql.DescColumns("create_time")),
+			Annotations(
+				entsql.DescColumns("create_time"),
+				entsql.IndexWhere("deleted_at IS NULL"),
+			),
 	}
 }
 

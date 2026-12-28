@@ -53,6 +53,8 @@ func WithModifierOptions() MenuItemQueryOptions {
 	}
 }
 
+// MenuItemRepository soft-deletes menu items, because past orders reference
+// them. Every method treats a deleted item as if it didn't exist.
 type MenuItemRepository interface {
 	Create(ctx context.Context, req *dto.CreateMenuItemRequest) (*dto.MenuItem, error)
 	List(ctx context.Context, restaurantID uuid.UUID, req pagination.PageRequest) (*pagination.PageResponse[*dto.MenuItemListItem], error)
@@ -92,7 +94,7 @@ func (r *menuItemRepository) List(ctx context.Context, restaurantID uuid.UUID, r
 	req.Sort = menuItemListSort
 
 	q := r.client.MenuItem.Query().
-		Where(menuitem.RestaurantIDEQ(restaurantID)).
+		Where(menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
 		WithCategory()
 
 	page, err := pagination.Run(ctx, newMenuItemQueryExecutor(q), req, menuItemSortFields, func(r *ent.MenuItem) string {
@@ -147,7 +149,7 @@ func mapToMenuItemListItem(item *ent.MenuItem) *dto.MenuItemListItem {
 
 func (r *menuItemRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.MenuItem, error) {
 	item, err := r.client.MenuItem.Query().
-		Where(menuitem.IDEQ(id), menuitem.RestaurantIDEQ(restaurantID)).
+		Where(menuitem.IDEQ(id), menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -161,7 +163,7 @@ func (r *menuItemRepository) GetByID(ctx context.Context, restaurantID uuid.UUID
 func (r *menuItemRepository) GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID], opts ...MenuItemQueryOptions) (map[uuid.UUID]*dto.MenuItem, error) {
 	query := r.client.MenuItem.
 		Query().
-		Where(menuitem.IDIn(ids.Items()...))
+		Where(menuitem.IDIn(ids.Items()...), menuitem.DeletedAtIsNil())
 
 	for _, opt := range opts {
 		opt(query)
@@ -208,7 +210,8 @@ func (r *menuItemRepository) GetByIDsStrict(ctx context.Context, ids ds.Set[uuid
 // }
 
 func (r *menuItemRepository) Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error) {
-	update := r.client.MenuItem.UpdateOneID(id).Where(menuitem.RestaurantIDEQ(restaurantID))
+	update := r.client.MenuItem.UpdateOneID(id).
+		Where(menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil())
 	if req.Name != nil {
 		update.SetName(*req.Name)
 	}
@@ -240,15 +243,13 @@ func (r *menuItemRepository) Update(ctx context.Context, restaurantID uuid.UUID,
 
 func (r *menuItemRepository) Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error {
 	err := r.client.MenuItem.
-		DeleteOneID(id).
-		Where(menuitem.RestaurantIDEQ(restaurantID)).
+		UpdateOneID(id).
+		Where(menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
+		SetDeletedAt(time.Now()).
 		Exec(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
 			return apperr.NotFound("menu item %s", id)
-		}
-		if ent.IsConstraintError(err) {
-			return apperr.Conflict("This item is part of existing orders and can't be deleted. Mark it as unavailable instead.")
 		}
 		return fmt.Errorf("failed to delete menu item: %w", err)
 	}
@@ -258,7 +259,7 @@ func (r *menuItemRepository) Delete(ctx context.Context, restaurantID uuid.UUID,
 func (r *menuItemRepository) GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error) {
 	rest, err := r.client.MenuItem.
 		Query().
-		Where(menuitem.IDEQ(id)).
+		Where(menuitem.IDEQ(id), menuitem.DeletedAtIsNil()).
 		QueryRestaurant().
 		Select(restaurant.FieldID, restaurant.FieldOwnerID).
 		Only(ctx)

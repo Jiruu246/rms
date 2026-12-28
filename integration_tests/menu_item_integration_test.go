@@ -215,15 +215,31 @@ func (s *MenuItemTestSuite) TestDeleteMenuItem() {
 		w := s.request(restaurant.OwnerID, http.MethodDelete, menuItemURL(item.ID), nil)
 		s.Equal(http.StatusNoContent, w.Code)
 
-		w = s.request(restaurant.OwnerID, http.MethodGet, menuItemURL(item.ID), nil)
-		s.Equal(http.StatusNotFound, w.Code)
+		for method, body := range map[string]any{
+			http.MethodGet:    nil,
+			http.MethodPatch:  `{"name": "Back again"}`,
+			http.MethodDelete: nil,
+		} {
+			w = s.request(restaurant.OwnerID, method, menuItemURL(item.ID), body)
+			s.Equal(http.StatusNotFound, w.Code, method)
+		}
 	})
 
-	s.Run("AlreadyOrdered_Conflict", func() {
+	s.Run("HiddenFromList", func() {
+		kept := s.setupMenuItem(restaurant)
+
+		w := s.request(restaurant.OwnerID, http.MethodGet, menuItemAPIBase+"?restaurant_id="+restaurant.ID.String(), nil)
+		s.Require().Equal(http.StatusOK, w.Code, w.Body.String())
+		page := decodeData[pagination.PageResponse[dto.MenuItemListItem]](s, w)
+		s.Require().Len(page.Data, 1)
+		s.Equal(kept.ID, page.Data[0].ID)
+	})
+
+	s.Run("AlreadyOrdered_KeepsOrderHistory", func() {
 		ordered := s.setupMenuItem(restaurant)
 		order, err := SetupOrder(s.client, s.T().Context())
 		s.Require().NoError(err)
-		_, err = s.client.OrderItem.Create().
+		orderItem, err := s.client.OrderItem.Create().
 			SetOrder(order).
 			SetMenuItem(ordered).
 			SetQuantity(1).
@@ -233,7 +249,12 @@ func (s *MenuItemTestSuite) TestDeleteMenuItem() {
 		s.Require().NoError(err)
 
 		w := s.request(restaurant.OwnerID, http.MethodDelete, menuItemURL(ordered.ID), nil)
-		s.Equal(http.StatusConflict, w.Code)
+		s.Equal(http.StatusNoContent, w.Code)
+
+		stored, err := orderItem.QueryMenuItem().Only(s.T().Context())
+		s.Require().NoError(err)
+		s.Equal(ordered.ID, stored.ID)
+		s.NotNil(stored.DeletedAt)
 	})
 }
 

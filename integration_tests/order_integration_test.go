@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path"
 	"testing"
+	"time"
 
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent/order"
@@ -386,6 +387,14 @@ func (s *OrderTestSuite) TestCreateOrderItemValidations() {
 		Save(s.T().Context())
 	s.Require().NoError(err)
 
+	// Deleted menu item in restaurant1
+	deletedMenuItem, err := CreateMenuItemForRestaurant(s.client, s.T().Context(), restaurant1)
+	s.Require().NoError(err)
+	err = s.client.MenuItem.UpdateOne(deletedMenuItem).
+		SetDeletedAt(time.Now()).
+		Exec(s.T().Context())
+	s.Require().NoError(err)
+
 	// Menu item in restaurant2
 	menuItem2, err := CreateMenuItemForRestaurant(s.client, s.T().Context(), restaurant2)
 	s.Require().NoError(err)
@@ -481,6 +490,20 @@ func (s *OrderTestSuite) TestCreateOrderItemValidations() {
 				OrderItems: []handler.OrderItemSchema{
 					{
 						MenuItemID: nonExistentMenuItemID,
+						Quantity:   1,
+					},
+				},
+			},
+			expected: http.StatusBadRequest,
+		},
+		{
+			testName: "MenuItemDeleted",
+			body: handler.CreateOrderSchema{
+				OrderType:    dto.OrderTypeDINE_IN,
+				RestaurantID: restaurant1.ID,
+				OrderItems: []handler.OrderItemSchema{
+					{
+						MenuItemID: deletedMenuItem.ID,
 						Quantity:   1,
 					},
 				},

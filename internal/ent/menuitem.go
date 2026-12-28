@@ -38,6 +38,8 @@ type MenuItem struct {
 	RestaurantID uuid.UUID `json:"restaurant_id,omitempty"`
 	// ID of the category this menu item belongs to
 	CategoryID uuid.UUID `json:"category_id,omitempty"`
+	// When the menu item was deleted; null while it is on the menu
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the MenuItemQuery when eager-loading is set.
 	Edges               MenuItemEdges `json:"edges"`
@@ -111,7 +113,7 @@ func (*MenuItem) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case menuitem.FieldName, menuitem.FieldDescription, menuitem.FieldImageURL:
 			values[i] = new(sql.NullString)
-		case menuitem.FieldUpdateTime, menuitem.FieldCreateTime:
+		case menuitem.FieldUpdateTime, menuitem.FieldCreateTime, menuitem.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
 		case menuitem.FieldID, menuitem.FieldRestaurantID, menuitem.FieldCategoryID:
 			values[i] = new(uuid.UUID)
@@ -191,6 +193,13 @@ func (_m *MenuItem) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field category_id", values[i])
 			} else if value != nil {
 				_m.CategoryID = *value
+			}
+		case menuitem.FieldDeletedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
+			} else if value.Valid {
+				_m.DeletedAt = new(time.Time)
+				*_m.DeletedAt = value.Time
 			}
 		case menuitem.ForeignKeys[0]:
 			if value, ok := values[i].(*sql.NullScanner); !ok {
@@ -281,6 +290,11 @@ func (_m *MenuItem) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("category_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CategoryID))
+	builder.WriteString(", ")
+	if v := _m.DeletedAt; v != nil {
+		builder.WriteString("deleted_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

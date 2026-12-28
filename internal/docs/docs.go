@@ -658,12 +658,6 @@ const docTemplate = `{
                             "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
                         }
                     },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
-                        }
-                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -2064,7 +2058,6 @@ const docTemplate = `{
             ],
             "properties": {
                 "category_id": {
-                    "description": "CategoryID is optional; null or omitted leaves the item uncategorized.",
                     "type": "string",
                     "x-nullable": true
                 },
@@ -2081,7 +2074,6 @@ const docTemplate = `{
                     "minLength": 1
                 },
                 "price": {
-                    "description": "Price is a pointer so a free item (0) is told apart from a missing price.",
                     "type": "number",
                     "minimum": 0
                 },
@@ -2544,7 +2536,6 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "category_id": {
-                    "description": "CategoryID set to null makes the item uncategorized.",
                     "type": "string",
                     "format": "uuid",
                     "x-nullable": true

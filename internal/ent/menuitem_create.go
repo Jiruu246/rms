@@ -127,6 +127,20 @@ func (_c *MenuItemCreate) SetNillableCategoryID(v *uuid.UUID) *MenuItemCreate {
 	return _c
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *MenuItemCreate) SetDeletedAt(v time.Time) *MenuItemCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *MenuItemCreate) SetNillableDeletedAt(v *time.Time) *MenuItemCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *MenuItemCreate) SetID(v uuid.UUID) *MenuItemCreate {
 	_c.mutation.SetID(v)
@@ -341,6 +355,10 @@ func (_c *MenuItemCreate) createSpec() (*MenuItem, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.IsAvailable(); ok {
 		_spec.SetField(menuitem.FieldIsAvailable, field.TypeBool, value)
 		_node.IsAvailable = value
+	}
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(menuitem.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
 	}
 	if nodes := _c.mutation.RestaurantIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

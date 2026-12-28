@@ -125,6 +125,7 @@ var (
 		{Name: "price", Type: field.TypeFloat64},
 		{Name: "image_url", Type: field.TypeString, Nullable: true},
 		{Name: "is_available", Type: field.TypeBool, Default: true},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "category_id", Type: field.TypeUUID, Nullable: true},
 		{Name: "modifier_menu_items", Type: field.TypeUUID, Nullable: true},
 		{Name: "restaurant_id", Type: field.TypeUUID},
@@ -137,19 +138,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "menu_items_categories_menu_items",
-				Columns:    []*schema.Column{MenuItemsColumns[8]},
+				Columns:    []*schema.Column{MenuItemsColumns[9]},
 				RefColumns: []*schema.Column{CategoriesColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "menu_items_modifiers_menu_items",
-				Columns:    []*schema.Column{MenuItemsColumns[9]},
+				Columns:    []*schema.Column{MenuItemsColumns[10]},
 				RefColumns: []*schema.Column{ModifiersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "menu_items_restaurants_menu_items",
-				Columns:    []*schema.Column{MenuItemsColumns[10]},
+				Columns:    []*schema.Column{MenuItemsColumns[11]},
 				RefColumns: []*schema.Column{RestaurantsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -158,11 +159,12 @@ var (
 			{
 				Name:    "menuitem_restaurant_id_create_time_id",
 				Unique:  false,
-				Columns: []*schema.Column{MenuItemsColumns[10], MenuItemsColumns[2], MenuItemsColumns[0]},
+				Columns: []*schema.Column{MenuItemsColumns[11], MenuItemsColumns[2], MenuItemsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						MenuItemsColumns[2].Name: true,
 					},
+					Where: "deleted_at IS NULL",
 				},
 			},
 		},

@@ -50,7 +50,7 @@ Concretely:
 | Sentinel | HTTP | Notes |
 |----------|------|-------|
 | `apperr.ErrNotFound` | 404 | Message is whatever `apperr.NotFound(...)` was called with — always client-authored, never a raw ent error. |
-| `apperr.ErrForbidden` | **404** | Returned by `authz.PolicyAuthorizer.Authorize` on a denied decision. Deliberately rendered as 404, not 403: this API never confirms a resource exists to a caller who isn't allowed to see it. Message is a generic `"not found"`, not `err.Error()`. The sentinel is still distinct internally — `errors.Is(err, apperr.ErrForbidden)` works anywhere upstream that wants to log/audit the real reason — only the HTTP layer collapses it into not-found. |
+| `apperr.ErrForbidden` | **404** | Returned by `authz.Authorize` on a denied decision. Deliberately rendered as 404, not 403: this API never confirms a resource exists to a caller who isn't allowed to see it. Message is a generic `"not found"`, not `err.Error()`. The sentinel is still distinct internally — `errors.Is(err, apperr.ErrForbidden)` works anywhere upstream that wants to log/audit the real reason — only the HTTP layer collapses it into not-found. |
 | `apperr.ErrInvalid` | 400 | Bad input — malformed request, failed business validation (e.g. order references an unavailable item), or a `pkg/pagination` parse/validation failure (invalid sort field, cursor/sort mismatch, malformed cursor). |
 | `apperr.ErrConflict` | 409 | State conflict — e.g. a unique constraint violation (`ent.IsConstraintError`), like registering a duplicate email. |
 | `apperr.ErrUnauthorized` | 401 | A failed authentication attempt with a caller-crafted, safe message (e.g. `"invalid email or password"`). |

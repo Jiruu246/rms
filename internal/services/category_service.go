@@ -22,14 +22,12 @@ type CategoryService interface {
 type categoryService struct {
 	repo              repos.CategoryRepository
 	restaurantService RestaurantService
-	authorizer        authz.Authorizer
 }
 
 func NewCategoryService(repo repos.CategoryRepository, restaurantService RestaurantService) CategoryService {
 	return &categoryService{
 		repo:              repo,
 		restaurantService: restaurantService,
-		authorizer:        authz.NewPolicyAuthorizer(),
 	}
 }
 
@@ -37,7 +35,7 @@ func NewCategoryService(repo repos.CategoryRepository, restaurantService Restaur
 // owner of its own before it exists, so the check resolves against the
 // restaurant named by req.RestaurantID rather than the (not-yet-created) category.
 func (s *categoryService) Create(ctx context.Context, actor authz.Actor, req *dto.CreateCategoryRequest) (*dto.Category, error) {
-	if err := s.restaurantService.AuthorizeOwnership(ctx, actor, authz.ActionWrite, req.RestaurantID); err != nil {
+	if err := s.restaurantService.AuthorizeOwnership(ctx, actor, req.RestaurantID); err != nil {
 		return nil, err
 	}
 
@@ -49,7 +47,7 @@ func (s *categoryService) GetByID(ctx context.Context, actor authz.Actor, id uui
 		return nil, apperr.Invalid("invalid category id")
 	}
 
-	resource, err := s.authorize(ctx, actor, authz.ActionRead, id)
+	resource, err := s.authorize(ctx, actor, id)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +56,7 @@ func (s *categoryService) GetByID(ctx context.Context, actor authz.Actor, id uui
 }
 
 func (s *categoryService) List(ctx context.Context, actor authz.Actor, restaurantID uuid.UUID, req pagination.PageRequest) (*pagination.PageResponse[*dto.CategoryListItem], error) {
-	if err := s.restaurantService.AuthorizeOwnership(ctx, actor, authz.ActionRead, restaurantID); err != nil {
+	if err := s.restaurantService.AuthorizeOwnership(ctx, actor, restaurantID); err != nil {
 		return nil, err
 	}
 
@@ -70,7 +68,7 @@ func (s *categoryService) Update(ctx context.Context, actor authz.Actor, id uuid
 		return nil, apperr.Invalid("invalid category id")
 	}
 
-	resource, err := s.authorize(ctx, actor, authz.ActionWrite, id)
+	resource, err := s.authorize(ctx, actor, id)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +81,7 @@ func (s *categoryService) Delete(ctx context.Context, actor authz.Actor, id uuid
 		return apperr.Invalid("invalid category id")
 	}
 
-	resource, err := s.authorize(ctx, actor, authz.ActionWrite, id)
+	resource, err := s.authorize(ctx, actor, id)
 	if err != nil {
 		return err
 	}
@@ -91,20 +89,16 @@ func (s *categoryService) Delete(ctx context.Context, actor authz.Actor, id uuid
 	return s.repo.Delete(ctx, resource.RestaurantID, id)
 }
 
-// authorize resolves the category's authz.Resource, checks the actor may perform
-// action on it, and returns the resource so callers can scope the follow-up repo
-// query by RestaurantID (defense in depth — see documentation/AuthzFramework.md).
-func (s *categoryService) authorize(ctx context.Context, actor authz.Actor, action authz.Action, id uuid.UUID) (authz.Resource, error) {
+// authorize resolves the category's authz.Resource, checks the actor may access
+// it, and returns the resource so callers can scope the follow-up repo query by
+// RestaurantID (defense in depth — see documentation/AuthzFramework.md).
+func (s *categoryService) authorize(ctx context.Context, actor authz.Actor, id uuid.UUID) (authz.Resource, error) {
 	resource, err := s.repo.GetAuthorizationResource(ctx, id)
 	if err != nil {
 		return authz.Resource{}, err
 	}
 
-	if _, err := s.authorizer.Authorize(ctx, authz.Request{
-		Actor:    actor,
-		Action:   action,
-		Resource: resource,
-	}); err != nil {
+	if err := authz.Authorize(actor, resource); err != nil {
 		return authz.Resource{}, err
 	}
 	return resource, nil

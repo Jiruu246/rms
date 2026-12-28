@@ -247,7 +247,7 @@ func TestRestaurantService_GetByID(t *testing.T) {
 			actor: owner,
 			mockSetup: func(mockRepo *MockRestaurantRepository) {
 				mockRepo.On("GetAuthorizationResource", mock.Anything, testId).
-					Return(authz.Resource{ID: testId, RestaurantID: testId, OwnerUserID: ownerId}, nil)
+					Return(authz.Resource{RestaurantID: testId, OwnerUserID: ownerId}, nil)
 				expectedRestaurant := &dto.Restaurant{
 					ID:   testId,
 					Name: "Test Restaurant",
@@ -262,7 +262,7 @@ func TestRestaurantService_GetByID(t *testing.T) {
 			actor: owner,
 			mockSetup: func(mockRepo *MockRestaurantRepository) {
 				mockRepo.On("GetAuthorizationResource", mock.Anything, testId).
-					Return(authz.Resource{ID: testId, RestaurantID: testId, OwnerUserID: ownerId}, nil)
+					Return(authz.Resource{RestaurantID: testId, OwnerUserID: ownerId}, nil)
 				mockRepo.On("GetByID", mock.Anything, testId).Return(nil, errors.New("restaurant not found"))
 			},
 			expectedError: "restaurant not found",
@@ -273,7 +273,7 @@ func TestRestaurantService_GetByID(t *testing.T) {
 			actor: stranger,
 			mockSetup: func(mockRepo *MockRestaurantRepository) {
 				mockRepo.On("GetAuthorizationResource", mock.Anything, testId).
-					Return(authz.Resource{ID: testId, RestaurantID: testId, OwnerUserID: ownerId}, nil)
+					Return(authz.Resource{RestaurantID: testId, OwnerUserID: ownerId}, nil)
 			},
 			expectedError: apperr.ErrForbidden.Error(),
 		},
@@ -308,7 +308,7 @@ func TestRestaurantService_Update(t *testing.T) {
 	ownerId := uuid.New()
 	owner := authz.Actor{UserID: ownerId}
 	stranger := authz.Actor{UserID: uuid.New()}
-	resource := authz.Resource{ID: restaurantId, RestaurantID: restaurantId, OwnerUserID: ownerId}
+	resource := authz.Resource{RestaurantID: restaurantId, OwnerUserID: ownerId}
 
 	nameNew := "Updated Restaurant"
 	descriptionNew := "Updated Description"
@@ -572,7 +572,7 @@ func TestRestaurantService_CreateImageUpload_Succeeds(t *testing.T) {
 	restaurantID := uuid.New()
 	ownerID := uuid.New()
 	owner := authz.Actor{UserID: ownerID}
-	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+	resource := authz.Resource{RestaurantID: restaurantID, OwnerUserID: ownerID}
 
 	expected := &dto.CreateUploadResult{UploadID: uuid.New()}
 	req := &dto.CreateUploadRequest{ContentType: "image/png", SizeBytes: 2048}
@@ -597,7 +597,7 @@ func TestRestaurantService_CreateImageUpload_Forbidden(t *testing.T) {
 	restaurantID := uuid.New()
 	ownerID := uuid.New()
 	stranger := authz.Actor{UserID: uuid.New()}
-	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+	resource := authz.Resource{RestaurantID: restaurantID, OwnerUserID: ownerID}
 
 	mockRepo := new(MockRestaurantRepository)
 	mockMediaService := new(MockMediaService)
@@ -618,7 +618,7 @@ func TestRestaurantService_UpdateImage_Succeeds(t *testing.T) {
 	restaurantID := uuid.New()
 	ownerID := uuid.New()
 	owner := authz.Actor{UserID: ownerID}
-	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+	resource := authz.Resource{RestaurantID: restaurantID, OwnerUserID: ownerID}
 
 	uploadID := uuid.New()
 	newAssetID := uuid.New()
@@ -651,7 +651,7 @@ func TestRestaurantService_UpdateImage_ConsumeFails(t *testing.T) {
 	restaurantID := uuid.New()
 	ownerID := uuid.New()
 	owner := authz.Actor{UserID: ownerID}
-	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+	resource := authz.Resource{RestaurantID: restaurantID, OwnerUserID: ownerID}
 
 	uploadID := uuid.New()
 
@@ -677,7 +677,7 @@ func TestRestaurantService_UpdateImage_SwapImageFailsIsSurfaced(t *testing.T) {
 	restaurantID := uuid.New()
 	ownerID := uuid.New()
 	owner := authz.Actor{UserID: ownerID}
-	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+	resource := authz.Resource{RestaurantID: restaurantID, OwnerUserID: ownerID}
 
 	uploadID := uuid.New()
 	newAssetID := uuid.New()
@@ -705,7 +705,7 @@ func TestRestaurantService_UpdateImage_ConsumeConflictIsSurfaced(t *testing.T) {
 	restaurantID := uuid.New()
 	ownerID := uuid.New()
 	owner := authz.Actor{UserID: ownerID}
-	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+	resource := authz.Resource{RestaurantID: restaurantID, OwnerUserID: ownerID}
 
 	uploadID := uuid.New()
 	conflict := apperr.Conflict("media upload %s has already been consumed", uploadID)
@@ -732,7 +732,7 @@ func TestRestaurantService_ClearImage_Succeeds(t *testing.T) {
 	restaurantID := uuid.New()
 	ownerID := uuid.New()
 	owner := authz.Actor{UserID: ownerID}
-	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+	resource := authz.Resource{RestaurantID: restaurantID, OwnerUserID: ownerID}
 	assetID := uuid.New()
 	updated := &dto.Restaurant{ID: restaurantID}
 
@@ -758,7 +758,7 @@ func TestRestaurantService_ClearImage_EmptySlotSucceeds(t *testing.T) {
 	restaurantID := uuid.New()
 	ownerID := uuid.New()
 	owner := authz.Actor{UserID: ownerID}
-	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+	resource := authz.Resource{RestaurantID: restaurantID, OwnerUserID: ownerID}
 	current := &dto.Restaurant{ID: restaurantID}
 
 	mockRepo := new(MockRestaurantRepository)
@@ -783,7 +783,7 @@ func TestRestaurantService_ClearImage_SwapImageFailsIsSurfaced(t *testing.T) {
 	restaurantID := uuid.New()
 	ownerID := uuid.New()
 	owner := authz.Actor{UserID: ownerID}
-	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+	resource := authz.Resource{RestaurantID: restaurantID, OwnerUserID: ownerID}
 
 	mockRepo := new(MockRestaurantRepository)
 	mockMediaService := new(MockMediaService)
@@ -807,7 +807,7 @@ func TestRestaurantService_ClearImage_Forbidden(t *testing.T) {
 	restaurantID := uuid.New()
 	ownerID := uuid.New()
 	stranger := authz.Actor{UserID: uuid.New()}
-	resource := authz.Resource{ID: restaurantID, RestaurantID: restaurantID, OwnerUserID: ownerID}
+	resource := authz.Resource{RestaurantID: restaurantID, OwnerUserID: ownerID}
 
 	mockRepo := new(MockRestaurantRepository)
 	mockMediaService := new(MockMediaService)

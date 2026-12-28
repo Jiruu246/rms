@@ -258,8 +258,6 @@ func (r *categoryRepository) GetAuthorizationResource(ctx context.Context, id uu
 	}
 
 	return authz.Resource{
-		Type:         authz.ResourceCategory,
-		ID:           id,
 		RestaurantID: rest.ID,
 		OwnerUserID:  rest.OwnerID,
 	}, nil

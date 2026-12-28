@@ -644,7 +644,7 @@ error content itself:
 | Malformed upload ID or restaurant ID in the URL path, unrecognized `:slot` (anything other than `logo`/`cover`) | none — handler-level `utils.WriteBadRequest` | 400 |
 | Upload is unknown, owned by someone else, or already consumed (consuming deletes the row, so all three look the same) | `apperr.ErrNotFound` | 404 |
 | Upload expired, or no object uploaded yet | `apperr.ErrConflict` | 409 |
-| Actor fails `authz.PolicyAuthorizer` (self-ownership check) | `apperr.ErrForbidden` | 404 (never 403 — see error-handling doc) |
+| Actor does not own the restaurant (`authz.Authorize`) | `apperr.ErrForbidden` | 404 (never 403 — see error-handling doc) |
 | Missing/invalid `Authorization` header | `apperr.ErrUnauthorized` (via JWT middleware) | 401 |
 | Anything else (provider/network failure, unexpected bug, including the object-key self-check) | none — opaque `error` | 500, generic fallback message; real error only logged server-side |
 

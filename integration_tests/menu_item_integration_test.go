@@ -219,3 +219,42 @@ func (s *MenuItemTestSuite) TestDeleteMenuItem() {
 		s.Equal(http.StatusNotFound, w.Code)
 	})
 }
+
+func (s *MenuItemTestSuite) TestMenuItemCategory() {
+	restaurant := s.setupRestaurant()
+	category := s.setupCategory(restaurant)
+	foreignCategory := s.setupCategory(s.setupRestaurant())
+	createBody := func(categoryID string) string {
+		return fmt.Sprintf(`{"name": "Latte", "price": 5, "restaurant_id": %q, "category_id": %s}`, restaurant.ID, categoryID)
+	}
+
+	s.Run("CreateUncategorized", func() {
+		w := s.request(restaurant.OwnerID, http.MethodPost, menuItemAPIBase, createBody("null"))
+		s.Require().Equal(http.StatusCreated, w.Code, w.Body.String())
+		s.Nil(decodeData[dto.MenuItem](s, w).CategoryID)
+	})
+
+	s.Run("CreateWithAnotherRestaurantsCategory_BadRequest", func() {
+		w := s.request(restaurant.OwnerID, http.MethodPost, menuItemAPIBase, createBody(fmt.Sprintf("%q", foreignCategory.ID)))
+		s.Equal(http.StatusBadRequest, w.Code)
+	})
+
+	s.Run("SetKeepThenClear", func() {
+		item := s.setupMenuItem(restaurant)
+		patch := func(body string) *uuid.UUID {
+			w := s.request(restaurant.OwnerID, http.MethodPatch, menuItemURL(item.ID), body)
+			s.Require().Equal(http.StatusOK, w.Code, w.Body.String())
+			return decodeData[dto.MenuItem](s, w).CategoryID
+		}
+
+		s.Equal(&category.ID, patch(fmt.Sprintf(`{"category_id": %q}`, category.ID)))
+		s.Equal(&category.ID, patch(`{"name": "Renamed"}`), "omitting category_id must keep it")
+		s.Nil(patch(`{"category_id": null}`))
+	})
+
+	s.Run("UpdateToAnotherRestaurantsCategory_BadRequest", func() {
+		item := s.setupMenuItem(restaurant)
+		w := s.request(restaurant.OwnerID, http.MethodPatch, menuItemURL(item.ID), fmt.Sprintf(`{"category_id": %q}`, foreignCategory.ID))
+		s.Equal(http.StatusBadRequest, w.Code)
+	})
+}

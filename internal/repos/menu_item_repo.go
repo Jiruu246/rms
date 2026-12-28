@@ -87,10 +87,8 @@ func (r *menuItemRepository) Create(ctx context.Context, req *dto.CreateMenuItem
 		SetDescription(req.Description).
 		SetPrice(req.Price).
 		SetIsAvailable(req.IsAvailable).
-		SetRestaurantID(req.RestaurantID)
-	if req.CategoryID != uuid.Nil {
-		create = create.SetCategoryID(req.CategoryID)
-	}
+		SetRestaurantID(req.RestaurantID).
+		SetNillableCategoryID(req.CategoryID)
 	item, err := create.Save(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create menu item: %w", err)
@@ -233,8 +231,12 @@ func (r *menuItemRepository) Update(ctx context.Context, restaurantID uuid.UUID,
 	if req.IsAvailable != nil {
 		update.SetIsAvailable(*req.IsAvailable)
 	}
-	if req.CategoryID != nil {
-		update.SetCategoryID(*req.CategoryID)
+	if req.CategoryID.Set {
+		if req.CategoryID.Value != nil {
+			update.SetCategoryID(*req.CategoryID.Value)
+		} else {
+			update.ClearCategoryID()
+		}
 	}
 	updated, err := update.Save(ctx)
 	if err != nil {
@@ -292,6 +294,12 @@ func mapToMenuItemResponse(item *ent.MenuItem) *dto.MenuItem {
 		}
 	}
 
+	// ent reads a NULL category_id as uuid.Nil.
+	var categoryID *uuid.UUID
+	if item.CategoryID != uuid.Nil {
+		categoryID = &item.CategoryID
+	}
+
 	return &dto.MenuItem{
 		ID:           item.ID,
 		Name:         item.Name,
@@ -299,7 +307,7 @@ func mapToMenuItemResponse(item *ent.MenuItem) *dto.MenuItem {
 		Price:        item.Price,
 		IsAvailable:  item.IsAvailable,
 		RestaurantID: item.RestaurantID,
-		CategoryID:   item.CategoryID,
+		CategoryID:   categoryID,
 		Modifiers:    modifiers,
 	}
 }

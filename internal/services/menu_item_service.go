@@ -2,7 +2,9 @@ package services
 
 import (
 	"context"
+	"errors"
 
+	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/authz"
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/repos"
@@ -27,13 +29,15 @@ type MenuItemService interface {
 
 type menuItemService struct {
 	repo              repos.MenuItemRepository
+	categoryRepo      repos.CategoryRepository
 	restaurantService RestaurantService
 	authorizer        authz.Authorizer
 }
 
-func NewMenuItemService(repo repos.MenuItemRepository, restaurantService RestaurantService) MenuItemService {
+func NewMenuItemService(repo repos.MenuItemRepository, categoryRepo repos.CategoryRepository, restaurantService RestaurantService) MenuItemService {
 	return &menuItemService{
 		repo:              repo,
+		categoryRepo:      categoryRepo,
 		restaurantService: restaurantService,
 		authorizer:        authz.NewPolicyAuthorizer(),
 	}
@@ -46,7 +50,23 @@ func (s *menuItemService) Create(ctx context.Context, actor authz.Actor, req *dt
 		return nil, err
 	}
 
+	if err := s.validateCategoryOwner(ctx, req.RestaurantID, req.CategoryID); err != nil {
+		return nil, err
+	}
+
 	return s.repo.Create(ctx, req)
+}
+
+func (s *menuItemService) validateCategoryOwner(ctx context.Context, restaurantID uuid.UUID, categoryID *uuid.UUID) error {
+	if categoryID == nil {
+		return nil
+	}
+
+	_, err := s.categoryRepo.GetByID(ctx, restaurantID, *categoryID)
+	if errors.Is(err, apperr.ErrNotFound) {
+		return apperr.Invalid("category %s does not exist in this restaurant", *categoryID)
+	}
+	return err
 }
 
 func (s *menuItemService) List(ctx context.Context, actor authz.Actor, restaurantID uuid.UUID, req pagination.PageRequest) (*pagination.PageResponse[*dto.MenuItemListItem], error) {
@@ -69,6 +89,10 @@ func (s *menuItemService) GetByID(ctx context.Context, actor authz.Actor, id uui
 func (s *menuItemService) Update(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error) {
 	resource, err := s.authorize(ctx, actor, ActionUpdateMenuItem, id)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := s.validateCategoryOwner(ctx, resource.RestaurantID, req.CategoryID.Value); err != nil {
 		return nil, err
 	}
 

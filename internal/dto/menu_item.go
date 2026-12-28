@@ -6,20 +6,20 @@ import (
 
 // TODO: put rquest struct into Handler layer
 type CreateMenuItemRequest struct {
-	Name         string    `json:"name" validate:"required"`
-	Description  string    `json:"description"`
-	Price        float64   `json:"price" validate:"required"`
-	IsAvailable  bool      `json:"is_available"`
-	RestaurantID uuid.UUID `json:"restaurant_id" validate:"required"`
-	CategoryID   uuid.UUID `json:"category_id"`
+	Name         string     `json:"name" validate:"required"`
+	Description  string     `json:"description"`
+	Price        float64    `json:"price" validate:"required"`
+	IsAvailable  bool       `json:"is_available"`
+	RestaurantID uuid.UUID  `json:"restaurant_id" validate:"required"`
+	CategoryID   *uuid.UUID `json:"category_id" extensions:"x-nullable"`
 }
 
 type UpdateMenuItemRequest struct {
-	Name        *string    `json:"name"`
-	Description *string    `json:"description"`
-	Price       *float64   `json:"price"`
-	IsAvailable *bool      `json:"is_available"`
-	CategoryID  *uuid.UUID `json:"category_id"`
+	Name        *string             `json:"name"`
+	Description *string             `json:"description"`
+	Price       *float64            `json:"price"`
+	IsAvailable *bool               `json:"is_available"`
+	CategoryID  Nullable[uuid.UUID] `json:"category_id,omitzero" swaggertype:"string" format:"uuid" extensions:"x-nullable"`
 }
 
 type MenuItem struct {
@@ -29,7 +29,7 @@ type MenuItem struct {
 	Price        float64    `json:"price"`
 	IsAvailable  bool       `json:"is_available"`
 	RestaurantID uuid.UUID  `json:"restaurant_id"`
-	CategoryID   uuid.UUID  `json:"category_id"`
+	CategoryID   *uuid.UUID `json:"category_id" extensions:"x-nullable"`
 	Modifiers    []Modifier `json:"modifiers,omitempty"`
 }
 

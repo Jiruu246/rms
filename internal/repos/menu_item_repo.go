@@ -83,7 +83,7 @@ type MenuItemRepository interface {
 	GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.MenuItem, error)
 	GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID], opts ...MenuItemQueryOptions) (map[uuid.UUID]*dto.MenuItem, error)
 	Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error)
-	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (imageAssetID *uuid.UUID, err error)
+	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error
 	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
 	SwapImage(ctx context.Context, id uuid.UUID, slot dto.MenuItemImageSlot, assetID *uuid.UUID) (previous *uuid.UUID, err error)
 	// FindUnavailableMenuItemsByIDsAndRestaurant(ctx context.Context, ids []uuid.UUID, restaurantID uuid.UUID) ([]uuid.UUID, error)
@@ -277,34 +277,21 @@ func (r *menuItemRepository) SwapImage(ctx context.Context, id uuid.UUID, slot d
 	return menuItemImageSlots.swap(ctx, r.client, id, slot, assetID)
 }
 
-// Delete soft-deletes the item, detaches its image and returns the asset it
-// held, or nil if it had none. Run it in a transaction that also retires that
-// asset (see MediaService.ClearMedia).
-func (r *menuItemRepository) Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*uuid.UUID, error) {
-	c := clientFromContext(ctx, r.client)
-	item, err := c.MenuItem.Query().
-		Where(menuitem.IDEQ(id), menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
-		Only(ctx)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, apperr.NotFound("menu item %s", id)
-		}
-		return nil, fmt.Errorf("failed to get menu item: %w", err)
-	}
-
-	err = c.MenuItem.
+// Delete soft-deletes the item. It leaves the image columns alone, so an image
+// attached while the item is being deleted can still be traced from its row.
+func (r *menuItemRepository) Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error {
+	err := clientFromContext(ctx, r.client).MenuItem.
 		UpdateOneID(id).
-		Where(menuitem.DeletedAtIsNil()).
+		Where(menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
 		SetDeletedAt(time.Now()).
-		ClearImageMediaAssetID().
 		Exec(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
-			return nil, apperr.NotFound("menu item %s", id)
+			return apperr.NotFound("menu item %s", id)
 		}
-		return nil, fmt.Errorf("failed to delete menu item: %w", err)
+		return fmt.Errorf("failed to delete menu item: %w", err)
 	}
-	return item.ImageMediaAssetID, nil
+	return nil
 }
 
 func (r *menuItemRepository) GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error) {

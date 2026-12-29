@@ -13,8 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// menuItemImageSlotPurposes declares which upload purpose each menu item image
-// slot accepts. The shared flow lives in media_slots.go.
 var menuItemImageSlotPurposes = map[dto.MenuItemImageSlot]mediaupload.Purpose{
 	dto.MenuItemImageSlotMain: mediaupload.PurposeMenuItemImage,
 }
@@ -34,7 +32,6 @@ type menuItemService struct {
 	repo              repos.MenuItemRepository
 	categoryRepo      repos.CategoryRepository
 	restaurantService RestaurantService
-	mediaService      MediaService
 	images            mediaSlots[dto.MenuItemImageSlot, *dto.MenuItem]
 }
 
@@ -43,7 +40,6 @@ func NewMenuItemService(repo repos.MenuItemRepository, categoryRepo repos.Catego
 		repo:              repo,
 		categoryRepo:      categoryRepo,
 		restaurantService: restaurantService,
-		mediaService:      mediaService,
 	}
 	s.images = mediaSlots[dto.MenuItemImageSlot, *dto.MenuItem]{
 		media:    mediaService,
@@ -68,8 +64,6 @@ func (s *menuItemService) reload(ctx context.Context, id uuid.UUID) (*dto.MenuIt
 	return s.repo.GetByID(ctx, resource.RestaurantID, id)
 }
 
-// Create requires the actor to own the target restaurant, since the item does
-// not exist yet and so has no resource of its own to check.
 func (s *menuItemService) Create(ctx context.Context, actor authz.Actor, req *dto.CreateMenuItemRequest) (*dto.MenuItem, error) {
 	if err := s.restaurantService.AuthorizeOwnership(ctx, actor, req.RestaurantID); err != nil {
 		return nil, err
@@ -124,18 +118,18 @@ func (s *menuItemService) Update(ctx context.Context, actor authz.Actor, id uuid
 	return s.repo.Update(ctx, resource.RestaurantID, id, req)
 }
 
-// Delete removes the item and its image together: if either database write
-// fails, both roll back. The image's file is deleted after that commits, and a
-// failure there is only logged, so a storage outage can't block a deletion.
 func (s *menuItemService) Delete(ctx context.Context, actor authz.Actor, id uuid.UUID) error {
 	resource, err := s.authorize(ctx, actor, id)
 	if err != nil {
 		return err
 	}
 
-	return s.mediaService.ClearMedia(ctx, func(ctx context.Context, _ *uuid.UUID) (*uuid.UUID, error) {
-		return s.repo.Delete(ctx, resource.RestaurantID, id)
-	})
+	for slot := range menuItemImageSlotPurposes {
+		if _, err := s.images.Clear(ctx, actor, id, slot); err != nil {
+			return err
+		}
+	}
+	return s.repo.Delete(ctx, resource.RestaurantID, id)
 }
 
 func (s *menuItemService) CreateImageUpload(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.MenuItemImageSlot, req *dto.CreateUploadRequest) (*dto.CreateUploadResult, error) {

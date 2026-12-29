@@ -68,9 +68,7 @@ This all happens within the request, so the image is ready when it returns.
 
 ### Remove an image
 
-Used when an image is cleared, and when a menu item is deleted.
-
-1. In one transaction, empty the slot (or delete the item) and retire the asset.
+1. In one transaction, empty the slot and retire the asset.
 2. After the commit, delete the file from storage.
 
 ## When to delete the file
@@ -101,6 +99,7 @@ connection and row locks for as long as storage takes to answer.
 |---|---|---|---|
 | A database write or the commit | Error; nothing changed | Nothing extra | Retry |
 | Deleting the file | Success; the image is gone from the app | The file, still public | None today (case 1 below) |
+| Deleting a menu item, after its images were removed | Error; the item is still there **without its images** | Nothing extra | Retry the delete |
 
 An error doesn't always mean nothing happened: a timeout can hide a
 commit that went through. After an unclear failure, clients should reload the
@@ -123,10 +122,11 @@ resource.
 | Storage is down when deleting a menu item | The delete succeeds, but the image's file is left behind (case 1 below). |
 | Restoring a deleted menu item | It would come back without its image, which can't be recovered. |
 | Two changes to the same slot at the same time | Not guarded; one image can be left unused (case 3 below). |
+| Attaching an image while its menu item is being deleted | Not guarded; the image can stay attached to the deleted item (case 4 below). |
 
 ## Leftover files
 
-Staging files are not a concern, because storage expires them. Three rare cases
+Staging files are not a concern, because storage expires them. Four rare cases
 leave a file in its **final location** that nothing removes. None of them shows
 the user a wrong or broken image, and the database always keeps a record of the
 file, so it can be found and cleaned up later.
@@ -136,6 +136,7 @@ file, so it can be found and cleaned up later.
 | 1 | **Replace or remove:** the change is saved, but deleting the old file failed or the server crashed first | Yes, and it still is | Delete the files of retired assets |
 | 2 | **New or replace:** the file was copied, the database step failed, and the user never successfully retried | No, its address was never shared | Delete the copies of expired uploads, then their records |
 | 3 | **Simultaneous changes to one slot** | Possibly, briefly | Prevent it by refusing the second change |
+| 4 | **Attaching while the menu item is being deleted** | Possibly, and it still is | Clear the images still attached to deleted items |
 
 **Decision: no cleanup job, outbox or change-data-capture for now.** They would only
 tidy up leftover files, never fix something a user sees. Reconsider if:

@@ -2364,7 +2364,6 @@ type MenuItemMutation struct {
 	description        *string
 	price              *float64
 	addprice           *float64
-	image_url          *string
 	is_available       *bool
 	deleted_at         *time.Time
 	clearedFields      map[string]struct{}
@@ -2378,6 +2377,8 @@ type MenuItemMutation struct {
 	order_items        map[uuid.UUID]struct{}
 	removedorder_items map[uuid.UUID]struct{}
 	clearedorder_items bool
+	image_asset        *uuid.UUID
+	clearedimage_asset bool
 	done               bool
 	oldValue           func(context.Context) (*MenuItem, error)
 	predicates         []predicate.MenuItem
@@ -2687,53 +2688,53 @@ func (m *MenuItemMutation) ResetPrice() {
 	m.addprice = nil
 }
 
-// SetImageURL sets the "image_url" field.
-func (m *MenuItemMutation) SetImageURL(s string) {
-	m.image_url = &s
+// SetImageMediaAssetID sets the "image_media_asset_id" field.
+func (m *MenuItemMutation) SetImageMediaAssetID(u uuid.UUID) {
+	m.image_asset = &u
 }
 
-// ImageURL returns the value of the "image_url" field in the mutation.
-func (m *MenuItemMutation) ImageURL() (r string, exists bool) {
-	v := m.image_url
+// ImageMediaAssetID returns the value of the "image_media_asset_id" field in the mutation.
+func (m *MenuItemMutation) ImageMediaAssetID() (r uuid.UUID, exists bool) {
+	v := m.image_asset
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldImageURL returns the old "image_url" field's value of the MenuItem entity.
+// OldImageMediaAssetID returns the old "image_media_asset_id" field's value of the MenuItem entity.
 // If the MenuItem object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MenuItemMutation) OldImageURL(ctx context.Context) (v string, err error) {
+func (m *MenuItemMutation) OldImageMediaAssetID(ctx context.Context) (v *uuid.UUID, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldImageURL is only allowed on UpdateOne operations")
+		return v, errors.New("OldImageMediaAssetID is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldImageURL requires an ID field in the mutation")
+		return v, errors.New("OldImageMediaAssetID requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldImageURL: %w", err)
+		return v, fmt.Errorf("querying old value for OldImageMediaAssetID: %w", err)
 	}
-	return oldValue.ImageURL, nil
+	return oldValue.ImageMediaAssetID, nil
 }
 
-// ClearImageURL clears the value of the "image_url" field.
-func (m *MenuItemMutation) ClearImageURL() {
-	m.image_url = nil
-	m.clearedFields[menuitem.FieldImageURL] = struct{}{}
+// ClearImageMediaAssetID clears the value of the "image_media_asset_id" field.
+func (m *MenuItemMutation) ClearImageMediaAssetID() {
+	m.image_asset = nil
+	m.clearedFields[menuitem.FieldImageMediaAssetID] = struct{}{}
 }
 
-// ImageURLCleared returns if the "image_url" field was cleared in this mutation.
-func (m *MenuItemMutation) ImageURLCleared() bool {
-	_, ok := m.clearedFields[menuitem.FieldImageURL]
+// ImageMediaAssetIDCleared returns if the "image_media_asset_id" field was cleared in this mutation.
+func (m *MenuItemMutation) ImageMediaAssetIDCleared() bool {
+	_, ok := m.clearedFields[menuitem.FieldImageMediaAssetID]
 	return ok
 }
 
-// ResetImageURL resets all changes to the "image_url" field.
-func (m *MenuItemMutation) ResetImageURL() {
-	m.image_url = nil
-	delete(m.clearedFields, menuitem.FieldImageURL)
+// ResetImageMediaAssetID resets all changes to the "image_media_asset_id" field.
+func (m *MenuItemMutation) ResetImageMediaAssetID() {
+	m.image_asset = nil
+	delete(m.clearedFields, menuitem.FieldImageMediaAssetID)
 }
 
 // SetIsAvailable sets the "is_available" field.
@@ -3068,6 +3069,46 @@ func (m *MenuItemMutation) ResetOrderItems() {
 	m.removedorder_items = nil
 }
 
+// SetImageAssetID sets the "image_asset" edge to the MediaAsset entity by id.
+func (m *MenuItemMutation) SetImageAssetID(id uuid.UUID) {
+	m.image_asset = &id
+}
+
+// ClearImageAsset clears the "image_asset" edge to the MediaAsset entity.
+func (m *MenuItemMutation) ClearImageAsset() {
+	m.clearedimage_asset = true
+	m.clearedFields[menuitem.FieldImageMediaAssetID] = struct{}{}
+}
+
+// ImageAssetCleared reports if the "image_asset" edge to the MediaAsset entity was cleared.
+func (m *MenuItemMutation) ImageAssetCleared() bool {
+	return m.ImageMediaAssetIDCleared() || m.clearedimage_asset
+}
+
+// ImageAssetID returns the "image_asset" edge ID in the mutation.
+func (m *MenuItemMutation) ImageAssetID() (id uuid.UUID, exists bool) {
+	if m.image_asset != nil {
+		return *m.image_asset, true
+	}
+	return
+}
+
+// ImageAssetIDs returns the "image_asset" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ImageAssetID instead. It exists only for internal usage by the builders.
+func (m *MenuItemMutation) ImageAssetIDs() (ids []uuid.UUID) {
+	if id := m.image_asset; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetImageAsset resets all changes to the "image_asset" edge.
+func (m *MenuItemMutation) ResetImageAsset() {
+	m.image_asset = nil
+	m.clearedimage_asset = false
+}
+
 // Where appends a list predicates to the MenuItemMutation builder.
 func (m *MenuItemMutation) Where(ps ...predicate.MenuItem) {
 	m.predicates = append(m.predicates, ps...)
@@ -3118,8 +3159,8 @@ func (m *MenuItemMutation) Fields() []string {
 	if m.price != nil {
 		fields = append(fields, menuitem.FieldPrice)
 	}
-	if m.image_url != nil {
-		fields = append(fields, menuitem.FieldImageURL)
+	if m.image_asset != nil {
+		fields = append(fields, menuitem.FieldImageMediaAssetID)
 	}
 	if m.is_available != nil {
 		fields = append(fields, menuitem.FieldIsAvailable)
@@ -3151,8 +3192,8 @@ func (m *MenuItemMutation) Field(name string) (ent.Value, bool) {
 		return m.Description()
 	case menuitem.FieldPrice:
 		return m.Price()
-	case menuitem.FieldImageURL:
-		return m.ImageURL()
+	case menuitem.FieldImageMediaAssetID:
+		return m.ImageMediaAssetID()
 	case menuitem.FieldIsAvailable:
 		return m.IsAvailable()
 	case menuitem.FieldRestaurantID:
@@ -3180,8 +3221,8 @@ func (m *MenuItemMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldDescription(ctx)
 	case menuitem.FieldPrice:
 		return m.OldPrice(ctx)
-	case menuitem.FieldImageURL:
-		return m.OldImageURL(ctx)
+	case menuitem.FieldImageMediaAssetID:
+		return m.OldImageMediaAssetID(ctx)
 	case menuitem.FieldIsAvailable:
 		return m.OldIsAvailable(ctx)
 	case menuitem.FieldRestaurantID:
@@ -3234,12 +3275,12 @@ func (m *MenuItemMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetPrice(v)
 		return nil
-	case menuitem.FieldImageURL:
-		v, ok := value.(string)
+	case menuitem.FieldImageMediaAssetID:
+		v, ok := value.(uuid.UUID)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetImageURL(v)
+		m.SetImageMediaAssetID(v)
 		return nil
 	case menuitem.FieldIsAvailable:
 		v, ok := value.(bool)
@@ -3314,8 +3355,8 @@ func (m *MenuItemMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *MenuItemMutation) ClearedFields() []string {
 	var fields []string
-	if m.FieldCleared(menuitem.FieldImageURL) {
-		fields = append(fields, menuitem.FieldImageURL)
+	if m.FieldCleared(menuitem.FieldImageMediaAssetID) {
+		fields = append(fields, menuitem.FieldImageMediaAssetID)
 	}
 	if m.FieldCleared(menuitem.FieldCategoryID) {
 		fields = append(fields, menuitem.FieldCategoryID)
@@ -3337,8 +3378,8 @@ func (m *MenuItemMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *MenuItemMutation) ClearField(name string) error {
 	switch name {
-	case menuitem.FieldImageURL:
-		m.ClearImageURL()
+	case menuitem.FieldImageMediaAssetID:
+		m.ClearImageMediaAssetID()
 		return nil
 	case menuitem.FieldCategoryID:
 		m.ClearCategoryID()
@@ -3369,8 +3410,8 @@ func (m *MenuItemMutation) ResetField(name string) error {
 	case menuitem.FieldPrice:
 		m.ResetPrice()
 		return nil
-	case menuitem.FieldImageURL:
-		m.ResetImageURL()
+	case menuitem.FieldImageMediaAssetID:
+		m.ResetImageMediaAssetID()
 		return nil
 	case menuitem.FieldIsAvailable:
 		m.ResetIsAvailable()
@@ -3390,7 +3431,7 @@ func (m *MenuItemMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *MenuItemMutation) AddedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.restaurant != nil {
 		edges = append(edges, menuitem.EdgeRestaurant)
 	}
@@ -3402,6 +3443,9 @@ func (m *MenuItemMutation) AddedEdges() []string {
 	}
 	if m.order_items != nil {
 		edges = append(edges, menuitem.EdgeOrderItems)
+	}
+	if m.image_asset != nil {
+		edges = append(edges, menuitem.EdgeImageAsset)
 	}
 	return edges
 }
@@ -3430,13 +3474,17 @@ func (m *MenuItemMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case menuitem.EdgeImageAsset:
+		if id := m.image_asset; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *MenuItemMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.removedmodifiers != nil {
 		edges = append(edges, menuitem.EdgeModifiers)
 	}
@@ -3468,7 +3516,7 @@ func (m *MenuItemMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *MenuItemMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.clearedrestaurant {
 		edges = append(edges, menuitem.EdgeRestaurant)
 	}
@@ -3480,6 +3528,9 @@ func (m *MenuItemMutation) ClearedEdges() []string {
 	}
 	if m.clearedorder_items {
 		edges = append(edges, menuitem.EdgeOrderItems)
+	}
+	if m.clearedimage_asset {
+		edges = append(edges, menuitem.EdgeImageAsset)
 	}
 	return edges
 }
@@ -3496,6 +3547,8 @@ func (m *MenuItemMutation) EdgeCleared(name string) bool {
 		return m.clearedmodifiers
 	case menuitem.EdgeOrderItems:
 		return m.clearedorder_items
+	case menuitem.EdgeImageAsset:
+		return m.clearedimage_asset
 	}
 	return false
 }
@@ -3509,6 +3562,9 @@ func (m *MenuItemMutation) ClearEdge(name string) error {
 		return nil
 	case menuitem.EdgeCategory:
 		m.ClearCategory()
+		return nil
+	case menuitem.EdgeImageAsset:
+		m.ClearImageAsset()
 		return nil
 	}
 	return fmt.Errorf("unknown MenuItem unique edge %s", name)
@@ -3529,6 +3585,9 @@ func (m *MenuItemMutation) ResetEdge(name string) error {
 		return nil
 	case menuitem.EdgeOrderItems:
 		m.ResetOrderItems()
+		return nil
+	case menuitem.EdgeImageAsset:
+		m.ResetImageAsset()
 		return nil
 	}
 	return fmt.Errorf("unknown MenuItem edge %s", name)

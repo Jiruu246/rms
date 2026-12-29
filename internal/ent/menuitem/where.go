@@ -81,9 +81,9 @@ func Price(v float64) predicate.MenuItem {
 	return predicate.MenuItem(sql.FieldEQ(FieldPrice, v))
 }
 
-// ImageURL applies equality check predicate on the "image_url" field. It's identical to ImageURLEQ.
-func ImageURL(v string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldEQ(FieldImageURL, v))
+// ImageMediaAssetID applies equality check predicate on the "image_media_asset_id" field. It's identical to ImageMediaAssetIDEQ.
+func ImageMediaAssetID(v uuid.UUID) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldEQ(FieldImageMediaAssetID, v))
 }
 
 // IsAvailable applies equality check predicate on the "is_available" field. It's identical to IsAvailableEQ.
@@ -356,79 +356,34 @@ func PriceLTE(v float64) predicate.MenuItem {
 	return predicate.MenuItem(sql.FieldLTE(FieldPrice, v))
 }
 
-// ImageURLEQ applies the EQ predicate on the "image_url" field.
-func ImageURLEQ(v string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldEQ(FieldImageURL, v))
+// ImageMediaAssetIDEQ applies the EQ predicate on the "image_media_asset_id" field.
+func ImageMediaAssetIDEQ(v uuid.UUID) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldEQ(FieldImageMediaAssetID, v))
 }
 
-// ImageURLNEQ applies the NEQ predicate on the "image_url" field.
-func ImageURLNEQ(v string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldNEQ(FieldImageURL, v))
+// ImageMediaAssetIDNEQ applies the NEQ predicate on the "image_media_asset_id" field.
+func ImageMediaAssetIDNEQ(v uuid.UUID) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldNEQ(FieldImageMediaAssetID, v))
 }
 
-// ImageURLIn applies the In predicate on the "image_url" field.
-func ImageURLIn(vs ...string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldIn(FieldImageURL, vs...))
+// ImageMediaAssetIDIn applies the In predicate on the "image_media_asset_id" field.
+func ImageMediaAssetIDIn(vs ...uuid.UUID) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldIn(FieldImageMediaAssetID, vs...))
 }
 
-// ImageURLNotIn applies the NotIn predicate on the "image_url" field.
-func ImageURLNotIn(vs ...string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldNotIn(FieldImageURL, vs...))
+// ImageMediaAssetIDNotIn applies the NotIn predicate on the "image_media_asset_id" field.
+func ImageMediaAssetIDNotIn(vs ...uuid.UUID) predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldNotIn(FieldImageMediaAssetID, vs...))
 }
 
-// ImageURLGT applies the GT predicate on the "image_url" field.
-func ImageURLGT(v string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldGT(FieldImageURL, v))
+// ImageMediaAssetIDIsNil applies the IsNil predicate on the "image_media_asset_id" field.
+func ImageMediaAssetIDIsNil() predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldIsNull(FieldImageMediaAssetID))
 }
 
-// ImageURLGTE applies the GTE predicate on the "image_url" field.
-func ImageURLGTE(v string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldGTE(FieldImageURL, v))
-}
-
-// ImageURLLT applies the LT predicate on the "image_url" field.
-func ImageURLLT(v string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldLT(FieldImageURL, v))
-}
-
-// ImageURLLTE applies the LTE predicate on the "image_url" field.
-func ImageURLLTE(v string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldLTE(FieldImageURL, v))
-}
-
-// ImageURLContains applies the Contains predicate on the "image_url" field.
-func ImageURLContains(v string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldContains(FieldImageURL, v))
-}
-
-// ImageURLHasPrefix applies the HasPrefix predicate on the "image_url" field.
-func ImageURLHasPrefix(v string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldHasPrefix(FieldImageURL, v))
-}
-
-// ImageURLHasSuffix applies the HasSuffix predicate on the "image_url" field.
-func ImageURLHasSuffix(v string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldHasSuffix(FieldImageURL, v))
-}
-
-// ImageURLIsNil applies the IsNil predicate on the "image_url" field.
-func ImageURLIsNil() predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldIsNull(FieldImageURL))
-}
-
-// ImageURLNotNil applies the NotNil predicate on the "image_url" field.
-func ImageURLNotNil() predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldNotNull(FieldImageURL))
-}
-
-// ImageURLEqualFold applies the EqualFold predicate on the "image_url" field.
-func ImageURLEqualFold(v string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldEqualFold(FieldImageURL, v))
-}
-
-// ImageURLContainsFold applies the ContainsFold predicate on the "image_url" field.
-func ImageURLContainsFold(v string) predicate.MenuItem {
-	return predicate.MenuItem(sql.FieldContainsFold(FieldImageURL, v))
+// ImageMediaAssetIDNotNil applies the NotNil predicate on the "image_media_asset_id" field.
+func ImageMediaAssetIDNotNil() predicate.MenuItem {
+	return predicate.MenuItem(sql.FieldNotNull(FieldImageMediaAssetID))
 }
 
 // IsAvailableEQ applies the EQ predicate on the "is_available" field.
@@ -625,6 +580,29 @@ func HasOrderItems() predicate.MenuItem {
 func HasOrderItemsWith(preds ...predicate.OrderItem) predicate.MenuItem {
 	return predicate.MenuItem(func(s *sql.Selector) {
 		step := newOrderItemsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasImageAsset applies the HasEdge predicate on the "image_asset" edge.
+func HasImageAsset() predicate.MenuItem {
+	return predicate.MenuItem(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, ImageAssetTable, ImageAssetColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasImageAssetWith applies the HasEdge predicate on the "image_asset" edge with a given conditions (other predicates).
+func HasImageAssetWith(preds ...predicate.MediaAsset) predicate.MenuItem {
+	return predicate.MenuItem(func(s *sql.Selector) {
+		step := newImageAssetStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

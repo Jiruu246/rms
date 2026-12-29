@@ -3,7 +3,6 @@ package repos
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/authz"
@@ -44,6 +43,7 @@ type RestaurantRepository interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	GetAllForUser(ctx context.Context, userID uuid.UUID) ([]*dto.Restaurant, error)
 	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
+	GetImageAssetID(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot) (*uuid.UUID, error)
 	SwapImage(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot, assetID *uuid.UUID) (previous *uuid.UUID, err error)
 }
 
@@ -167,8 +167,10 @@ func (r *restaurantRepository) Update(ctx context.Context, data *dto.UpdateResta
 	return r.GetByID(ctx, updated.ID)
 }
 
-// SwapImage sets one image slot to assetID (nil clears it) and returns the
-// asset the slot held before. See mediaSlotTable.swap.
+func (r *restaurantRepository) GetImageAssetID(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot) (*uuid.UUID, error) {
+	return restaurantImageSlots.current(ctx, r.client, restaurantID, slot)
+}
+
 func (r *restaurantRepository) SwapImage(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot, assetID *uuid.UUID) (*uuid.UUID, error) {
 	return restaurantImageSlots.swap(ctx, r.client, restaurantID, slot, assetID)
 }
@@ -224,13 +226,6 @@ func (r *restaurantRepository) GetAllForUser(ctx context.Context, userID uuid.UU
 	return responses, nil
 }
 
-func (r *restaurantRepository) buildAssetURL(asset *ent.MediaAsset) string {
-	if asset == nil || r.mediaPublicBaseURL == "" {
-		return ""
-	}
-	return strings.TrimSuffix(r.mediaPublicBaseURL, "/") + "/" + asset.StorageKey
-}
-
 func (r *restaurantRepository) mapToRestaurantResponse(restaurant *ent.Restaurant) *dto.Restaurant {
 	resp := &dto.Restaurant{
 		ID:             restaurant.ID,
@@ -243,8 +238,8 @@ func (r *restaurantRepository) mapToRestaurantResponse(restaurant *ent.Restauran
 		State:          restaurant.State,
 		ZipCode:        restaurant.ZipCode,
 		Country:        restaurant.Country,
-		LogoURL:        r.buildAssetURL(restaurant.Edges.LogoAsset),
-		CoverImageURL:  r.buildAssetURL(restaurant.Edges.CoverImageAsset),
+		LogoURL:        buildAssetURL(r.mediaPublicBaseURL, restaurant.Edges.LogoAsset),
+		CoverImageURL:  buildAssetURL(r.mediaPublicBaseURL, restaurant.Edges.CoverImageAsset),
 		Status:         restaurant.Status.String(),
 		OperatingHours: restaurant.OperatingHours,
 		Currency:       restaurant.Currency,

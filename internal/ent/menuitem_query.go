@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/Jiruu246/rms/internal/ent/category"
+	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
 	"github.com/Jiruu246/rms/internal/ent/modifier"
 	"github.com/Jiruu246/rms/internal/ent/orderitem"
@@ -32,6 +33,7 @@ type MenuItemQuery struct {
 	withCategory   *CategoryQuery
 	withModifiers  *ModifierQuery
 	withOrderItems *OrderItemQuery
+	withImageAsset *MediaAssetQuery
 	withFKs        bool
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -150,6 +152,28 @@ func (_q *MenuItemQuery) QueryOrderItems() *OrderItemQuery {
 			sqlgraph.From(menuitem.Table, menuitem.FieldID, selector),
 			sqlgraph.To(orderitem.Table, orderitem.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, menuitem.OrderItemsTable, menuitem.OrderItemsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryImageAsset chains the current query on the "image_asset" edge.
+func (_q *MenuItemQuery) QueryImageAsset() *MediaAssetQuery {
+	query := (&MediaAssetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(menuitem.Table, menuitem.FieldID, selector),
+			sqlgraph.To(mediaasset.Table, mediaasset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, menuitem.ImageAssetTable, menuitem.ImageAssetColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -353,6 +377,7 @@ func (_q *MenuItemQuery) Clone() *MenuItemQuery {
 		withCategory:   _q.withCategory.Clone(),
 		withModifiers:  _q.withModifiers.Clone(),
 		withOrderItems: _q.withOrderItems.Clone(),
+		withImageAsset: _q.withImageAsset.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -400,6 +425,17 @@ func (_q *MenuItemQuery) WithOrderItems(opts ...func(*OrderItemQuery)) *MenuItem
 		opt(query)
 	}
 	_q.withOrderItems = query
+	return _q
+}
+
+// WithImageAsset tells the query-builder to eager-load the nodes that are connected to
+// the "image_asset" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *MenuItemQuery) WithImageAsset(opts ...func(*MediaAssetQuery)) *MenuItemQuery {
+	query := (&MediaAssetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withImageAsset = query
 	return _q
 }
 
@@ -482,11 +518,12 @@ func (_q *MenuItemQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Men
 		nodes       = []*MenuItem{}
 		withFKs     = _q.withFKs
 		_spec       = _q.querySpec()
-		loadedTypes = [4]bool{
+		loadedTypes = [5]bool{
 			_q.withRestaurant != nil,
 			_q.withCategory != nil,
 			_q.withModifiers != nil,
 			_q.withOrderItems != nil,
+			_q.withImageAsset != nil,
 		}
 	)
 	if withFKs {
@@ -533,6 +570,12 @@ func (_q *MenuItemQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Men
 		if err := _q.loadOrderItems(ctx, query, nodes,
 			func(n *MenuItem) { n.Edges.OrderItems = []*OrderItem{} },
 			func(n *MenuItem, e *OrderItem) { n.Edges.OrderItems = append(n.Edges.OrderItems, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withImageAsset; query != nil {
+		if err := _q.loadImageAsset(ctx, query, nodes, nil,
+			func(n *MenuItem, e *MediaAsset) { n.Edges.ImageAsset = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -658,6 +701,38 @@ func (_q *MenuItemQuery) loadOrderItems(ctx context.Context, query *OrderItemQue
 	}
 	return nil
 }
+func (_q *MenuItemQuery) loadImageAsset(ctx context.Context, query *MediaAssetQuery, nodes []*MenuItem, init func(*MenuItem), assign func(*MenuItem, *MediaAsset)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*MenuItem)
+	for i := range nodes {
+		if nodes[i].ImageMediaAssetID == nil {
+			continue
+		}
+		fk := *nodes[i].ImageMediaAssetID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(mediaasset.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "image_media_asset_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
 
 func (_q *MenuItemQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
@@ -689,6 +764,9 @@ func (_q *MenuItemQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withCategory != nil {
 			_spec.Node.AddColumnOnce(menuitem.FieldCategoryID)
+		}
+		if _q.withImageAsset != nil {
+			_spec.Node.AddColumnOnce(menuitem.FieldImageMediaAssetID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

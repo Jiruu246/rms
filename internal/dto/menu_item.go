@@ -22,6 +22,25 @@ type UpdateMenuItemRequest struct {
 	CategoryID  Nullable[uuid.UUID] `json:"category_id,omitzero" swaggertype:"string" format:"uuid" extensions:"x-nullable"`
 }
 
+type MenuItemImageSlot string
+
+// A menu item has a single image today; it is still a named slot so it goes
+// through the same media flow as every other resource.
+const MenuItemImageSlotMain MenuItemImageSlot = "main"
+
+func ParseMenuItemImageSlot(s string) (slot MenuItemImageSlot, ok bool) {
+	switch MenuItemImageSlot(s) {
+	case MenuItemImageSlotMain:
+		return MenuItemImageSlot(s), true
+	default:
+		return "", false
+	}
+}
+
+type UpdateMenuItemImageRequest struct {
+	UploadID uuid.UUID `json:"upload_id" validate:"required"`
+}
+
 type MenuItem struct {
 	ID           uuid.UUID  `json:"id"`
 	Name         string     `json:"name"`
@@ -30,6 +49,7 @@ type MenuItem struct {
 	IsAvailable  bool       `json:"is_available"`
 	RestaurantID uuid.UUID  `json:"restaurant_id"`
 	CategoryID   *uuid.UUID `json:"category_id" extensions:"x-nullable"`
+	ImageURL     string     `json:"image_url,omitempty"`
 	Modifiers    []Modifier `json:"modifiers,omitempty"`
 }
 
@@ -38,6 +58,7 @@ type MenuItemListItem struct {
 	Name        string            `json:"name"`
 	Price       float64           `json:"price"`
 	IsAvailable bool              `json:"is_available"`
+	ImageURL    string            `json:"image_url,omitempty"`
 	Category    *MenuItemCategory `json:"category" extensions:"x-nullable"`
 }
 

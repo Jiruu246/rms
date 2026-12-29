@@ -25,8 +25,8 @@ const (
 	FieldDescription = "description"
 	// FieldPrice holds the string denoting the price field in the database.
 	FieldPrice = "price"
-	// FieldImageURL holds the string denoting the image_url field in the database.
-	FieldImageURL = "image_url"
+	// FieldImageMediaAssetID holds the string denoting the image_media_asset_id field in the database.
+	FieldImageMediaAssetID = "image_media_asset_id"
 	// FieldIsAvailable holds the string denoting the is_available field in the database.
 	FieldIsAvailable = "is_available"
 	// FieldRestaurantID holds the string denoting the restaurant_id field in the database.
@@ -43,6 +43,8 @@ const (
 	EdgeModifiers = "modifiers"
 	// EdgeOrderItems holds the string denoting the order_items edge name in mutations.
 	EdgeOrderItems = "order_items"
+	// EdgeImageAsset holds the string denoting the image_asset edge name in mutations.
+	EdgeImageAsset = "image_asset"
 	// Table holds the table name of the menuitem in the database.
 	Table = "menu_items"
 	// RestaurantTable is the table that holds the restaurant relation/edge.
@@ -73,6 +75,13 @@ const (
 	OrderItemsInverseTable = "order_items"
 	// OrderItemsColumn is the table column denoting the order_items relation/edge.
 	OrderItemsColumn = "menu_item_id"
+	// ImageAssetTable is the table that holds the image_asset relation/edge.
+	ImageAssetTable = "menu_items"
+	// ImageAssetInverseTable is the table name for the MediaAsset entity.
+	// It exists in this package in order to avoid circular dependency with the "mediaasset" package.
+	ImageAssetInverseTable = "media_assets"
+	// ImageAssetColumn is the table column denoting the image_asset relation/edge.
+	ImageAssetColumn = "image_media_asset_id"
 )
 
 // Columns holds all SQL columns for menuitem fields.
@@ -83,7 +92,7 @@ var Columns = []string{
 	FieldName,
 	FieldDescription,
 	FieldPrice,
-	FieldImageURL,
+	FieldImageMediaAssetID,
 	FieldIsAvailable,
 	FieldRestaurantID,
 	FieldCategoryID,
@@ -165,9 +174,9 @@ func ByPrice(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPrice, opts...).ToFunc()
 }
 
-// ByImageURL orders the results by the image_url field.
-func ByImageURL(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldImageURL, opts...).ToFunc()
+// ByImageMediaAssetID orders the results by the image_media_asset_id field.
+func ByImageMediaAssetID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageMediaAssetID, opts...).ToFunc()
 }
 
 // ByIsAvailable orders the results by the is_available field.
@@ -231,6 +240,13 @@ func ByOrderItems(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newOrderItemsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByImageAssetField orders the results by image_asset field.
+func ByImageAssetField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newImageAssetStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newRestaurantStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -257,5 +273,12 @@ func newOrderItemsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(OrderItemsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, OrderItemsTable, OrderItemsColumn),
+	)
+}
+func newImageAssetStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ImageAssetInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, false, ImageAssetTable, ImageAssetColumn),
 	)
 }

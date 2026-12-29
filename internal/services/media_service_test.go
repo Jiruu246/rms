@@ -238,7 +238,7 @@ func TestMediaService_CreateUpload(t *testing.T) {
 
 // noopWriter stands in for a caller's field write in tests that only care
 // about the media side: it writes nothing and displaces nothing.
-func noopWriter(context.Context, *uuid.UUID) (*uuid.UUID, error) { return nil, nil }
+func noopWriter(context.Context, uuid.UUID) (*uuid.UUID, error) { return nil, nil }
 
 func TestMediaService_ConsumeUpload(t *testing.T) {
 	newPendingUpload := func(actor authz.Actor, uploadID uuid.UUID, objectKey string) *ent.MediaUpload {
@@ -429,8 +429,8 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 			Return(&ent.MediaAsset{ID: assetID, Status: mediaasset.StatusActive}, nil)
 
 		var written *uuid.UUID
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(_ context.Context, newID *uuid.UUID) (*uuid.UUID, error) {
-			written = newID
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(_ context.Context, newID uuid.UUID) (*uuid.UUID, error) {
+			written = &newID
 			return nil, nil
 		})
 
@@ -465,7 +465,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 			Return(&ent.MediaAsset{ID: oldID, StorageKey: oldKey, Status: mediaasset.StatusActive}, nil)
 		mockAssetRepo.On("Delete", mock.Anything, oldID).Return(nil)
 
-		_, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
+		_, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(context.Context, uuid.UUID) (*uuid.UUID, error) {
 			_, oldStored := provider.objects[oldKey]
 			assert.True(t, oldStored, "the old object must survive until after the commit")
 			return &oldID, nil
@@ -500,7 +500,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 			Return(&ent.MediaAsset{ID: oldID, StorageKey: oldKey, Status: mediaasset.StatusActive}, nil)
 		mockAssetRepo.On("Delete", mock.Anything, oldID).Return(nil)
 
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(context.Context, uuid.UUID) (*uuid.UUID, error) {
 			return &oldID, nil
 		})
 
@@ -530,7 +530,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 			Return(&ent.MediaAsset{ID: uuid.New(), Status: mediaasset.StatusActive}, nil)
 
 		writeErr := errors.New("write failed")
-		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
+		result, err := service.ConsumeUpload(t.Context(), actor, uploadID, "", func(context.Context, uuid.UUID) (*uuid.UUID, error) {
 			return nil, writeErr
 		})
 
@@ -598,7 +598,7 @@ func TestMediaService_ConsumeUpload(t *testing.T) {
 	})
 }
 
-func TestMediaService_ClearMedia(t *testing.T) {
+func TestMediaService_DeleteAndDetachAsset(t *testing.T) {
 	const storageKey = "media/2026/12/asset"
 
 	setup := func() (*MockMediaAssetRepository, *fakeStorageProvider, MediaService, uuid.UUID) {
@@ -612,78 +612,73 @@ func TestMediaService_ClearMedia(t *testing.T) {
 		return &ent.MediaAsset{ID: id, StorageKey: storageKey, Status: mediaasset.StatusActive}
 	}
 
-	t.Run("clears the field, soft-deletes the asset, then deletes the object", func(t *testing.T) {
-		mockAssetRepo, provider, service, mediaID := setup()
-		mockAssetRepo.On("GetByID", mock.Anything, mediaID).Return(activeAsset(mediaID), nil)
-		mockAssetRepo.On("Delete", mock.Anything, mediaID).Return(nil)
+	t.Run("deletes the file, then marks the asset deleted and detaches it", func(t *testing.T) {
+		mockAssetRepo, provider, service, assetID := setup()
+		mockAssetRepo.On("GetByID", mock.Anything, assetID).Return(activeAsset(assetID), nil)
+		mockAssetRepo.On("Delete", mock.Anything, assetID).
+			Run(func(mock.Arguments) { assert.Empty(t, provider.objects, "the file must be deleted first") }).
+			Return(nil)
+		detached := false
 
-		written := &mediaID // sentinel: write must be given nil
-		err := service.ClearMedia(t.Context(), func(_ context.Context, newID *uuid.UUID) (*uuid.UUID, error) {
-			written = newID
-			_, stored := provider.objects[storageKey]
-			assert.True(t, stored, "the object must survive until after the commit")
-			return &mediaID, nil
+		err := service.DeleteAndDetachAsset(t.Context(), assetID, func(context.Context) error {
+			detached = true
+			return nil
 		})
 
 		assert.NoError(t, err)
-		assert.Nil(t, written)
-		mockAssetRepo.AssertExpectations(t)
-		_, stored := provider.objects[storageKey]
-		assert.False(t, stored)
-	})
-
-	t.Run("an empty field retires nothing", func(t *testing.T) {
-		mockAssetRepo, provider, service, _ := setup()
-
-		err := service.ClearMedia(t.Context(), func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
-			return nil, nil
-		})
-
-		assert.NoError(t, err)
-		mockAssetRepo.AssertNotCalled(t, "GetByID", mock.Anything, mock.Anything)
-		mockAssetRepo.AssertNotCalled(t, "Delete", mock.Anything, mock.Anything)
-		_, stored := provider.objects[storageKey]
-		assert.True(t, stored)
-	})
-
-	t.Run("write failure retires nothing", func(t *testing.T) {
-		mockAssetRepo, provider, service, _ := setup()
-
-		err := service.ClearMedia(t.Context(), func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
-			return nil, apperr.NotFound("restaurant")
-		})
-
-		assert.ErrorIs(t, err, apperr.ErrNotFound)
-		mockAssetRepo.AssertNotCalled(t, "Delete", mock.Anything, mock.Anything)
-		_, stored := provider.objects[storageKey]
-		assert.True(t, stored)
-	})
-
-	t.Run("failing to delete the object after commit is not an error", func(t *testing.T) {
-		mockAssetRepo, provider, service, mediaID := setup()
-		provider.deleteErr = errors.New("r2 unavailable")
-		mockAssetRepo.On("GetByID", mock.Anything, mediaID).Return(activeAsset(mediaID), nil)
-		mockAssetRepo.On("Delete", mock.Anything, mediaID).Return(nil)
-
-		err := service.ClearMedia(t.Context(), func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
-			return &mediaID, nil
-		})
-
-		assert.NoError(t, err)
+		assert.True(t, detached)
 		mockAssetRepo.AssertExpectations(t)
 	})
 
-	t.Run("a displaced asset that is already gone is skipped", func(t *testing.T) {
-		mockAssetRepo, provider, service, mediaID := setup()
-		mockAssetRepo.On("GetByID", mock.Anything, mediaID).Return(nil, apperr.NotFound("media asset %s", mediaID))
+	t.Run("storage failure changes nothing and doesn't look like a missing resource", func(t *testing.T) {
+		mockAssetRepo, provider, service, assetID := setup()
+		provider.deleteErr = apperr.NotFound("bucket")
+		mockAssetRepo.On("GetByID", mock.Anything, assetID).Return(activeAsset(assetID), nil)
 
-		err := service.ClearMedia(t.Context(), func(context.Context, *uuid.UUID) (*uuid.UUID, error) {
-			return &mediaID, nil
+		err := service.DeleteAndDetachAsset(t.Context(), assetID, func(context.Context) error {
+			t.Error("detach must not run when storage fails")
+			return nil
+		})
+
+		assert.Error(t, err)
+		assert.NotErrorIs(t, err, apperr.ErrNotFound)
+		mockAssetRepo.AssertNotCalled(t, "Delete", mock.Anything, mock.Anything)
+	})
+
+	t.Run("detach failure after the file is gone can be retried", func(t *testing.T) {
+		mockAssetRepo, _, service, assetID := setup()
+		// The rollback leaves the asset active, so the retry finds it again.
+		mockAssetRepo.On("GetByID", mock.Anything, assetID).Return(activeAsset(assetID), nil)
+		mockAssetRepo.On("Delete", mock.Anything, assetID).Return(nil)
+		errDetach := errors.New("database unavailable")
+
+		assert.ErrorIs(t, service.DeleteAndDetachAsset(t.Context(), assetID, func(context.Context) error { return errDetach }), errDetach)
+		assert.NoError(t, service.DeleteAndDetachAsset(t.Context(), assetID, func(context.Context) error { return nil }))
+	})
+
+	t.Run("an already deleted asset is still detached", func(t *testing.T) {
+		mockAssetRepo, _, service, assetID := setup()
+		notFound := apperr.NotFound("media asset %s", assetID)
+		mockAssetRepo.On("GetByID", mock.Anything, assetID).Return(nil, notFound)
+		mockAssetRepo.On("Delete", mock.Anything, assetID).Return(notFound)
+		detached := false
+
+		err := service.DeleteAndDetachAsset(t.Context(), assetID, func(context.Context) error {
+			detached = true
+			return nil
 		})
 
 		assert.NoError(t, err)
-		mockAssetRepo.AssertNotCalled(t, "Delete", mock.Anything, mock.Anything)
-		_, stored := provider.objects[storageKey]
-		assert.True(t, stored)
+		assert.True(t, detached)
+	})
+
+	t.Run("a cancelled request does not interrupt the delete", func(t *testing.T) {
+		mockAssetRepo, _, service, assetID := setup()
+		mockAssetRepo.On("GetByID", mock.Anything, assetID).Return(activeAsset(assetID), nil)
+		mockAssetRepo.On("Delete", mock.Anything, assetID).Return(nil)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		assert.NoError(t, service.DeleteAndDetachAsset(ctx, assetID, func(ctx context.Context) error { return ctx.Err() }))
 	})
 }

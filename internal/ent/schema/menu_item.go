@@ -37,9 +37,10 @@ func (MenuItem) Fields() []ent.Field {
 		field.Float("price").
 			Min(0).
 			Comment("Menu item price"),
-		field.String("image_url").
+		field.UUID("image_media_asset_id", uuid.UUID{}).
 			Optional().
-			Comment("URL of the menu item image"),
+			Nillable().
+			Comment("MediaAsset backing this menu item's image"),
 		field.Bool("is_available").
 			Default(true).
 			Comment("Whether the menu item is available"),
@@ -78,5 +79,8 @@ func (MenuItem) Edges() []ent.Edge {
 			Field("category_id"),
 		edge.To("modifiers", Modifier.Type),
 		edge.To("order_items", OrderItem.Type),
+		edge.To("image_asset", MediaAsset.Type).
+			Field("image_media_asset_id").
+			Unique(),
 	}
 }

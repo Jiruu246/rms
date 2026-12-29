@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/Jiruu246/rms/internal/ent/category"
+	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
 	"github.com/Jiruu246/rms/internal/ent/modifier"
 	"github.com/Jiruu246/rms/internal/ent/orderitem"
@@ -88,23 +89,23 @@ func (_u *MenuItemUpdate) AddPrice(v float64) *MenuItemUpdate {
 	return _u
 }
 
-// SetImageURL sets the "image_url" field.
-func (_u *MenuItemUpdate) SetImageURL(v string) *MenuItemUpdate {
-	_u.mutation.SetImageURL(v)
+// SetImageMediaAssetID sets the "image_media_asset_id" field.
+func (_u *MenuItemUpdate) SetImageMediaAssetID(v uuid.UUID) *MenuItemUpdate {
+	_u.mutation.SetImageMediaAssetID(v)
 	return _u
 }
 
-// SetNillableImageURL sets the "image_url" field if the given value is not nil.
-func (_u *MenuItemUpdate) SetNillableImageURL(v *string) *MenuItemUpdate {
+// SetNillableImageMediaAssetID sets the "image_media_asset_id" field if the given value is not nil.
+func (_u *MenuItemUpdate) SetNillableImageMediaAssetID(v *uuid.UUID) *MenuItemUpdate {
 	if v != nil {
-		_u.SetImageURL(*v)
+		_u.SetImageMediaAssetID(*v)
 	}
 	return _u
 }
 
-// ClearImageURL clears the value of the "image_url" field.
-func (_u *MenuItemUpdate) ClearImageURL() *MenuItemUpdate {
-	_u.mutation.ClearImageURL()
+// ClearImageMediaAssetID clears the value of the "image_media_asset_id" field.
+func (_u *MenuItemUpdate) ClearImageMediaAssetID() *MenuItemUpdate {
+	_u.mutation.ClearImageMediaAssetID()
 	return _u
 }
 
@@ -216,6 +217,25 @@ func (_u *MenuItemUpdate) AddOrderItems(v ...*OrderItem) *MenuItemUpdate {
 	return _u.AddOrderItemIDs(ids...)
 }
 
+// SetImageAssetID sets the "image_asset" edge to the MediaAsset entity by ID.
+func (_u *MenuItemUpdate) SetImageAssetID(id uuid.UUID) *MenuItemUpdate {
+	_u.mutation.SetImageAssetID(id)
+	return _u
+}
+
+// SetNillableImageAssetID sets the "image_asset" edge to the MediaAsset entity by ID if the given value is not nil.
+func (_u *MenuItemUpdate) SetNillableImageAssetID(id *uuid.UUID) *MenuItemUpdate {
+	if id != nil {
+		_u = _u.SetImageAssetID(*id)
+	}
+	return _u
+}
+
+// SetImageAsset sets the "image_asset" edge to the MediaAsset entity.
+func (_u *MenuItemUpdate) SetImageAsset(v *MediaAsset) *MenuItemUpdate {
+	return _u.SetImageAssetID(v.ID)
+}
+
 // Mutation returns the MenuItemMutation object of the builder.
 func (_u *MenuItemUpdate) Mutation() *MenuItemMutation {
 	return _u.mutation
@@ -273,6 +293,12 @@ func (_u *MenuItemUpdate) RemoveOrderItems(v ...*OrderItem) *MenuItemUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveOrderItemIDs(ids...)
+}
+
+// ClearImageAsset clears the "image_asset" edge to the MediaAsset entity.
+func (_u *MenuItemUpdate) ClearImageAsset() *MenuItemUpdate {
+	_u.mutation.ClearImageAsset()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -360,12 +386,6 @@ func (_u *MenuItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedPrice(); ok {
 		_spec.AddField(menuitem.FieldPrice, field.TypeFloat64, value)
-	}
-	if value, ok := _u.mutation.ImageURL(); ok {
-		_spec.SetField(menuitem.FieldImageURL, field.TypeString, value)
-	}
-	if _u.mutation.ImageURLCleared() {
-		_spec.ClearField(menuitem.FieldImageURL, field.TypeString)
 	}
 	if value, ok := _u.mutation.IsAvailable(); ok {
 		_spec.SetField(menuitem.FieldIsAvailable, field.TypeBool, value)
@@ -524,6 +544,35 @@ func (_u *MenuItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.ImageAssetCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   menuitem.ImageAssetTable,
+			Columns: []string{menuitem.ImageAssetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mediaasset.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ImageAssetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   menuitem.ImageAssetTable,
+			Columns: []string{menuitem.ImageAssetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mediaasset.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{menuitem.Label}
@@ -599,23 +648,23 @@ func (_u *MenuItemUpdateOne) AddPrice(v float64) *MenuItemUpdateOne {
 	return _u
 }
 
-// SetImageURL sets the "image_url" field.
-func (_u *MenuItemUpdateOne) SetImageURL(v string) *MenuItemUpdateOne {
-	_u.mutation.SetImageURL(v)
+// SetImageMediaAssetID sets the "image_media_asset_id" field.
+func (_u *MenuItemUpdateOne) SetImageMediaAssetID(v uuid.UUID) *MenuItemUpdateOne {
+	_u.mutation.SetImageMediaAssetID(v)
 	return _u
 }
 
-// SetNillableImageURL sets the "image_url" field if the given value is not nil.
-func (_u *MenuItemUpdateOne) SetNillableImageURL(v *string) *MenuItemUpdateOne {
+// SetNillableImageMediaAssetID sets the "image_media_asset_id" field if the given value is not nil.
+func (_u *MenuItemUpdateOne) SetNillableImageMediaAssetID(v *uuid.UUID) *MenuItemUpdateOne {
 	if v != nil {
-		_u.SetImageURL(*v)
+		_u.SetImageMediaAssetID(*v)
 	}
 	return _u
 }
 
-// ClearImageURL clears the value of the "image_url" field.
-func (_u *MenuItemUpdateOne) ClearImageURL() *MenuItemUpdateOne {
-	_u.mutation.ClearImageURL()
+// ClearImageMediaAssetID clears the value of the "image_media_asset_id" field.
+func (_u *MenuItemUpdateOne) ClearImageMediaAssetID() *MenuItemUpdateOne {
+	_u.mutation.ClearImageMediaAssetID()
 	return _u
 }
 
@@ -727,6 +776,25 @@ func (_u *MenuItemUpdateOne) AddOrderItems(v ...*OrderItem) *MenuItemUpdateOne {
 	return _u.AddOrderItemIDs(ids...)
 }
 
+// SetImageAssetID sets the "image_asset" edge to the MediaAsset entity by ID.
+func (_u *MenuItemUpdateOne) SetImageAssetID(id uuid.UUID) *MenuItemUpdateOne {
+	_u.mutation.SetImageAssetID(id)
+	return _u
+}
+
+// SetNillableImageAssetID sets the "image_asset" edge to the MediaAsset entity by ID if the given value is not nil.
+func (_u *MenuItemUpdateOne) SetNillableImageAssetID(id *uuid.UUID) *MenuItemUpdateOne {
+	if id != nil {
+		_u = _u.SetImageAssetID(*id)
+	}
+	return _u
+}
+
+// SetImageAsset sets the "image_asset" edge to the MediaAsset entity.
+func (_u *MenuItemUpdateOne) SetImageAsset(v *MediaAsset) *MenuItemUpdateOne {
+	return _u.SetImageAssetID(v.ID)
+}
+
 // Mutation returns the MenuItemMutation object of the builder.
 func (_u *MenuItemUpdateOne) Mutation() *MenuItemMutation {
 	return _u.mutation
@@ -784,6 +852,12 @@ func (_u *MenuItemUpdateOne) RemoveOrderItems(v ...*OrderItem) *MenuItemUpdateOn
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveOrderItemIDs(ids...)
+}
+
+// ClearImageAsset clears the "image_asset" edge to the MediaAsset entity.
+func (_u *MenuItemUpdateOne) ClearImageAsset() *MenuItemUpdateOne {
+	_u.mutation.ClearImageAsset()
+	return _u
 }
 
 // Where appends a list predicates to the MenuItemUpdate builder.
@@ -902,12 +976,6 @@ func (_u *MenuItemUpdateOne) sqlSave(ctx context.Context) (_node *MenuItem, err 
 	if value, ok := _u.mutation.AddedPrice(); ok {
 		_spec.AddField(menuitem.FieldPrice, field.TypeFloat64, value)
 	}
-	if value, ok := _u.mutation.ImageURL(); ok {
-		_spec.SetField(menuitem.FieldImageURL, field.TypeString, value)
-	}
-	if _u.mutation.ImageURLCleared() {
-		_spec.ClearField(menuitem.FieldImageURL, field.TypeString)
-	}
 	if value, ok := _u.mutation.IsAvailable(); ok {
 		_spec.SetField(menuitem.FieldIsAvailable, field.TypeBool, value)
 	}
@@ -1058,6 +1126,35 @@ func (_u *MenuItemUpdateOne) sqlSave(ctx context.Context) (_node *MenuItem, err 
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(orderitem.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ImageAssetCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   menuitem.ImageAssetTable,
+			Columns: []string{menuitem.ImageAssetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mediaasset.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ImageAssetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   menuitem.ImageAssetTable,
+			Columns: []string{menuitem.ImageAssetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mediaasset.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

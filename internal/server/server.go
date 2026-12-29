@@ -78,7 +78,7 @@ func (s *Server) routes() {
 	userRepo := repos.NewEntUserRepository(s.client)
 	refreshTokenRepo := repos.NewEntRefreshTokenRepository(s.client)
 	restaurantRepo := repos.NewEntRestaurantRepository(s.client, s.cfg.R2.PublicBaseURL)
-	menuitemRepo := repos.NewEntMenuItemRepository(s.client)
+	menuitemRepo := repos.NewEntMenuItemRepository(s.client, s.cfg.R2.PublicBaseURL)
 	modifierRepo := repos.NewEntModifierRepository(s.client)
 	modifierOptionRepo := repos.NewEntModifierOptionRepository(s.client)
 	orderRepo := repos.NewEntOrderRepository(s.client)
@@ -91,7 +91,7 @@ func (s *Server) routes() {
 	categoryService := services.NewCategoryService(categoryRepo, restaurantService)
 	authService := services.NewAuthService(s.cfg.Auth, userRepo, refreshTokenRepo)
 	userService := services.NewUserService(userRepo)
-	menuItemService := services.NewMenuItemService(menuitemRepo, categoryRepo, restaurantService)
+	menuItemService := services.NewMenuItemService(menuitemRepo, categoryRepo, restaurantService, mediaService)
 	modifierService := services.NewModifierService(modifierRepo)
 	modifierOptionService := services.NewModifierOptionService(modifierOptionRepo)
 	orderService := services.NewOrderService(orderRepo, menuitemRepo, modifierOptionRepo)
@@ -167,6 +167,9 @@ func (s *Server) routes() {
 			menuItems.GET("/:id", menuItemHandler.GetMenuItem)
 			menuItems.PATCH("/:id", menuItemHandler.UpdateMenuItem)
 			menuItems.DELETE("/:id", menuItemHandler.DeleteMenuItem)
+			menuItems.POST("/:id/images/:slot/uploads", menuItemHandler.CreateMenuItemImageUpload)
+			menuItems.PUT("/:id/images/:slot", menuItemHandler.UpdateMenuItemImage)
+			menuItems.DELETE("/:id/images/:slot", menuItemHandler.DeleteMenuItemImage)
 		}
 
 		modifiers := api.Group("/modifiers")

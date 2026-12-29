@@ -3,6 +3,7 @@ package repos
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/ent"
@@ -58,4 +59,13 @@ func (r *mediaAssetRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 
 	return nil
+}
+
+// buildAssetURL returns the public URL of an eager-loaded asset, or "" if there
+// is no asset or no public base URL is configured.
+func buildAssetURL(publicBaseURL string, asset *ent.MediaAsset) string {
+	if asset == nil || publicBaseURL == "" {
+		return ""
+	}
+	return strings.TrimSuffix(publicBaseURL, "/") + "/" + asset.StorageKey
 }

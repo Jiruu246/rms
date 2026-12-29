@@ -75,4 +75,4 @@ Concretely:
    When a caller needs its own write to commit atomically with another
    service's, the other service owns the transaction and takes the caller's
    write as a callback, run inside it — e.g. `MediaService.ConsumeUpload`
-   and `ClearMedia` take the caller's write as a `MediaFieldWriter`.
+   and `DeleteAndDetachAsset` take a callback that updates the caller's own field.

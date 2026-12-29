@@ -123,10 +123,10 @@ var (
 		{Name: "name", Type: field.TypeString, Size: 255},
 		{Name: "description", Type: field.TypeString, Size: 1000, Default: ""},
 		{Name: "price", Type: field.TypeFloat64},
-		{Name: "image_url", Type: field.TypeString, Nullable: true},
 		{Name: "is_available", Type: field.TypeBool, Default: true},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "category_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "image_media_asset_id", Type: field.TypeUUID, Nullable: true},
 		{Name: "modifier_menu_items", Type: field.TypeUUID, Nullable: true},
 		{Name: "restaurant_id", Type: field.TypeUUID},
 	}
@@ -138,8 +138,14 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "menu_items_categories_menu_items",
-				Columns:    []*schema.Column{MenuItemsColumns[9]},
+				Columns:    []*schema.Column{MenuItemsColumns[8]},
 				RefColumns: []*schema.Column{CategoriesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "menu_items_media_assets_image_asset",
+				Columns:    []*schema.Column{MenuItemsColumns[9]},
+				RefColumns: []*schema.Column{MediaAssetsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
@@ -471,8 +477,9 @@ func init() {
 	MediaAssetsTable.ForeignKeys[0].RefTable = UsersTable
 	MediaUploadsTable.ForeignKeys[0].RefTable = UsersTable
 	MenuItemsTable.ForeignKeys[0].RefTable = CategoriesTable
-	MenuItemsTable.ForeignKeys[1].RefTable = ModifiersTable
-	MenuItemsTable.ForeignKeys[2].RefTable = RestaurantsTable
+	MenuItemsTable.ForeignKeys[1].RefTable = MediaAssetsTable
+	MenuItemsTable.ForeignKeys[2].RefTable = ModifiersTable
+	MenuItemsTable.ForeignKeys[3].RefTable = RestaurantsTable
 	ModifiersTable.ForeignKeys[0].RefTable = MenuItemsTable
 	ModifiersTable.ForeignKeys[1].RefTable = RestaurantsTable
 	ModifierOptionsTable.ForeignKeys[0].RefTable = ModifiersTable

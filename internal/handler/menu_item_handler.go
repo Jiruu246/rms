@@ -176,3 +176,140 @@ func (h *MenuItemHandler) DeleteMenuItem(c *gin.Context) {
 	}
 	utils.WriteNoContent(c.Writer)
 }
+
+// CreateMenuItemImageUpload handles
+// POST /api/menu-items/{id}/images/{slot}/uploads
+//
+//	@Summary		Request an upload for a menu item image slot
+//	@Description	Request a presigned upload URL for the named image slot. The declared content_type and size_bytes are bound into the URL: the upload must be sent with every header in upload.headers and a body of exactly size_bytes, or the storage provider rejects it. After the upload is complete, call PUT /menu-items/{id}/images/{slot} with the returned upload_id to attach it.
+//	@Tags			menu-items
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		string						true	"Menu item ID"	format(uuid)
+//	@Param			slot	path		string						true	"Image slot"	Enums(main)
+//	@Param			request	body		dto.CreateUploadRequest	true	"File to be uploaded"
+//	@Success		201		{object}	utils.APIResponse[dto.CreateUploadResult]
+//	@Failure		400		{object}	utils.APIResponse[any]
+//	@Failure		404		{object}	utils.APIResponse[any]
+//	@Failure		500		{object}	utils.APIResponse[any]
+//	@Router			/menu-items/{id}/images/{slot}/uploads [post]
+func (h *MenuItemHandler) CreateMenuItemImageUpload(c *gin.Context) {
+	claims := c.MustGet("claims").(utils.JWTClaims)
+
+	idStr := c.Param("id")
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		utils.WriteBadRequest(c.Writer, "Invalid menu item ID format")
+		return
+	}
+
+	slot, ok := dto.ParseMenuItemImageSlot(c.Param("slot"))
+	if !ok {
+		utils.WriteBadRequest(c.Writer, "Invalid image slot")
+		return
+	}
+
+	var req dto.CreateUploadRequest
+	if err := utils.ParseAndValidateRequest(c, &req); err != nil {
+		utils.WriteBadRequest(c.Writer, err.Error())
+		return
+	}
+
+	result, err := h.service.CreateImageUpload(c.Request.Context(), authz.NewActorFromClaims(claims), id, slot, &req)
+	if err != nil {
+		apperr.WriteHTTPError(c.Writer, err, "Failed to create menu item image upload")
+		return
+	}
+
+	utils.WriteCreated(c.Writer, result)
+}
+
+// UpdateMenuItemImage handles PUT /api/menu-items/{id}/images/{slot}
+//
+//	@Summary		Assign a menu item image slot
+//	@Description	Consumes the given upload (see
+//	@Description	POST /menu-items/{id}/images/{slot}/uploads) and assigns
+//	@Description	the resulting media asset to the named image slot.
+//	@Tags			menu-items
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		string								true	"Menu item ID"	format(uuid)
+//	@Param			slot	path		string								true	"Image slot"	Enums(main)
+//	@Param			request	body		dto.UpdateMenuItemImageRequest	true	"Upload to assign"
+//	@Success		200		{object}	utils.APIResponse[dto.MenuItem]
+//	@Failure		400		{object}	utils.APIResponse[any]
+//	@Failure		404		{object}	utils.APIResponse[any]
+//	@Failure		409		{object}	utils.APIResponse[any]
+//	@Failure		500		{object}	utils.APIResponse[any]
+//	@Router			/menu-items/{id}/images/{slot} [put]
+func (h *MenuItemHandler) UpdateMenuItemImage(c *gin.Context) {
+	claims := c.MustGet("claims").(utils.JWTClaims)
+
+	idStr := c.Param("id")
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		utils.WriteBadRequest(c.Writer, "Invalid menu item ID format")
+		return
+	}
+
+	slot, ok := dto.ParseMenuItemImageSlot(c.Param("slot"))
+	if !ok {
+		utils.WriteBadRequest(c.Writer, "Invalid image slot")
+		return
+	}
+
+	var req dto.UpdateMenuItemImageRequest
+	if err := utils.ParseAndValidateRequest(c, &req); err != nil {
+		utils.WriteBadRequest(c.Writer, err.Error())
+		return
+	}
+
+	updated, err := h.service.UpdateImage(c.Request.Context(), authz.NewActorFromClaims(claims), id, slot, req.UploadID)
+	if err != nil {
+		apperr.WriteHTTPError(c.Writer, err, "Failed to update menu item image")
+		return
+	}
+
+	utils.WriteSuccess(c.Writer, updated)
+}
+
+// DeleteMenuItemImage handles DELETE /api/menu-items/{id}/images/{slot}
+//
+//	@Summary		Clear a menu item image slot
+//	@Description	Clears the image in the named slot.
+//	@Description	Idempotent: clearing an already-empty slot succeeds.
+//	@Tags			menu-items
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		string	true	"Menu item ID"	format(uuid)
+//	@Param			slot	path		string	true	"Image slot"	Enums(main)
+//	@Success		200		{object}	utils.APIResponse[dto.MenuItem]
+//	@Failure		400		{object}	utils.APIResponse[any]
+//	@Failure		404		{object}	utils.APIResponse[any]
+//	@Failure		500		{object}	utils.APIResponse[any]
+//	@Router			/menu-items/{id}/images/{slot} [delete]
+func (h *MenuItemHandler) DeleteMenuItemImage(c *gin.Context) {
+	claims := c.MustGet("claims").(utils.JWTClaims)
+
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		utils.WriteBadRequest(c.Writer, "Invalid menu item ID format")
+		return
+	}
+
+	slot, ok := dto.ParseMenuItemImageSlot(c.Param("slot"))
+	if !ok {
+		utils.WriteBadRequest(c.Writer, "Invalid image slot")
+		return
+	}
+
+	updated, err := h.service.ClearImage(c.Request.Context(), authz.NewActorFromClaims(claims), id, slot)
+	if err != nil {
+		apperr.WriteHTTPError(c.Writer, err, "Failed to clear menu item image")
+		return
+	}
+
+	utils.WriteSuccess(c.Writer, updated)
+}

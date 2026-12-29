@@ -941,6 +941,22 @@ func (c *MenuItemClient) QueryOrderItems(_m *MenuItem) *OrderItemQuery {
 	return query
 }
 
+// QueryImageAsset queries the image_asset edge of a MenuItem.
+func (c *MenuItemClient) QueryImageAsset(_m *MenuItem) *MediaAssetQuery {
+	query := (&MediaAssetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(menuitem.Table, menuitem.FieldID, id),
+			sqlgraph.To(mediaasset.Table, mediaasset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, menuitem.ImageAssetTable, menuitem.ImageAssetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *MenuItemClient) Hooks() []Hook {
 	return c.hooks.MenuItem

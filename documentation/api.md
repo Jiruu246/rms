@@ -72,6 +72,9 @@ PUT    /api/v1/restaurants/:id/settings    [JWT: Owner, Manager]
 | `GET` | `/api/menu-items/{id}` | Get a specific menu item |
 | `PATCH` | `/api/menu-items/{id}` | Partial update a menu item |
 | `DELETE` | `/api/menu-items/{id}` | Delete a menu item |
+| `POST` | `/api/menu-items/{id}/images/{slot}/uploads` | Request a presigned upload for the item's image (`slot` is `main`) |
+| `PUT` | `/api/menu-items/{id}/images/{slot}` | Attach a completed upload as the item's image |
+| `DELETE` | `/api/menu-items/{id}/images/{slot}` | Remove the item's image |
 
 ### Query Parameters for GET /api/menu-items
 

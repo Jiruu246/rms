@@ -13,6 +13,8 @@ import (
 // need real R2 credentials just to start a server.
 type fakeStorageProvider struct {
 	objects map[storage.ObjectKey]storage.ObjectMetadata
+	// deleteErr, if set, is returned by DeleteObject, which then deletes nothing.
+	deleteErr error
 }
 
 func newFakeStorageProvider() *fakeStorageProvider {
@@ -49,6 +51,9 @@ func (f *fakeStorageProvider) CopyObject(_ context.Context, src, dst storage.Obj
 }
 
 func (f *fakeStorageProvider) DeleteObject(_ context.Context, key storage.ObjectKey) error {
+	if f.deleteErr != nil {
+		return f.deleteErr
+	}
 	delete(f.objects, key)
 	return nil
 }

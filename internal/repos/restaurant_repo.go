@@ -3,7 +3,6 @@ package repos
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/authz"
@@ -224,13 +223,6 @@ func (r *restaurantRepository) GetAllForUser(ctx context.Context, userID uuid.UU
 	return responses, nil
 }
 
-func (r *restaurantRepository) buildAssetURL(asset *ent.MediaAsset) string {
-	if asset == nil || r.mediaPublicBaseURL == "" {
-		return ""
-	}
-	return strings.TrimSuffix(r.mediaPublicBaseURL, "/") + "/" + asset.StorageKey
-}
-
 func (r *restaurantRepository) mapToRestaurantResponse(restaurant *ent.Restaurant) *dto.Restaurant {
 	resp := &dto.Restaurant{
 		ID:             restaurant.ID,
@@ -243,8 +235,8 @@ func (r *restaurantRepository) mapToRestaurantResponse(restaurant *ent.Restauran
 		State:          restaurant.State,
 		ZipCode:        restaurant.ZipCode,
 		Country:        restaurant.Country,
-		LogoURL:        r.buildAssetURL(restaurant.Edges.LogoAsset),
-		CoverImageURL:  r.buildAssetURL(restaurant.Edges.CoverImageAsset),
+		LogoURL:        buildAssetURL(r.mediaPublicBaseURL, restaurant.Edges.LogoAsset),
+		CoverImageURL:  buildAssetURL(r.mediaPublicBaseURL, restaurant.Edges.CoverImageAsset),
 		Status:         restaurant.Status.String(),
 		OperatingHours: restaurant.OperatingHours,
 		Currency:       restaurant.Currency,

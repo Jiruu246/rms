@@ -40,6 +40,28 @@ var menuItemSortFields = map[string]pagination.SortFieldSpec[*ent.MenuItem]{
 	},
 }
 
+// menuItemImageSlots is the only place that knows which column stores each menu
+// item image slot; the shared swap logic lives in media_slots.go. Deleted items
+// are excluded from both the read and the write.
+var menuItemImageSlots = mediaSlotTable[dto.MenuItemImageSlot, *ent.MenuItem, *ent.MenuItemMutation]{
+	entity: "menu item",
+	columns: map[dto.MenuItemImageSlot]mediaSlotColumn[*ent.MenuItem, *ent.MenuItemMutation]{
+		dto.MenuItemImageSlotMain: {
+			get:   func(m *ent.MenuItem) *uuid.UUID { return m.ImageMediaAssetID },
+			set:   (*ent.MenuItemMutation).SetImageMediaAssetID,
+			clear: (*ent.MenuItemMutation).ClearImageMediaAssetID,
+		},
+	},
+	load: func(ctx context.Context, c *ent.Client, id uuid.UUID) (*ent.MenuItem, error) {
+		return c.MenuItem.Query().
+			Where(menuitem.IDEQ(id), menuitem.DeletedAtIsNil()).
+			Only(ctx)
+	},
+	update: func(c *ent.Client, id uuid.UUID) entityUpdater[*ent.MenuItem, *ent.MenuItemMutation] {
+		return c.MenuItem.UpdateOneID(id).Where(menuitem.DeletedAtIsNil())
+	},
+}
+
 type ItemModifierPair struct {
 	MenuItemID       uuid.UUID
 	ModifierOptionID uuid.UUID
@@ -61,18 +83,23 @@ type MenuItemRepository interface {
 	GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.MenuItem, error)
 	GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID], opts ...MenuItemQueryOptions) (map[uuid.UUID]*dto.MenuItem, error)
 	Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error)
-	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error
+	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (imageAssetID *uuid.UUID, err error)
 	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
+	SwapImage(ctx context.Context, id uuid.UUID, slot dto.MenuItemImageSlot, assetID *uuid.UUID) (previous *uuid.UUID, err error)
 	// FindUnavailableMenuItemsByIDsAndRestaurant(ctx context.Context, ids []uuid.UUID, restaurantID uuid.UUID) ([]uuid.UUID, error)
 	// FindUnavailableModifierOptionsForMenuItems(ctx context.Context, pairs []ItemModifierPair) ([]ItemModifierPair, error)
 }
 
 type menuItemRepository struct {
-	client *ent.Client
+	client             *ent.Client
+	mediaPublicBaseURL string
 }
 
-func NewEntMenuItemRepository(client *ent.Client) MenuItemRepository {
-	return &menuItemRepository{client: client}
+func NewEntMenuItemRepository(client *ent.Client, mediaPublicBaseURL string) MenuItemRepository {
+	return &menuItemRepository{
+		client:             client,
+		mediaPublicBaseURL: mediaPublicBaseURL,
+	}
 }
 
 func (r *menuItemRepository) Create(ctx context.Context, req *dto.CreateMenuItemRequest) (*dto.MenuItem, error) {
@@ -87,7 +114,7 @@ func (r *menuItemRepository) Create(ctx context.Context, req *dto.CreateMenuItem
 	if err != nil {
 		return nil, fmt.Errorf("failed to create menu item: %w", err)
 	}
-	return mapToMenuItemResponse(item), nil
+	return r.mapToMenuItemResponse(item), nil
 }
 
 func (r *menuItemRepository) List(ctx context.Context, restaurantID uuid.UUID, req pagination.PageRequest) (*pagination.PageResponse[*dto.MenuItemListItem], error) {
@@ -95,7 +122,8 @@ func (r *menuItemRepository) List(ctx context.Context, restaurantID uuid.UUID, r
 
 	q := r.client.MenuItem.Query().
 		Where(menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
-		WithCategory()
+		WithCategory().
+		WithImageAsset()
 
 	page, err := pagination.Run(ctx, newMenuItemQueryExecutor(q), req, menuItemSortFields, func(r *ent.MenuItem) string {
 		return r.ID.String()
@@ -106,7 +134,7 @@ func (r *menuItemRepository) List(ctx context.Context, restaurantID uuid.UUID, r
 
 	data := make([]*dto.MenuItemListItem, len(page.Data))
 	for i, item := range page.Data {
-		data[i] = mapToMenuItemListItem(item)
+		data[i] = r.mapToMenuItemListItem(item)
 	}
 
 	return &pagination.PageResponse[*dto.MenuItemListItem]{
@@ -131,12 +159,13 @@ func newMenuItemQueryExecutor(q *ent.MenuItemQuery) pagination.QueryExecutor[*en
 	}
 }
 
-func mapToMenuItemListItem(item *ent.MenuItem) *dto.MenuItemListItem {
+func (r *menuItemRepository) mapToMenuItemListItem(item *ent.MenuItem) *dto.MenuItemListItem {
 	listItem := &dto.MenuItemListItem{
 		ID:          item.ID,
 		Name:        item.Name,
 		Price:       item.Price,
 		IsAvailable: item.IsAvailable,
+		ImageURL:    buildAssetURL(r.mediaPublicBaseURL, item.Edges.ImageAsset),
 	}
 	if item.Edges.Category != nil {
 		listItem.Category = &dto.MenuItemCategory{
@@ -150,6 +179,7 @@ func mapToMenuItemListItem(item *ent.MenuItem) *dto.MenuItemListItem {
 func (r *menuItemRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.MenuItem, error) {
 	item, err := r.client.MenuItem.Query().
 		Where(menuitem.IDEQ(id), menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
+		WithImageAsset().
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -157,7 +187,7 @@ func (r *menuItemRepository) GetByID(ctx context.Context, restaurantID uuid.UUID
 		}
 		return nil, fmt.Errorf("failed to get menu item: %w", err)
 	}
-	return mapToMenuItemResponse(item), nil
+	return r.mapToMenuItemResponse(item), nil
 }
 
 func (r *menuItemRepository) GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID], opts ...MenuItemQueryOptions) (map[uuid.UUID]*dto.MenuItem, error) {
@@ -178,7 +208,7 @@ func (r *menuItemRepository) GetByIDsStrict(ctx context.Context, ids ds.Set[uuid
 	}
 	responses := make(map[uuid.UUID]*dto.MenuItem, len(items))
 	for _, item := range items {
-		responses[item.ID] = mapToMenuItemResponse(item)
+		responses[item.ID] = r.mapToMenuItemResponse(item)
 	}
 	return responses, nil
 }
@@ -238,22 +268,43 @@ func (r *menuItemRepository) Update(ctx context.Context, restaurantID uuid.UUID,
 		}
 		return nil, fmt.Errorf("failed to update menu item: %w", err)
 	}
-	return mapToMenuItemResponse(updated), nil
+	return r.GetByID(ctx, restaurantID, updated.ID)
 }
 
-func (r *menuItemRepository) Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error {
-	err := r.client.MenuItem.
+// SwapImage sets one image slot to assetID (nil clears it) and returns the
+// asset the slot held before. See mediaSlotTable.swap.
+func (r *menuItemRepository) SwapImage(ctx context.Context, id uuid.UUID, slot dto.MenuItemImageSlot, assetID *uuid.UUID) (*uuid.UUID, error) {
+	return menuItemImageSlots.swap(ctx, r.client, id, slot, assetID)
+}
+
+// Delete soft-deletes the item, detaches its image and returns the asset it
+// held, or nil if it had none. Run it in a transaction that also retires that
+// asset (see MediaService.ClearMedia).
+func (r *menuItemRepository) Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*uuid.UUID, error) {
+	c := clientFromContext(ctx, r.client)
+	item, err := c.MenuItem.Query().
+		Where(menuitem.IDEQ(id), menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
+		Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return nil, apperr.NotFound("menu item %s", id)
+		}
+		return nil, fmt.Errorf("failed to get menu item: %w", err)
+	}
+
+	err = c.MenuItem.
 		UpdateOneID(id).
-		Where(menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
+		Where(menuitem.DeletedAtIsNil()).
 		SetDeletedAt(time.Now()).
+		ClearImageMediaAssetID().
 		Exec(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
-			return apperr.NotFound("menu item %s", id)
+			return nil, apperr.NotFound("menu item %s", id)
 		}
-		return fmt.Errorf("failed to delete menu item: %w", err)
+		return nil, fmt.Errorf("failed to delete menu item: %w", err)
 	}
-	return nil
+	return item.ImageMediaAssetID, nil
 }
 
 func (r *menuItemRepository) GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error) {
@@ -276,7 +327,7 @@ func (r *menuItemRepository) GetAuthorizationResource(ctx context.Context, id uu
 	}, nil
 }
 
-func mapToMenuItemResponse(item *ent.MenuItem) *dto.MenuItem {
+func (r *menuItemRepository) mapToMenuItemResponse(item *ent.MenuItem) *dto.MenuItem {
 	var modifiers []dto.Modifier
 
 	if item.Edges.Modifiers != nil {
@@ -300,6 +351,7 @@ func mapToMenuItemResponse(item *ent.MenuItem) *dto.MenuItem {
 		IsAvailable:  item.IsAvailable,
 		RestaurantID: item.RestaurantID,
 		CategoryID:   categoryID,
+		ImageURL:     buildAssetURL(r.mediaPublicBaseURL, item.Edges.ImageAsset),
 		Modifiers:    modifiers,
 	}
 }

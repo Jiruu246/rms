@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/Jiruu246/rms/internal/ent/category"
+	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
 	"github.com/Jiruu246/rms/internal/ent/modifier"
 	"github.com/Jiruu246/rms/internal/ent/orderitem"
@@ -79,16 +80,16 @@ func (_c *MenuItemCreate) SetPrice(v float64) *MenuItemCreate {
 	return _c
 }
 
-// SetImageURL sets the "image_url" field.
-func (_c *MenuItemCreate) SetImageURL(v string) *MenuItemCreate {
-	_c.mutation.SetImageURL(v)
+// SetImageMediaAssetID sets the "image_media_asset_id" field.
+func (_c *MenuItemCreate) SetImageMediaAssetID(v uuid.UUID) *MenuItemCreate {
+	_c.mutation.SetImageMediaAssetID(v)
 	return _c
 }
 
-// SetNillableImageURL sets the "image_url" field if the given value is not nil.
-func (_c *MenuItemCreate) SetNillableImageURL(v *string) *MenuItemCreate {
+// SetNillableImageMediaAssetID sets the "image_media_asset_id" field if the given value is not nil.
+func (_c *MenuItemCreate) SetNillableImageMediaAssetID(v *uuid.UUID) *MenuItemCreate {
 	if v != nil {
-		_c.SetImageURL(*v)
+		_c.SetImageMediaAssetID(*v)
 	}
 	return _c
 }
@@ -193,6 +194,25 @@ func (_c *MenuItemCreate) AddOrderItems(v ...*OrderItem) *MenuItemCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddOrderItemIDs(ids...)
+}
+
+// SetImageAssetID sets the "image_asset" edge to the MediaAsset entity by ID.
+func (_c *MenuItemCreate) SetImageAssetID(id uuid.UUID) *MenuItemCreate {
+	_c.mutation.SetImageAssetID(id)
+	return _c
+}
+
+// SetNillableImageAssetID sets the "image_asset" edge to the MediaAsset entity by ID if the given value is not nil.
+func (_c *MenuItemCreate) SetNillableImageAssetID(id *uuid.UUID) *MenuItemCreate {
+	if id != nil {
+		_c = _c.SetImageAssetID(*id)
+	}
+	return _c
+}
+
+// SetImageAsset sets the "image_asset" edge to the MediaAsset entity.
+func (_c *MenuItemCreate) SetImageAsset(v *MediaAsset) *MenuItemCreate {
+	return _c.SetImageAssetID(v.ID)
 }
 
 // Mutation returns the MenuItemMutation object of the builder.
@@ -348,10 +368,6 @@ func (_c *MenuItemCreate) createSpec() (*MenuItem, *sqlgraph.CreateSpec) {
 		_spec.SetField(menuitem.FieldPrice, field.TypeFloat64, value)
 		_node.Price = value
 	}
-	if value, ok := _c.mutation.ImageURL(); ok {
-		_spec.SetField(menuitem.FieldImageURL, field.TypeString, value)
-		_node.ImageURL = value
-	}
 	if value, ok := _c.mutation.IsAvailable(); ok {
 		_spec.SetField(menuitem.FieldIsAvailable, field.TypeBool, value)
 		_node.IsAvailable = value
@@ -424,6 +440,23 @@ func (_c *MenuItemCreate) createSpec() (*MenuItem, *sqlgraph.CreateSpec) {
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ImageAssetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   menuitem.ImageAssetTable,
+			Columns: []string{menuitem.ImageAssetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mediaasset.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ImageMediaAssetID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

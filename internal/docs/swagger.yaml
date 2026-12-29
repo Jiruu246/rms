@@ -186,6 +186,8 @@ definitions:
         type: string
       id:
         type: string
+      image_url:
+        type: string
       is_available:
         type: boolean
       modifiers:
@@ -213,6 +215,8 @@ definitions:
         - $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.MenuItemCategory'
         x-nullable: true
       id:
+        type: string
+      image_url:
         type: string
       is_available:
         type: boolean
@@ -376,6 +380,13 @@ definitions:
         maxLength: 255
         minLength: 1
         type: string
+    type: object
+  github_com_Jiruu246_rms_internal_dto.UpdateMenuItemImageRequest:
+    properties:
+      upload_id:
+        type: string
+    required:
+    - upload_id
     type: object
   github_com_Jiruu246_rms_internal_dto.UpdateMenuItemRequest:
     properties:
@@ -1260,6 +1271,157 @@ paths:
       security:
       - BearerAuth: []
       summary: Update a menu item
+      tags:
+      - menu-items
+  /menu-items/{id}/images/{slot}:
+    delete:
+      description: |-
+        Clears the image in the named slot.
+        Idempotent: clearing an already-empty slot succeeds.
+      parameters:
+      - description: Menu item ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Image slot
+        enum:
+        - main
+        in: path
+        name: slot
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_MenuItem'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Clear a menu item image slot
+      tags:
+      - menu-items
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Consumes the given upload (see
+        POST /menu-items/{id}/images/{slot}/uploads) and assigns
+        the resulting media asset to the named image slot.
+      parameters:
+      - description: Menu item ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Image slot
+        enum:
+        - main
+        in: path
+        name: slot
+        required: true
+        type: string
+      - description: Upload to assign
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.UpdateMenuItemImageRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_MenuItem'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Assign a menu item image slot
+      tags:
+      - menu-items
+  /menu-items/{id}/images/{slot}/uploads:
+    post:
+      consumes:
+      - application/json
+      description: 'Request a presigned upload URL for the named image slot. The declared
+        content_type and size_bytes are bound into the URL: the upload must be sent
+        with every header in upload.headers and a body of exactly size_bytes, or the
+        storage provider rejects it. After the upload is complete, call PUT /menu-items/{id}/images/{slot}
+        with the returned upload_id to attach it.'
+      parameters:
+      - description: Menu item ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Image slot
+        enum:
+        - main
+        in: path
+        name: slot
+        required: true
+        type: string
+      - description: File to be uploaded
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.CreateUploadRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_CreateUploadResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Request an upload for a menu item image slot
       tags:
       - menu-items
   /modifiers:

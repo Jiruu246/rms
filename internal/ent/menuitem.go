@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/Jiruu246/rms/internal/ent/category"
+	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
 	"github.com/Jiruu246/rms/internal/ent/restaurant"
 	"github.com/google/uuid"
@@ -30,8 +31,8 @@ type MenuItem struct {
 	Description string `json:"description,omitempty"`
 	// Menu item price
 	Price float64 `json:"price,omitempty"`
-	// URL of the menu item image
-	ImageURL string `json:"image_url,omitempty"`
+	// MediaAsset backing this menu item's image
+	ImageMediaAssetID *uuid.UUID `json:"image_media_asset_id,omitempty"`
 	// Whether the menu item is available
 	IsAvailable bool `json:"is_available,omitempty"`
 	// ID of the restaurant this menu item belongs to
@@ -57,9 +58,11 @@ type MenuItemEdges struct {
 	Modifiers []*Modifier `json:"modifiers,omitempty"`
 	// OrderItems holds the value of the order_items edge.
 	OrderItems []*OrderItem `json:"order_items,omitempty"`
+	// ImageAsset holds the value of the image_asset edge.
+	ImageAsset *MediaAsset `json:"image_asset,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes [5]bool
 }
 
 // RestaurantOrErr returns the Restaurant value or an error if the edge
@@ -102,16 +105,29 @@ func (e MenuItemEdges) OrderItemsOrErr() ([]*OrderItem, error) {
 	return nil, &NotLoadedError{edge: "order_items"}
 }
 
+// ImageAssetOrErr returns the ImageAsset value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e MenuItemEdges) ImageAssetOrErr() (*MediaAsset, error) {
+	if e.ImageAsset != nil {
+		return e.ImageAsset, nil
+	} else if e.loadedTypes[4] {
+		return nil, &NotFoundError{label: mediaasset.Label}
+	}
+	return nil, &NotLoadedError{edge: "image_asset"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*MenuItem) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case menuitem.FieldImageMediaAssetID:
+			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
 		case menuitem.FieldIsAvailable:
 			values[i] = new(sql.NullBool)
 		case menuitem.FieldPrice:
 			values[i] = new(sql.NullFloat64)
-		case menuitem.FieldName, menuitem.FieldDescription, menuitem.FieldImageURL:
+		case menuitem.FieldName, menuitem.FieldDescription:
 			values[i] = new(sql.NullString)
 		case menuitem.FieldUpdateTime, menuitem.FieldCreateTime, menuitem.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -170,11 +186,12 @@ func (_m *MenuItem) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Price = value.Float64
 			}
-		case menuitem.FieldImageURL:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field image_url", values[i])
+		case menuitem.FieldImageMediaAssetID:
+			if value, ok := values[i].(*sql.NullScanner); !ok {
+				return fmt.Errorf("unexpected type %T for field image_media_asset_id", values[i])
 			} else if value.Valid {
-				_m.ImageURL = value.String
+				_m.ImageMediaAssetID = new(uuid.UUID)
+				*_m.ImageMediaAssetID = *value.S.(*uuid.UUID)
 			}
 		case menuitem.FieldIsAvailable:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -241,6 +258,11 @@ func (_m *MenuItem) QueryOrderItems() *OrderItemQuery {
 	return NewMenuItemClient(_m.config).QueryOrderItems(_m)
 }
 
+// QueryImageAsset queries the "image_asset" edge of the MenuItem entity.
+func (_m *MenuItem) QueryImageAsset() *MediaAssetQuery {
+	return NewMenuItemClient(_m.config).QueryImageAsset(_m)
+}
+
 // Update returns a builder for updating this MenuItem.
 // Note that you need to call MenuItem.Unwrap() before calling this method if this MenuItem
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -279,8 +301,10 @@ func (_m *MenuItem) String() string {
 	builder.WriteString("price=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Price))
 	builder.WriteString(", ")
-	builder.WriteString("image_url=")
-	builder.WriteString(_m.ImageURL)
+	if v := _m.ImageMediaAssetID; v != nil {
+		builder.WriteString("image_media_asset_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("is_available=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IsAvailable))

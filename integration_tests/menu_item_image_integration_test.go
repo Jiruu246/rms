@@ -141,13 +141,31 @@ func (s *MenuItemTestSuite) TestClearMenuItemImage() {
 
 func (s *MenuItemTestSuite) TestDeleteMenuItemWithImage() {
 	restaurant := s.setupRestaurant()
+	item := s.setupMenuItem(restaurant)
+	api := s.newImageAPI()
+	api.attach(restaurant.OwnerID, item)
+	asset := api.currentAsset(item)
+	s.Require().NotNil(asset)
 
-	deleteItemWithImage := func(api *menuItemImageAPI) *ent.MediaAsset {
-		item := s.setupMenuItem(restaurant)
-		api.attach(restaurant.OwnerID, item)
-		asset := api.currentAsset(item)
-		s.Require().NotNil(asset)
+	s.Run("StorageFailure_ChangesNothing", func() {
+		api.storage.deleteErr = errors.New("storage unavailable")
+		defer func() { api.storage.deleteErr = nil }()
 
+		for _, url := range []string{menuItemURL(item.ID), menuItemImageURL(item.ID)} {
+			w := api.request(restaurant.OwnerID, http.MethodDelete, url, nil)
+			s.Equal(http.StatusInternalServerError, w.Code, url)
+		}
+
+		w := api.request(restaurant.OwnerID, http.MethodGet, menuItemURL(item.ID), nil)
+		s.Require().Equal(http.StatusOK, w.Code)
+		s.Equal(testMediaBaseURL+"/"+asset.StorageKey, decodeData[dto.MenuItem](s, w).ImageURL)
+		current := api.currentAsset(item)
+		s.Require().NotNil(current)
+		s.Equal(mediaasset.StatusActive, current.Status)
+		s.Contains(api.storage.objects, storage.ObjectKey(asset.StorageKey))
+	})
+
+	s.Run("RetryDeletesItemAndImage", func() {
 		w := api.request(restaurant.OwnerID, http.MethodDelete, menuItemURL(item.ID), nil)
 		s.Require().Equal(http.StatusNoContent, w.Code, w.Body.String())
 
@@ -155,23 +173,7 @@ func (s *MenuItemTestSuite) TestDeleteMenuItemWithImage() {
 		s.Require().NoError(err)
 		s.NotNil(stored.DeletedAt)
 		s.Nil(stored.ImageMediaAssetID)
-		return asset
-	}
-
-	s.Run("RetiresImage", func() {
-		api := s.newImageAPI()
-		api.requireRetired(deleteItemWithImage(api))
-	})
-
-	s.Run("StorageFailure_StillDeletes", func() {
-		api := s.newImageAPI()
-		api.storage.deleteErr = errors.New("storage unavailable")
-		asset := deleteItemWithImage(api)
-
-		stored, err := s.client.MediaAsset.Get(s.T().Context(), asset.ID)
-		s.Require().NoError(err)
-		s.Equal(mediaasset.StatusDeleted, stored.Status)
-		s.Contains(api.storage.objects, storage.ObjectKey(asset.StorageKey))
+		api.requireRetired(asset)
 	})
 }
 

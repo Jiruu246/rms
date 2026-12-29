@@ -48,8 +48,9 @@ func NewMenuItemService(repo repos.MenuItemRepository, categoryRepo repos.Catego
 			_, err := s.authorize(ctx, actor, id)
 			return err
 		},
-		swap:   repo.SwapImage,
-		reload: s.reload,
+		current: repo.GetImageAssetID,
+		swap:    repo.SwapImage,
+		reload:  s.reload,
 	}
 	return s
 }

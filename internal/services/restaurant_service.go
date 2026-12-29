@@ -44,6 +44,7 @@ func NewRestaurantService(transactor repos.Transactor, repo repos.RestaurantRepo
 		media:     mediaService,
 		purposes:  restaurantImageSlotPurposes,
 		authorize: s.AuthorizeOwnership,
+		current:   repo.GetImageAssetID,
 		swap:      repo.SwapImage,
 		reload:    repo.GetByID,
 	}

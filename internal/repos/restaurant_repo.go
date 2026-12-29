@@ -43,6 +43,7 @@ type RestaurantRepository interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	GetAllForUser(ctx context.Context, userID uuid.UUID) ([]*dto.Restaurant, error)
 	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
+	GetImageAssetID(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot) (*uuid.UUID, error)
 	SwapImage(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot, assetID *uuid.UUID) (previous *uuid.UUID, err error)
 }
 
@@ -166,8 +167,10 @@ func (r *restaurantRepository) Update(ctx context.Context, data *dto.UpdateResta
 	return r.GetByID(ctx, updated.ID)
 }
 
-// SwapImage sets one image slot to assetID (nil clears it) and returns the
-// asset the slot held before. See mediaSlotTable.swap.
+func (r *restaurantRepository) GetImageAssetID(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot) (*uuid.UUID, error) {
+	return restaurantImageSlots.current(ctx, r.client, restaurantID, slot)
+}
+
 func (r *restaurantRepository) SwapImage(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot, assetID *uuid.UUID) (*uuid.UUID, error) {
 	return restaurantImageSlots.swap(ctx, r.client, restaurantID, slot, assetID)
 }

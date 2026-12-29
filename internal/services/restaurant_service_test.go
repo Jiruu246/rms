@@ -62,6 +62,14 @@ func (m *MockRestaurantRepository) GetAuthorizationResource(ctx context.Context,
 	return args.Get(0).(authz.Resource), args.Error(1)
 }
 
+func (m *MockRestaurantRepository) GetImageAssetID(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot) (*uuid.UUID, error) {
+	args := m.Called(ctx, restaurantID, slot)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*uuid.UUID), args.Error(1)
+}
+
 func (m *MockRestaurantRepository) SwapImage(ctx context.Context, restaurantID uuid.UUID, slot dto.RestaurantImageSlot, assetID *uuid.UUID) (*uuid.UUID, error) {
 	args := m.Called(ctx, restaurantID, slot, assetID)
 	if args.Get(0) == nil {
@@ -92,22 +100,20 @@ func (m *MockMediaService) ConsumeUpload(ctx context.Context, actor authz.Actor,
 	}
 	assetID := args.Get(0).(uuid.UUID)
 	if write != nil {
-		if _, err := write(ctx, &assetID); err != nil {
+		if _, err := write(ctx, assetID); err != nil {
 			return uuid.Nil, err
 		}
 	}
 	return assetID, nil
 }
 
-// ClearMedia mirrors the real contract: it has write clear the field and
-// fails with write's error.
-func (m *MockMediaService) ClearMedia(ctx context.Context, write MediaFieldWriter) error {
-	args := m.Called(ctx)
-	if err := args.Error(0); err != nil {
+// DeleteAndDetachAsset mirrors the real contract: once the file is deleted it calls
+// detach and fails with detach's error.
+func (m *MockMediaService) DeleteAndDetachAsset(ctx context.Context, assetID uuid.UUID, detach func(ctx context.Context) error) error {
+	if err := m.Called(ctx, assetID).Error(0); err != nil {
 		return err
 	}
-	_, err := write(ctx, nil)
-	return err
+	return detach(ctx)
 }
 
 func TestRestaurantService_Create(t *testing.T) {
@@ -643,7 +649,7 @@ func TestRestaurantService_UpdateImage_Succeeds(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Same(t, updated, result)
 	mockRepo.AssertExpectations(t)
-	mockMediaService.AssertNotCalled(t, "ClearMedia")
+	mockMediaService.AssertNotCalled(t, "DeleteAndDetachAsset")
 	mockMediaService.AssertExpectations(t)
 }
 
@@ -740,7 +746,8 @@ func TestRestaurantService_ClearImage_Succeeds(t *testing.T) {
 	mockMediaService := new(MockMediaService)
 
 	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
-	mockMediaService.On("ClearMedia", mock.Anything).Return(nil)
+	mockRepo.On("GetImageAssetID", mock.Anything, restaurantID, dto.RestaurantImageSlotCover).Return(&assetID, nil)
+	mockMediaService.On("DeleteAndDetachAsset", mock.Anything, assetID).Return(nil)
 	mockRepo.On("SwapImage", mock.Anything, restaurantID, dto.RestaurantImageSlotCover, (*uuid.UUID)(nil)).
 		Return(&assetID, nil)
 	mockRepo.On("GetByID", mock.Anything, restaurantID).Return(updated, nil)
@@ -765,9 +772,7 @@ func TestRestaurantService_ClearImage_EmptySlotSucceeds(t *testing.T) {
 	mockMediaService := new(MockMediaService)
 
 	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
-	mockMediaService.On("ClearMedia", mock.Anything).Return(nil)
-	mockRepo.On("SwapImage", mock.Anything, restaurantID, dto.RestaurantImageSlotLogo, (*uuid.UUID)(nil)).
-		Return(nil, nil)
+	mockRepo.On("GetImageAssetID", mock.Anything, restaurantID, dto.RestaurantImageSlotLogo).Return(nil, nil)
 	mockRepo.On("GetByID", mock.Anything, restaurantID).Return(current, nil)
 
 	service := NewRestaurantService(noopTransactor{}, mockRepo, mockMediaService)
@@ -776,7 +781,8 @@ func TestRestaurantService_ClearImage_EmptySlotSucceeds(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Same(t, current, result)
 	mockRepo.AssertExpectations(t)
-	mockMediaService.AssertExpectations(t)
+	mockRepo.AssertNotCalled(t, "SwapImage")
+	mockMediaService.AssertNotCalled(t, "DeleteAndDetachAsset")
 }
 
 func TestRestaurantService_ClearImage_SwapImageFailsIsSurfaced(t *testing.T) {
@@ -784,12 +790,14 @@ func TestRestaurantService_ClearImage_SwapImageFailsIsSurfaced(t *testing.T) {
 	ownerID := uuid.New()
 	owner := authz.Actor{UserID: ownerID}
 	resource := authz.Resource{RestaurantID: restaurantID, OwnerUserID: ownerID}
+	assetID := uuid.New()
 
 	mockRepo := new(MockRestaurantRepository)
 	mockMediaService := new(MockMediaService)
 
 	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
-	mockMediaService.On("ClearMedia", mock.Anything).Return(nil)
+	mockRepo.On("GetImageAssetID", mock.Anything, restaurantID, dto.RestaurantImageSlotLogo).Return(&assetID, nil)
+	mockMediaService.On("DeleteAndDetachAsset", mock.Anything, assetID).Return(nil)
 	mockRepo.On("SwapImage", mock.Anything, restaurantID, dto.RestaurantImageSlotLogo, (*uuid.UUID)(nil)).
 		Return(nil, apperr.NotFound("restaurant %s", restaurantID))
 
@@ -819,7 +827,29 @@ func TestRestaurantService_ClearImage_Forbidden(t *testing.T) {
 
 	assert.ErrorIs(t, err, apperr.ErrForbidden)
 	assert.Nil(t, result)
-	mockMediaService.AssertNotCalled(t, "ClearMedia")
+	mockMediaService.AssertNotCalled(t, "DeleteAndDetachAsset")
 	mockRepo.AssertNotCalled(t, "SwapImage")
 	mockRepo.AssertExpectations(t)
+}
+
+func TestRestaurantService_ClearImage_DeleteAndDetachAssetFailsKeepsSlot(t *testing.T) {
+	restaurantID := uuid.New()
+	ownerID := uuid.New()
+	owner := authz.Actor{UserID: ownerID}
+	resource := authz.Resource{RestaurantID: restaurantID, OwnerUserID: ownerID}
+	assetID := uuid.New()
+	errDelete := errors.New("storage unavailable")
+
+	mockRepo := new(MockRestaurantRepository)
+	mockMediaService := new(MockMediaService)
+
+	mockRepo.On("GetAuthorizationResource", mock.Anything, restaurantID).Return(resource, nil)
+	mockRepo.On("GetImageAssetID", mock.Anything, restaurantID, dto.RestaurantImageSlotLogo).Return(&assetID, nil)
+	mockMediaService.On("DeleteAndDetachAsset", mock.Anything, assetID).Return(errDelete)
+
+	service := NewRestaurantService(noopTransactor{}, mockRepo, mockMediaService)
+	_, err := service.ClearImage(t.Context(), owner, restaurantID, dto.RestaurantImageSlotLogo)
+
+	assert.ErrorIs(t, err, errDelete)
+	mockRepo.AssertNotCalled(t, "SwapImage")
 }

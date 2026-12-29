@@ -31,6 +31,10 @@ func (r *fakeMenuItemRepo) GetByID(_ context.Context, _ uuid.UUID, id uuid.UUID)
 	return &dto.MenuItem{ID: id}, nil
 }
 
+func (r *fakeMenuItemRepo) GetImageAssetID(context.Context, uuid.UUID, dto.MenuItemImageSlot) (*uuid.UUID, error) {
+	return r.imageID, nil
+}
+
 func (r *fakeMenuItemRepo) SwapImage(_ context.Context, _ uuid.UUID, _ dto.MenuItemImageSlot, assetID *uuid.UUID) (*uuid.UUID, error) {
 	previous := r.imageID
 	r.imageID = assetID
@@ -54,7 +58,7 @@ func TestMenuItemService_Delete(t *testing.T) {
 			imageID:  &imageID,
 		}
 		media := new(MockMediaService)
-		media.On("ClearMedia", mock.Anything).Return(clearErr)
+		media.On("DeleteAndDetachAsset", mock.Anything, mock.Anything).Return(clearErr)
 		return repo, NewMenuItemService(repo, nil, nil, media)
 	}
 

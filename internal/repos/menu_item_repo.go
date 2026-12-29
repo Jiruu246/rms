@@ -85,6 +85,7 @@ type MenuItemRepository interface {
 	Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error)
 	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error
 	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
+	GetImageAssetID(ctx context.Context, id uuid.UUID, slot dto.MenuItemImageSlot) (*uuid.UUID, error)
 	SwapImage(ctx context.Context, id uuid.UUID, slot dto.MenuItemImageSlot, assetID *uuid.UUID) (previous *uuid.UUID, err error)
 	// FindUnavailableMenuItemsByIDsAndRestaurant(ctx context.Context, ids []uuid.UUID, restaurantID uuid.UUID) ([]uuid.UUID, error)
 	// FindUnavailableModifierOptionsForMenuItems(ctx context.Context, pairs []ItemModifierPair) ([]ItemModifierPair, error)
@@ -271,8 +272,10 @@ func (r *menuItemRepository) Update(ctx context.Context, restaurantID uuid.UUID,
 	return r.GetByID(ctx, restaurantID, updated.ID)
 }
 
-// SwapImage sets one image slot to assetID (nil clears it) and returns the
-// asset the slot held before. See mediaSlotTable.swap.
+func (r *menuItemRepository) GetImageAssetID(ctx context.Context, id uuid.UUID, slot dto.MenuItemImageSlot) (*uuid.UUID, error) {
+	return menuItemImageSlots.current(ctx, r.client, id, slot)
+}
+
 func (r *menuItemRepository) SwapImage(ctx context.Context, id uuid.UUID, slot dto.MenuItemImageSlot, assetID *uuid.UUID) (*uuid.UUID, error) {
 	return menuItemImageSlots.swap(ctx, r.client, id, slot, assetID)
 }

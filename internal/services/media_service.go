@@ -77,10 +77,10 @@ var purposeConstraints = map[mediaupload.Purpose]uploadConstraints{
 type MediaService interface {
 	CreateUpload(ctx context.Context, actor authz.Actor, purpose mediaupload.Purpose, req *dto.CreateUploadRequest, now time.Time) (*dto.CreateUploadResult, error)
 	ConsumeUpload(ctx context.Context, actor authz.Actor, uploadID uuid.UUID, expectedPurpose mediaupload.Purpose, write MediaFieldWriter) (uuid.UUID, error)
-	ClearMedia(ctx context.Context, write MediaFieldWriter) error
+	DeleteAndDetachAsset(ctx context.Context, assetID uuid.UUID, detach func(ctx context.Context) error) error
 }
 
-type MediaFieldWriter func(ctx context.Context, newID *uuid.UUID) (displaced *uuid.UUID, err error)
+type MediaFieldWriter func(ctx context.Context, newID uuid.UUID) (displaced *uuid.UUID, err error)
 
 type preparedUpload struct {
 	uploadID    uuid.UUID
@@ -188,7 +188,7 @@ func (s *mediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, upl
 			return result{}, err
 		}
 
-		displaced, err := write(ctx, &newAsset.ID)
+		displaced, err := write(ctx, newAsset.ID)
 		if err != nil {
 			return result{}, err
 		}
@@ -215,7 +215,13 @@ func (s *mediaService) ConsumeUpload(ctx context.Context, actor authz.Actor, upl
 		return uuid.Nil, err
 	}
 
-	s.deleteFromMediaStorage(ctx, res.retiredKey)
+	// The new image is already live, so failing to delete the old file must not
+	// fail the request.
+	if res.retiredKey != "" {
+		if err := s.deleteFromMediaStorage(context.WithoutCancel(ctx), res.retiredKey); err != nil {
+			log.Printf("%v; leaving it orphaned", err)
+		}
+	}
 	return res.assetID, nil
 }
 
@@ -275,22 +281,6 @@ func (s *mediaService) validateConsumedUpload(upload *ent.MediaUpload, expectedP
 	return nil
 }
 
-func (s *mediaService) ClearMedia(ctx context.Context, write MediaFieldWriter) error {
-	retiredKey, err := repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (storage.ObjectKey, error) {
-		displaced, err := write(ctx, nil)
-		if err != nil {
-			return "", err
-		}
-		return s.deleteFromDatabase(ctx, displaced)
-	})
-	if err != nil {
-		return err
-	}
-
-	s.deleteFromMediaStorage(ctx, retiredKey)
-	return nil
-}
-
 func (s *mediaService) deleteFromDatabase(ctx context.Context, retiredId *uuid.UUID) (storage.ObjectKey, error) {
 	if retiredId == nil {
 		return "", nil
@@ -309,11 +299,31 @@ func (s *mediaService) deleteFromDatabase(ctx context.Context, retiredId *uuid.U
 	return storage.ObjectKey(retiredAsset.StorageKey), nil
 }
 
-func (s *mediaService) deleteFromMediaStorage(ctx context.Context, key storage.ObjectKey) {
-	if key == "" {
-		return
+func (s *mediaService) deleteFromMediaStorage(ctx context.Context, key storage.ObjectKey) error {
+	if err := s.provider.DeleteObject(ctx, key); err != nil {
+		return fmt.Errorf("media service: failed to delete object %q: %v", key, err)
 	}
-	if err := s.provider.DeleteObject(context.WithoutCancel(ctx), key); err != nil {
-		log.Printf("media service: failed to delete retired object %q, leaving it orphaned: %v", key, err)
+	return nil
+}
+
+func (s *mediaService) DeleteAndDetachAsset(ctx context.Context, assetID uuid.UUID, detach func(ctx context.Context) error) error {
+	// A client disconnecting must not stop the writes once the file is gone.
+	ctx = context.WithoutCancel(ctx)
+
+	asset, err := s.assetRepo.GetByID(ctx, assetID)
+	if err != nil && !errors.Is(err, apperr.ErrNotFound) {
+		return err
 	}
+	if err == nil {
+		if err := s.deleteFromMediaStorage(ctx, storage.ObjectKey(asset.StorageKey)); err != nil {
+			return err
+		}
+	}
+
+	return s.transactor.WithinTx(ctx, func(ctx context.Context) error {
+		if err := s.assetRepo.Delete(ctx, assetID); err != nil && !errors.Is(err, apperr.ErrNotFound) {
+			return err
+		}
+		return detach(ctx)
+	})
 }

@@ -1,6 +1,7 @@
 package integration_tests
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"testing"
@@ -120,6 +121,36 @@ func (s *ModifierOptionTestSuite) TestUpdateModifierOptions() {
 
 		code, _ = patch(modifier, fmt.Sprintf(`{"options": [{"id": %q, "name": "Back again"}]}`, removed.ID))
 		s.Equal(http.StatusBadRequest, code)
+	})
+
+	s.Run("WritesOnlyChangedOptions", func() {
+		for field, change := range map[string]string{
+			"nothing":      `{}`,
+			"name":         `{"name": "Changed"}`,
+			"price":        `{"price": 5}`,
+			"available":    `{"available": false}`,
+			"pre_select":   `{"pre_select": true}`,
+			"max_quantity": `{"max_quantity": 2}`,
+		} {
+			modifier := s.setupModifier(restaurant)
+			option := s.setupOption(modifier)
+			input := map[string]any{
+				"id": option.ID, "name": option.Name, "price": option.Price, "available": option.Available,
+				"pre_select": option.PreSelect, "max_quantity": option.MaxQuantity,
+			}
+			s.Require().NoError(json.Unmarshal([]byte(change), &input))
+			body, err := json.Marshal(map[string]any{"options": []any{input}})
+			s.Require().NoError(err)
+			before, err := s.client.ModifierOption.Get(s.T().Context(), option.ID)
+			s.Require().NoError(err)
+
+			code, _ := patch(modifier, string(body))
+
+			s.Require().Equal(http.StatusOK, code, field)
+			after, err := s.client.ModifierOption.Get(s.T().Context(), option.ID)
+			s.Require().NoError(err)
+			s.Equal(field == "nothing", before.UpdateTime.Equal(after.UpdateTime), field)
+		}
 	})
 
 	s.Run("EmptyListDeletesAll", func() {

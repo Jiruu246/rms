@@ -3,6 +3,8 @@ package repos
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/Jiruu246/rms/internal/apperr"
@@ -62,30 +64,23 @@ func (r *modifierOptionRepository) GetByIDsStrict(ctx context.Context, ids ds.Se
 }
 
 // ReplaceByModifier makes options the modifier's full list: it updates the ones
-// with an ID, creates the ones without, and soft-deletes the rest. IDs are kept
-// because orders reference them. Call it in a transaction.
+// with an ID, creates the ones without, and soft-deletes the rest. Options that
+// didn't change are not written. IDs are kept because orders reference them.
+// Call it in a transaction.
 //
 // It relies on callers knowing every option, so reading a modifier must always
 // return all of them, never a page.
 func (r *modifierOptionRepository) ReplaceByModifier(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID, options []dto.ModifierOptionInput) error {
 	client := clientFromContext(ctx, r.client).ModifierOption
 
-	keep := ds.NewSet[uuid.UUID]()
-	for _, option := range options {
-		if option.ID == nil {
-			continue
-		}
-		if keep.Contains(*option.ID) {
-			return apperr.Invalid("modifier option %s is listed twice", *option.ID)
-		}
-		keep.Add(*option.ID)
-	}
-	err := client.Update().
-		Where(liveOptionOf(restaurantID, modifierID), modifieroption.IDNotIn(keep.Items()...)).
-		SetDeletedAt(time.Now()).
-		Exec(ctx)
+	stored, err := client.Query().Where(liveOptionOf(restaurantID, modifierID)).All(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to delete modifier options: %w", err)
+		return fmt.Errorf("failed to get modifier options: %w", err)
+	}
+	// Options are taken out as they are matched, which leaves the ones to delete.
+	unmatched := make(map[uuid.UUID]*ent.ModifierOption, len(stored))
+	for _, option := range stored {
+		unmatched[option.ID] = option
 	}
 
 	var creates []*ent.ModifierOptionCreate
@@ -108,8 +103,21 @@ func (r *modifierOptionRepository) ReplaceByModifier(ctx context.Context, restau
 				SetModifierID(modifierID))
 			continue
 		}
-		err := client.UpdateOneID(*option.ID).
-			Where(liveOptionOf(restaurantID, modifierID)).
+
+		current, ok := unmatched[*option.ID]
+		if !ok {
+			return apperr.Invalid("modifier option %s is listed twice or doesn't belong to this modifier", *option.ID)
+		}
+		delete(unmatched, current.ID)
+
+		if current.Name == option.Name &&
+			current.Price == option.Price &&
+			current.Available == available &&
+			current.PreSelect == option.PreSelect &&
+			current.MaxQuantity == maxQuantity {
+			continue
+		}
+		err := client.UpdateOne(current).
 			SetName(option.Name).
 			SetPrice(option.Price).
 			SetAvailable(available).
@@ -117,10 +125,17 @@ func (r *modifierOptionRepository) ReplaceByModifier(ctx context.Context, restau
 			SetMaxQuantity(maxQuantity).
 			Exec(ctx)
 		if err != nil {
-			if ent.IsNotFound(err) {
-				return apperr.Invalid("modifier has no option %s", *option.ID)
-			}
 			return fmt.Errorf("failed to update modifier option: %w", err)
+		}
+	}
+
+	if len(unmatched) > 0 {
+		err := client.Update().
+			Where(modifieroption.IDIn(slices.Collect(maps.Keys(unmatched))...)).
+			SetDeletedAt(time.Now()).
+			Exec(ctx)
+		if err != nil {
+			return fmt.Errorf("failed to delete modifier options: %w", err)
 		}
 	}
 	if err := client.CreateBulk(creates...).Exec(ctx); err != nil {

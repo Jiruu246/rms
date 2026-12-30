@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/authz"
 	ds "github.com/Jiruu246/rms/internal/data_structures"
@@ -92,6 +93,8 @@ type MenuItemRepository interface {
 	GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID], opts ...MenuItemQueryOptions) (map[uuid.UUID]*dto.MenuItem, error)
 	Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error)
 	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error
+	AttachModifier(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, modifierID uuid.UUID) error
+	DetachModifier(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, modifierID uuid.UUID) error
 	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
 	GetImageAssetID(ctx context.Context, id uuid.UUID, slot dto.MenuItemImageSlot) (*uuid.UUID, error)
 	SwapImage(ctx context.Context, id uuid.UUID, slot dto.MenuItemImageSlot, assetID *uuid.UUID) (previous *uuid.UUID, err error)
@@ -312,6 +315,42 @@ func (r *menuItemRepository) Delete(ctx context.Context, restaurantID uuid.UUID,
 			return apperr.NotFound("menu item %s", id)
 		}
 		return fmt.Errorf("failed to delete menu item: %w", err)
+	}
+	return nil
+}
+
+// AttachModifier does nothing if the modifier is already attached. The caller
+// must check that the modifier belongs to the same restaurant.
+func (r *menuItemRepository) AttachModifier(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, modifierID uuid.UUID) error {
+	err := r.client.MenuItem.
+		UpdateOneID(id).
+		Where(menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
+		AddModifierIDs(modifierID).
+		Exec(ctx)
+	if err != nil {
+		if sqlgraph.IsUniqueConstraintError(err) {
+			return nil
+		}
+		if ent.IsNotFound(err) {
+			return apperr.NotFound("menu item %s", id)
+		}
+		return fmt.Errorf("failed to attach modifier to menu item: %w", err)
+	}
+	return nil
+}
+
+// DetachModifier does nothing if the modifier isn't attached.
+func (r *menuItemRepository) DetachModifier(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, modifierID uuid.UUID) error {
+	err := r.client.MenuItem.
+		UpdateOneID(id).
+		Where(menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
+		RemoveModifierIDs(modifierID).
+		Exec(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return apperr.NotFound("menu item %s", id)
+		}
+		return fmt.Errorf("failed to detach modifier from menu item: %w", err)
 	}
 	return nil
 }

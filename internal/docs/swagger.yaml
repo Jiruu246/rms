@@ -1439,6 +1439,78 @@ paths:
       summary: Request an upload for a menu item image slot
       tags:
       - menu-items
+  /menu-items/{id}/modifiers/{modifier_id}:
+    delete:
+      description: Idempotent. The modifier itself, and its other items, are unaffected.
+      parameters:
+      - description: Menu item ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Modifier ID
+        format: uuid
+        in: path
+        name: modifier_id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Detach a modifier from a menu item
+      tags:
+      - menu-items
+    put:
+      description: Idempotent. The modifier must belong to the same restaurant as
+        the item; one modifier can be attached to many items.
+      parameters:
+      - description: Menu item ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Modifier ID
+        format: uuid
+        in: path
+        name: modifier_id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Attach a modifier to a menu item
+      tags:
+      - menu-items
   /modifiers:
     get:
       parameters:

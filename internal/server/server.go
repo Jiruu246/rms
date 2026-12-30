@@ -91,7 +91,7 @@ func (s *Server) routes() {
 	categoryService := services.NewCategoryService(categoryRepo, restaurantService)
 	authService := services.NewAuthService(s.cfg.Auth, userRepo, refreshTokenRepo)
 	userService := services.NewUserService(userRepo)
-	menuItemService := services.NewMenuItemService(menuitemRepo, categoryRepo, restaurantService, mediaService)
+	menuItemService := services.NewMenuItemService(menuitemRepo, categoryRepo, modifierRepo, restaurantService, mediaService)
 	modifierService := services.NewModifierService(transactor, modifierRepo, modifierOptionRepo, restaurantService)
 	modifierOptionService := services.NewModifierOptionService(modifierOptionRepo, modifierRepo)
 	orderService := services.NewOrderService(transactor, orderRepo, menuitemRepo, modifierOptionRepo)
@@ -170,6 +170,8 @@ func (s *Server) routes() {
 			menuItems.POST("/:id/images/:slot/uploads", menuItemHandler.CreateMenuItemImageUpload)
 			menuItems.PUT("/:id/images/:slot", menuItemHandler.UpdateMenuItemImage)
 			menuItems.DELETE("/:id/images/:slot", menuItemHandler.DeleteMenuItemImage)
+			menuItems.PUT("/:id/modifiers/:modifier_id", menuItemHandler.AttachMenuItemModifier)
+			menuItems.DELETE("/:id/modifiers/:modifier_id", menuItemHandler.DetachMenuItemModifier)
 		}
 
 		modifiers := api.Group("/modifiers")

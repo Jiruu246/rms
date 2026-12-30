@@ -59,7 +59,7 @@ func TestMenuItemService_Delete(t *testing.T) {
 		}
 		media := new(MockMediaService)
 		media.On("DeleteAndDetachAsset", mock.Anything, mock.Anything).Return(clearErr)
-		return repo, NewMenuItemService(repo, nil, nil, media)
+		return repo, NewMenuItemService(repo, nil, nil, nil, media)
 	}
 
 	t.Run("item delete fails after image is cleared, retry succeeds", func(t *testing.T) {

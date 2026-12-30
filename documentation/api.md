@@ -75,6 +75,8 @@ PUT    /api/v1/restaurants/:id/settings    [JWT: Owner, Manager]
 | `POST` | `/api/menu-items/{id}/images/{slot}/uploads` | Request a presigned upload for the item's image (`slot` is `main`) |
 | `PUT` | `/api/menu-items/{id}/images/{slot}` | Attach a completed upload as the item's image |
 | `DELETE` | `/api/menu-items/{id}/images/{slot}` | Remove the item's image |
+| `PUT` | `/api/menu-items/{id}/modifiers/{modifier_id}` | Attach a modifier to the item |
+| `DELETE` | `/api/menu-items/{id}/modifiers/{modifier_id}` | Detach a modifier from the item |
 
 ### Query Parameters for GET /api/menu-items
 

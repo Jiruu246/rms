@@ -313,3 +313,71 @@ func (h *MenuItemHandler) DeleteMenuItemImage(c *gin.Context) {
 
 	utils.WriteSuccess(c.Writer, updated)
 }
+
+// AttachMenuItemModifier handles PUT /api/menu-items/{id}/modifiers/{modifier_id}
+//
+//	@Summary		Attach a modifier to a menu item
+//	@Description	Idempotent. The modifier must belong to the same restaurant as the item; one modifier can be attached to many items.
+//	@Tags			menu-items
+//	@Security		BearerAuth
+//	@Param			id			path	string	true	"Menu item ID"	format(uuid)
+//	@Param			modifier_id	path	string	true	"Modifier ID"	format(uuid)
+//	@Success		204			"No Content"
+//	@Failure		400			{object}	utils.APIResponse[any]
+//	@Failure		404			{object}	utils.APIResponse[any]
+//	@Failure		500			{object}	utils.APIResponse[any]
+//	@Router			/menu-items/{id}/modifiers/{modifier_id} [put]
+func (h *MenuItemHandler) AttachMenuItemModifier(c *gin.Context) {
+	claims := c.MustGet("claims").(utils.JWTClaims)
+
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		utils.WriteBadRequest(c.Writer, "Invalid menu item ID format")
+		return
+	}
+	modifierID, err := uuid.Parse(c.Param("modifier_id"))
+	if err != nil {
+		utils.WriteBadRequest(c.Writer, "Invalid modifier ID format")
+		return
+	}
+
+	if err := h.service.AttachModifier(c.Request.Context(), authz.NewActorFromClaims(claims), id, modifierID); err != nil {
+		apperr.WriteHTTPError(c.Writer, err, "Failed to attach modifier")
+		return
+	}
+	utils.WriteNoContent(c.Writer)
+}
+
+// DetachMenuItemModifier handles DELETE /api/menu-items/{id}/modifiers/{modifier_id}
+//
+//	@Summary		Detach a modifier from a menu item
+//	@Description	Idempotent. The modifier itself, and its other items, are unaffected.
+//	@Tags			menu-items
+//	@Security		BearerAuth
+//	@Param			id			path	string	true	"Menu item ID"	format(uuid)
+//	@Param			modifier_id	path	string	true	"Modifier ID"	format(uuid)
+//	@Success		204			"No Content"
+//	@Failure		400			{object}	utils.APIResponse[any]
+//	@Failure		404			{object}	utils.APIResponse[any]
+//	@Failure		500			{object}	utils.APIResponse[any]
+//	@Router			/menu-items/{id}/modifiers/{modifier_id} [delete]
+func (h *MenuItemHandler) DetachMenuItemModifier(c *gin.Context) {
+	claims := c.MustGet("claims").(utils.JWTClaims)
+
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		utils.WriteBadRequest(c.Writer, "Invalid menu item ID format")
+		return
+	}
+	modifierID, err := uuid.Parse(c.Param("modifier_id"))
+	if err != nil {
+		utils.WriteBadRequest(c.Writer, "Invalid modifier ID format")
+		return
+	}
+
+	if err := h.service.DetachModifier(c.Request.Context(), authz.NewActorFromClaims(claims), id, modifierID); err != nil {
+		apperr.WriteHTTPError(c.Writer, err, "Failed to detach modifier")
+		return
+	}
+	utils.WriteNoContent(c.Writer)
+}

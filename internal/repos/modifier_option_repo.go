@@ -49,7 +49,6 @@ func (r *modifierOptionRepository) Create(ctx context.Context, modifierID uuid.U
 	create := r.client.ModifierOption.Create().
 		SetName(req.Name).
 		SetPrice(req.Price).
-		SetImageURL(req.ImageURL).
 		SetNillableAvailable(req.Available).
 		SetPreSelect(req.PreSelect).
 		SetNillableMaxQuantity(req.MaxQuantity).
@@ -90,9 +89,6 @@ func (r *modifierOptionRepository) Update(ctx context.Context, restaurantID uuid
 	}
 	if req.Price != nil {
 		update.SetPrice(*req.Price)
-	}
-	if req.ImageURL != nil {
-		update.SetImageURL(*req.ImageURL)
 	}
 	if req.Available != nil {
 		update.SetAvailable(*req.Available)
@@ -147,7 +143,6 @@ func mapToModifierOptionResponse(m *ent.ModifierOption) *dto.ModifierOption {
 		ID:          m.ID,
 		Name:        m.Name,
 		Price:       m.Price,
-		ImageURL:    m.ImageURL,
 		Available:   m.Available,
 		PreSelect:   m.PreSelect,
 		MaxQuantity: m.MaxQuantity,

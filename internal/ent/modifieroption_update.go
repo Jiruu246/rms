@@ -72,26 +72,6 @@ func (_u *ModifierOptionUpdate) AddPrice(v float64) *ModifierOptionUpdate {
 	return _u
 }
 
-// SetImageURL sets the "image_url" field.
-func (_u *ModifierOptionUpdate) SetImageURL(v string) *ModifierOptionUpdate {
-	_u.mutation.SetImageURL(v)
-	return _u
-}
-
-// SetNillableImageURL sets the "image_url" field if the given value is not nil.
-func (_u *ModifierOptionUpdate) SetNillableImageURL(v *string) *ModifierOptionUpdate {
-	if v != nil {
-		_u.SetImageURL(*v)
-	}
-	return _u
-}
-
-// ClearImageURL clears the value of the "image_url" field.
-func (_u *ModifierOptionUpdate) ClearImageURL() *ModifierOptionUpdate {
-	_u.mutation.ClearImageURL()
-	return _u
-}
-
 // SetAvailable sets the "available" field.
 func (_u *ModifierOptionUpdate) SetAvailable(v bool) *ModifierOptionUpdate {
 	_u.mutation.SetAvailable(v)
@@ -305,12 +285,6 @@ func (_u *ModifierOptionUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.AddedPrice(); ok {
 		_spec.AddField(modifieroption.FieldPrice, field.TypeFloat64, value)
 	}
-	if value, ok := _u.mutation.ImageURL(); ok {
-		_spec.SetField(modifieroption.FieldImageURL, field.TypeString, value)
-	}
-	if _u.mutation.ImageURLCleared() {
-		_spec.ClearField(modifieroption.FieldImageURL, field.TypeString)
-	}
 	if value, ok := _u.mutation.Available(); ok {
 		_spec.SetField(modifieroption.FieldAvailable, field.TypeBool, value)
 	}
@@ -461,26 +435,6 @@ func (_u *ModifierOptionUpdateOne) SetNillablePrice(v *float64) *ModifierOptionU
 // AddPrice adds value to the "price" field.
 func (_u *ModifierOptionUpdateOne) AddPrice(v float64) *ModifierOptionUpdateOne {
 	_u.mutation.AddPrice(v)
-	return _u
-}
-
-// SetImageURL sets the "image_url" field.
-func (_u *ModifierOptionUpdateOne) SetImageURL(v string) *ModifierOptionUpdateOne {
-	_u.mutation.SetImageURL(v)
-	return _u
-}
-
-// SetNillableImageURL sets the "image_url" field if the given value is not nil.
-func (_u *ModifierOptionUpdateOne) SetNillableImageURL(v *string) *ModifierOptionUpdateOne {
-	if v != nil {
-		_u.SetImageURL(*v)
-	}
-	return _u
-}
-
-// ClearImageURL clears the value of the "image_url" field.
-func (_u *ModifierOptionUpdateOne) ClearImageURL() *ModifierOptionUpdateOne {
-	_u.mutation.ClearImageURL()
 	return _u
 }
 
@@ -726,12 +680,6 @@ func (_u *ModifierOptionUpdateOne) sqlSave(ctx context.Context) (_node *Modifier
 	}
 	if value, ok := _u.mutation.AddedPrice(); ok {
 		_spec.AddField(modifieroption.FieldPrice, field.TypeFloat64, value)
-	}
-	if value, ok := _u.mutation.ImageURL(); ok {
-		_spec.SetField(modifieroption.FieldImageURL, field.TypeString, value)
-	}
-	if _u.mutation.ImageURLCleared() {
-		_spec.ClearField(modifieroption.FieldImageURL, field.TypeString)
 	}
 	if value, ok := _u.mutation.Available(); ok {
 		_spec.SetField(modifieroption.FieldAvailable, field.TypeBool, value)

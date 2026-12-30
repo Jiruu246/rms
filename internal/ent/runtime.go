@@ -331,15 +331,15 @@ func init() {
 	// modifieroption.DefaultPrice holds the default value on creation for the price field.
 	modifieroption.DefaultPrice = modifieroptionDescPrice.Default.(float64)
 	// modifieroptionDescAvailable is the schema descriptor for available field.
-	modifieroptionDescAvailable := modifieroptionFields[4].Descriptor()
+	modifieroptionDescAvailable := modifieroptionFields[3].Descriptor()
 	// modifieroption.DefaultAvailable holds the default value on creation for the available field.
 	modifieroption.DefaultAvailable = modifieroptionDescAvailable.Default.(bool)
 	// modifieroptionDescPreSelect is the schema descriptor for pre_select field.
-	modifieroptionDescPreSelect := modifieroptionFields[5].Descriptor()
+	modifieroptionDescPreSelect := modifieroptionFields[4].Descriptor()
 	// modifieroption.DefaultPreSelect holds the default value on creation for the pre_select field.
 	modifieroption.DefaultPreSelect = modifieroptionDescPreSelect.Default.(bool)
 	// modifieroptionDescMaxQuantity is the schema descriptor for max_quantity field.
-	modifieroptionDescMaxQuantity := modifieroptionFields[6].Descriptor()
+	modifieroptionDescMaxQuantity := modifieroptionFields[5].Descriptor()
 	// modifieroption.DefaultMaxQuantity holds the default value on creation for the max_quantity field.
 	modifieroption.DefaultMaxQuantity = modifieroptionDescMaxQuantity.Default.(int)
 	// modifieroption.MaxQuantityValidator is a validator for the "max_quantity" field. It is called by the builders before save.

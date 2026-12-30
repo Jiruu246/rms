@@ -21,8 +21,6 @@ const (
 	FieldName = "name"
 	// FieldPrice holds the string denoting the price field in the database.
 	FieldPrice = "price"
-	// FieldImageURL holds the string denoting the image_url field in the database.
-	FieldImageURL = "image_url"
 	// FieldAvailable holds the string denoting the available field in the database.
 	FieldAvailable = "available"
 	// FieldPreSelect holds the string denoting the pre_select field in the database.
@@ -61,7 +59,6 @@ var Columns = []string{
 	FieldUpdateTime,
 	FieldName,
 	FieldPrice,
-	FieldImageURL,
 	FieldAvailable,
 	FieldPreSelect,
 	FieldMaxQuantity,
@@ -121,11 +118,6 @@ func ByName(opts ...sql.OrderTermOption) OrderOption {
 // ByPrice orders the results by the price field.
 func ByPrice(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPrice, opts...).ToFunc()
-}
-
-// ByImageURL orders the results by the image_url field.
-func ByImageURL(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldImageURL, opts...).ToFunc()
 }
 
 // ByAvailable orders the results by the available field.

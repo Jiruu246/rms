@@ -71,11 +71,6 @@ func Price(v float64) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldEQ(FieldPrice, v))
 }
 
-// ImageURL applies equality check predicate on the "image_url" field. It's identical to ImageURLEQ.
-func ImageURL(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldEQ(FieldImageURL, v))
-}
-
 // Available applies equality check predicate on the "available" field. It's identical to AvailableEQ.
 func Available(v bool) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldEQ(FieldAvailable, v))
@@ -244,81 +239,6 @@ func PriceLT(v float64) predicate.ModifierOption {
 // PriceLTE applies the LTE predicate on the "price" field.
 func PriceLTE(v float64) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldLTE(FieldPrice, v))
-}
-
-// ImageURLEQ applies the EQ predicate on the "image_url" field.
-func ImageURLEQ(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldEQ(FieldImageURL, v))
-}
-
-// ImageURLNEQ applies the NEQ predicate on the "image_url" field.
-func ImageURLNEQ(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldNEQ(FieldImageURL, v))
-}
-
-// ImageURLIn applies the In predicate on the "image_url" field.
-func ImageURLIn(vs ...string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldIn(FieldImageURL, vs...))
-}
-
-// ImageURLNotIn applies the NotIn predicate on the "image_url" field.
-func ImageURLNotIn(vs ...string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldNotIn(FieldImageURL, vs...))
-}
-
-// ImageURLGT applies the GT predicate on the "image_url" field.
-func ImageURLGT(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldGT(FieldImageURL, v))
-}
-
-// ImageURLGTE applies the GTE predicate on the "image_url" field.
-func ImageURLGTE(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldGTE(FieldImageURL, v))
-}
-
-// ImageURLLT applies the LT predicate on the "image_url" field.
-func ImageURLLT(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldLT(FieldImageURL, v))
-}
-
-// ImageURLLTE applies the LTE predicate on the "image_url" field.
-func ImageURLLTE(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldLTE(FieldImageURL, v))
-}
-
-// ImageURLContains applies the Contains predicate on the "image_url" field.
-func ImageURLContains(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldContains(FieldImageURL, v))
-}
-
-// ImageURLHasPrefix applies the HasPrefix predicate on the "image_url" field.
-func ImageURLHasPrefix(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldHasPrefix(FieldImageURL, v))
-}
-
-// ImageURLHasSuffix applies the HasSuffix predicate on the "image_url" field.
-func ImageURLHasSuffix(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldHasSuffix(FieldImageURL, v))
-}
-
-// ImageURLIsNil applies the IsNil predicate on the "image_url" field.
-func ImageURLIsNil() predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldIsNull(FieldImageURL))
-}
-
-// ImageURLNotNil applies the NotNil predicate on the "image_url" field.
-func ImageURLNotNil() predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldNotNull(FieldImageURL))
-}
-
-// ImageURLEqualFold applies the EqualFold predicate on the "image_url" field.
-func ImageURLEqualFold(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldEqualFold(FieldImageURL, v))
-}
-
-// ImageURLContainsFold applies the ContainsFold predicate on the "image_url" field.
-func ImageURLContainsFold(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldContainsFold(FieldImageURL, v))
 }
 
 // AvailableEQ applies the EQ predicate on the "available" field.

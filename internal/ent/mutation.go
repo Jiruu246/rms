@@ -4518,7 +4518,6 @@ type ModifierOptionMutation struct {
 	name                               *string
 	price                              *float64
 	addprice                           *float64
-	image_url                          *string
 	available                          *bool
 	pre_select                         *bool
 	max_quantity                       *int
@@ -4765,55 +4764,6 @@ func (m *ModifierOptionMutation) AddedPrice() (r float64, exists bool) {
 func (m *ModifierOptionMutation) ResetPrice() {
 	m.price = nil
 	m.addprice = nil
-}
-
-// SetImageURL sets the "image_url" field.
-func (m *ModifierOptionMutation) SetImageURL(s string) {
-	m.image_url = &s
-}
-
-// ImageURL returns the value of the "image_url" field in the mutation.
-func (m *ModifierOptionMutation) ImageURL() (r string, exists bool) {
-	v := m.image_url
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldImageURL returns the old "image_url" field's value of the ModifierOption entity.
-// If the ModifierOption object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ModifierOptionMutation) OldImageURL(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldImageURL is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldImageURL requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldImageURL: %w", err)
-	}
-	return oldValue.ImageURL, nil
-}
-
-// ClearImageURL clears the value of the "image_url" field.
-func (m *ModifierOptionMutation) ClearImageURL() {
-	m.image_url = nil
-	m.clearedFields[modifieroption.FieldImageURL] = struct{}{}
-}
-
-// ImageURLCleared returns if the "image_url" field was cleared in this mutation.
-func (m *ModifierOptionMutation) ImageURLCleared() bool {
-	_, ok := m.clearedFields[modifieroption.FieldImageURL]
-	return ok
-}
-
-// ResetImageURL resets all changes to the "image_url" field.
-func (m *ModifierOptionMutation) ResetImageURL() {
-	m.image_url = nil
-	delete(m.clearedFields, modifieroption.FieldImageURL)
 }
 
 // SetAvailable sets the "available" field.
@@ -5144,7 +5094,7 @@ func (m *ModifierOptionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ModifierOptionMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 8)
 	if m.update_time != nil {
 		fields = append(fields, modifieroption.FieldUpdateTime)
 	}
@@ -5153,9 +5103,6 @@ func (m *ModifierOptionMutation) Fields() []string {
 	}
 	if m.price != nil {
 		fields = append(fields, modifieroption.FieldPrice)
-	}
-	if m.image_url != nil {
-		fields = append(fields, modifieroption.FieldImageURL)
 	}
 	if m.available != nil {
 		fields = append(fields, modifieroption.FieldAvailable)
@@ -5186,8 +5133,6 @@ func (m *ModifierOptionMutation) Field(name string) (ent.Value, bool) {
 		return m.Name()
 	case modifieroption.FieldPrice:
 		return m.Price()
-	case modifieroption.FieldImageURL:
-		return m.ImageURL()
 	case modifieroption.FieldAvailable:
 		return m.Available()
 	case modifieroption.FieldPreSelect:
@@ -5213,8 +5158,6 @@ func (m *ModifierOptionMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldName(ctx)
 	case modifieroption.FieldPrice:
 		return m.OldPrice(ctx)
-	case modifieroption.FieldImageURL:
-		return m.OldImageURL(ctx)
 	case modifieroption.FieldAvailable:
 		return m.OldAvailable(ctx)
 	case modifieroption.FieldPreSelect:
@@ -5254,13 +5197,6 @@ func (m *ModifierOptionMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPrice(v)
-		return nil
-	case modifieroption.FieldImageURL:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetImageURL(v)
 		return nil
 	case modifieroption.FieldAvailable:
 		v, ok := value.(bool)
@@ -5354,9 +5290,6 @@ func (m *ModifierOptionMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *ModifierOptionMutation) ClearedFields() []string {
 	var fields []string
-	if m.FieldCleared(modifieroption.FieldImageURL) {
-		fields = append(fields, modifieroption.FieldImageURL)
-	}
 	if m.FieldCleared(modifieroption.FieldDeletedAt) {
 		fields = append(fields, modifieroption.FieldDeletedAt)
 	}
@@ -5374,9 +5307,6 @@ func (m *ModifierOptionMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *ModifierOptionMutation) ClearField(name string) error {
 	switch name {
-	case modifieroption.FieldImageURL:
-		m.ClearImageURL()
-		return nil
 	case modifieroption.FieldDeletedAt:
 		m.ClearDeletedAt()
 		return nil
@@ -5396,9 +5326,6 @@ func (m *ModifierOptionMutation) ResetField(name string) error {
 		return nil
 	case modifieroption.FieldPrice:
 		m.ResetPrice()
-		return nil
-	case modifieroption.FieldImageURL:
-		m.ResetImageURL()
 		return nil
 	case modifieroption.FieldAvailable:
 		m.ResetAvailable()

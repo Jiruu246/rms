@@ -2396,9 +2396,6 @@
                     "type": "boolean",
                     "default": true
                 },
-                "image_url": {
-                    "type": "string"
-                },
                 "max_quantity": {
                     "type": "integer",
                     "default": 1,
@@ -2646,9 +2643,6 @@
                 "id": {
                     "type": "string"
                 },
-                "image_url": {
-                    "type": "string"
-                },
                 "max_quantity": {
                     "type": "integer"
                 },
@@ -2663,9 +2657,6 @@
                 },
                 "price": {
                     "type": "number"
-                },
-                "quantity": {
-                    "type": "integer"
                 }
             }
         },
@@ -2889,9 +2880,6 @@
             "properties": {
                 "available": {
                     "type": "boolean"
-                },
-                "image_url": {
-                    "type": "string"
                 },
                 "max_quantity": {
                     "type": "integer",

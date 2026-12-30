@@ -57,20 +57,6 @@ func (_c *ModifierOptionCreate) SetNillablePrice(v *float64) *ModifierOptionCrea
 	return _c
 }
 
-// SetImageURL sets the "image_url" field.
-func (_c *ModifierOptionCreate) SetImageURL(v string) *ModifierOptionCreate {
-	_c.mutation.SetImageURL(v)
-	return _c
-}
-
-// SetNillableImageURL sets the "image_url" field if the given value is not nil.
-func (_c *ModifierOptionCreate) SetNillableImageURL(v *string) *ModifierOptionCreate {
-	if v != nil {
-		_c.SetImageURL(*v)
-	}
-	return _c
-}
-
 // SetAvailable sets the "available" field.
 func (_c *ModifierOptionCreate) SetAvailable(v bool) *ModifierOptionCreate {
 	_c.mutation.SetAvailable(v)
@@ -310,10 +296,6 @@ func (_c *ModifierOptionCreate) createSpec() (*ModifierOption, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Price(); ok {
 		_spec.SetField(modifieroption.FieldPrice, field.TypeFloat64, value)
 		_node.Price = value
-	}
-	if value, ok := _c.mutation.ImageURL(); ok {
-		_spec.SetField(modifieroption.FieldImageURL, field.TypeString, value)
-		_node.ImageURL = value
 	}
 	if value, ok := _c.mutation.Available(); ok {
 		_spec.SetField(modifieroption.FieldAvailable, field.TypeBool, value)

@@ -208,7 +208,6 @@ var (
 		{Name: "update_time", Type: field.TypeTime},
 		{Name: "name", Type: field.TypeString, Size: 255},
 		{Name: "price", Type: field.TypeFloat64, Default: 0},
-		{Name: "image_url", Type: field.TypeString, Nullable: true},
 		{Name: "available", Type: field.TypeBool, Default: true},
 		{Name: "pre_select", Type: field.TypeBool, Default: false},
 		{Name: "max_quantity", Type: field.TypeInt, Default: 1},
@@ -223,7 +222,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "modifier_options_modifiers_modifier_options",
-				Columns:    []*schema.Column{ModifierOptionsColumns[9]},
+				Columns:    []*schema.Column{ModifierOptionsColumns[8]},
 				RefColumns: []*schema.Column{ModifiersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -232,7 +231,7 @@ var (
 			{
 				Name:    "modifieroption_modifier_id",
 				Unique:  false,
-				Columns: []*schema.Column{ModifierOptionsColumns[9]},
+				Columns: []*schema.Column{ModifierOptionsColumns[8]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "deleted_at IS NULL",
 				},

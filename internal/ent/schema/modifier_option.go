@@ -33,9 +33,6 @@ func (ModifierOption) Fields() []ent.Field {
 		field.Float("price").
 			Default(0.0).
 			Comment("Price of the modifier option"),
-		field.String("image_url").
-			Optional().
-			Comment("Image URL for the modifier option"),
 		field.Bool("available").
 			Default(true).
 			Comment("Whether the modifier option is available"),

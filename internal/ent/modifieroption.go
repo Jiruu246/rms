@@ -25,8 +25,6 @@ type ModifierOption struct {
 	Name string `json:"name,omitempty"`
 	// Price of the modifier option
 	Price float64 `json:"price,omitempty"`
-	// Image URL for the modifier option
-	ImageURL string `json:"image_url,omitempty"`
 	// Whether the modifier option is available
 	Available bool `json:"available,omitempty"`
 	// Whether the modifier option is pre-selected
@@ -85,7 +83,7 @@ func (*ModifierOption) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case modifieroption.FieldMaxQuantity:
 			values[i] = new(sql.NullInt64)
-		case modifieroption.FieldName, modifieroption.FieldImageURL:
+		case modifieroption.FieldName:
 			values[i] = new(sql.NullString)
 		case modifieroption.FieldUpdateTime, modifieroption.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -129,12 +127,6 @@ func (_m *ModifierOption) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field price", values[i])
 			} else if value.Valid {
 				_m.Price = value.Float64
-			}
-		case modifieroption.FieldImageURL:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field image_url", values[i])
-			} else if value.Valid {
-				_m.ImageURL = value.String
 			}
 		case modifieroption.FieldAvailable:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -221,9 +213,6 @@ func (_m *ModifierOption) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("price=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Price))
-	builder.WriteString(", ")
-	builder.WriteString("image_url=")
-	builder.WriteString(_m.ImageURL)
 	builder.WriteString(", ")
 	builder.WriteString("available=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Available))

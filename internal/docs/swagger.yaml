@@ -78,8 +78,6 @@ definitions:
       available:
         default: true
         type: boolean
-      image_url:
-        type: string
       max_quantity:
         default: 1
         minimum: 1
@@ -249,8 +247,6 @@ definitions:
         type: boolean
       id:
         type: string
-      image_url:
-        type: string
       max_quantity:
         type: integer
       modifier_id:
@@ -261,8 +257,6 @@ definitions:
         type: boolean
       price:
         type: number
-      quantity:
-        type: integer
     type: object
   github_com_Jiruu246_rms_internal_dto.Order:
     properties:
@@ -416,8 +410,6 @@ definitions:
     properties:
       available:
         type: boolean
-      image_url:
-        type: string
       max_quantity:
         minimum: 1
         type: integer

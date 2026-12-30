@@ -2403,9 +2403,6 @@ const docTemplate = `{
                     "type": "boolean",
                     "default": true
                 },
-                "image_url": {
-                    "type": "string"
-                },
                 "max_quantity": {
                     "type": "integer",
                     "default": 1,
@@ -2653,9 +2650,6 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
-                "image_url": {
-                    "type": "string"
-                },
                 "max_quantity": {
                     "type": "integer"
                 },
@@ -2670,9 +2664,6 @@ const docTemplate = `{
                 },
                 "price": {
                     "type": "number"
-                },
-                "quantity": {
-                    "type": "integer"
                 }
             }
         },
@@ -2896,9 +2887,6 @@ const docTemplate = `{
             "properties": {
                 "available": {
                     "type": "boolean"
-                },
-                "image_url": {
-                    "type": "string"
                 },
                 "max_quantity": {
                     "type": "integer",

@@ -67,7 +67,6 @@ Table modifier_options {
   modifier_id uuid [not null, ref: > modifiers.id]
   name varchar(255) [not null, note: 'e.g. Large']
   price double [not null, default: 0]
-  image_url varchar
   available boolean [not null, default: true]
   pre_select boolean [not null, default: false]
   max_quantity bigint [not null, default: 1, note: 'e.g. 2 = up to two extra eggs per item. Check: >= 1']

@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
 	"entgo.io/ent/schema/mixin"
 	"github.com/google/uuid"
 )
@@ -43,6 +44,13 @@ func (Modifier) Fields() []ent.Field {
 			Optional().
 			Nillable().
 			Comment("When the modifier was deleted; null while it is in use"),
+	}
+}
+
+func (Modifier) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("restaurant_id").
+			Annotations(entsql.IndexWhere("deleted_at IS NULL")),
 	}
 }
 

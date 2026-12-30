@@ -56,6 +56,10 @@ Table modifiers {
   max_select bigint [not null, default: 1, note: 'Different options that can be chosen. Check: >= 1 and >= min_select']
   deleted_at timestamptz [note: 'Soft delete: null while in use']
   update_time timestamptz [not null]
+
+  indexes {
+    restaurant_id [note: 'only where deleted_at IS NULL']
+  }
 }
 
 Table modifier_options {

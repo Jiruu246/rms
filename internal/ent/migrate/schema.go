@@ -191,6 +191,16 @@ var (
 				OnDelete:   schema.NoAction,
 			},
 		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "modifier_restaurant_id",
+				Unique:  false,
+				Columns: []*schema.Column{ModifiersColumns[6]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "deleted_at IS NULL",
+				},
+			},
+		},
 	}
 	// ModifierOptionsColumns holds the columns for the "modifier_options" table.
 	ModifierOptionsColumns = []*schema.Column{

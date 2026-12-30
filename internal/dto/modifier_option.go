@@ -6,7 +6,7 @@ import (
 
 type CreateModifierOptionRequest struct {
 	Name       string    `json:"name" validate:"required,min=1,max=255"`
-	Price      float64   `json:"price" validate:"min=0"`
+	Price      float64   `json:"price"` // negative for a discount, e.g. "no cheese"
 	ImageURL   string    `json:"image_url"`
 	Available  *bool     `json:"available" default:"true"`
 	PreSelect  bool      `json:"pre_select"`

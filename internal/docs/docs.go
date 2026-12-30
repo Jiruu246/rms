@@ -2381,8 +2381,8 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "price": {
-                    "type": "number",
-                    "minimum": 0
+                    "description": "negative for a discount, e.g. \"no cheese\"",
+                    "type": "number"
                 }
             }
         },

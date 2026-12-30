@@ -89,7 +89,7 @@ definitions:
       pre_select:
         type: boolean
       price:
-        minimum: 0
+        description: negative for a discount, e.g. "no cheese"
         type: number
     required:
     - modifier_id

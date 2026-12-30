@@ -57,6 +57,13 @@ func (s *ModifierOptionTestSuite) TestCreateModifierOption() {
 		s.Equal(modifier.ID, created.ModifierID)
 	})
 
+	s.Run("NegativePriceIsADiscount", func() {
+		body := fmt.Sprintf(`{"name": "No cheese", "price": -1, "modifier_id": %q}`, modifier.ID)
+		w := s.request(restaurant.OwnerID, http.MethodPost, modifierOptionAPIBase, body)
+		s.Require().Equal(http.StatusCreated, w.Code, w.Body.String())
+		s.Equal(-1.0, decodeData[dto.ModifierOption](s, w).Price)
+	})
+
 	s.Run("Availability", func() {
 		for available, expected := range map[string]bool{
 			"":                     true,

@@ -5,18 +5,21 @@ import (
 	"fmt"
 
 	"github.com/Jiruu246/rms/internal/apperr"
+	"github.com/Jiruu246/rms/internal/authz"
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent"
 	"github.com/Jiruu246/rms/internal/ent/modifier"
+	"github.com/Jiruu246/rms/internal/ent/restaurant"
 	"github.com/google/uuid"
 )
 
 type ModifierRepository interface {
-	Create(ctx context.Context, data *dto.CreateModifierData) (*dto.Modifier, error)
-	GetByID(ctx context.Context, id uuid.UUID) (*dto.Modifier, error)
-	Update(ctx context.Context, data *dto.UpdateModifierData) (*dto.Modifier, error)
-	Delete(ctx context.Context, id uuid.UUID) error
-	GetAll(ctx context.Context) ([]*dto.Modifier, error)
+	Create(ctx context.Context, req *dto.CreateModifierRequest) (*dto.Modifier, error)
+	List(ctx context.Context, restaurantID uuid.UUID) ([]*dto.Modifier, error)
+	GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.Modifier, error)
+	Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierRequest) (*dto.Modifier, error)
+	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error
+	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
 }
 
 type modifierRepository struct {
@@ -29,13 +32,13 @@ func NewEntModifierRepository(client *ent.Client) ModifierRepository {
 	}
 }
 
-func (r *modifierRepository) Create(ctx context.Context, data *dto.CreateModifierData) (*dto.Modifier, error) {
+func (r *modifierRepository) Create(ctx context.Context, req *dto.CreateModifierRequest) (*dto.Modifier, error) {
 	create, err := r.client.Modifier.Create().
-		SetName(data.Request.Name).
-		SetRequired(data.Request.Required).
-		SetMultiSelect(data.Request.MultiSelect).
-		SetMax(data.Request.Max).
-		SetRestaurantID(data.Request.RestaurantID).
+		SetName(req.Name).
+		SetRequired(req.Required).
+		SetMultiSelect(req.MultiSelect).
+		SetMax(req.Max).
+		SetRestaurantID(req.RestaurantID).
 		Save(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create modifier: %w", err)
@@ -43,9 +46,10 @@ func (r *modifierRepository) Create(ctx context.Context, data *dto.CreateModifie
 	return mapToModifier(create), nil
 }
 
-func (r *modifierRepository) GetByID(ctx context.Context, id uuid.UUID) (*dto.Modifier, error) {
+// CODE REVIEW: This should allow query options to get modifier option
+func (r *modifierRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.Modifier, error) {
 	m, err := r.client.Modifier.Query().
-		Where(modifier.IDEQ(id)).
+		Where(modifier.IDEQ(id), modifier.RestaurantIDEQ(restaurantID)).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -56,22 +60,20 @@ func (r *modifierRepository) GetByID(ctx context.Context, id uuid.UUID) (*dto.Mo
 	return mapToModifier(m), nil
 }
 
-func (r *modifierRepository) Update(ctx context.Context, data *dto.UpdateModifierData) (*dto.Modifier, error) {
-	update := r.client.Modifier.UpdateOneID(data.ID)
-	if data.Request.Name != nil {
-		update.SetName(*data.Request.Name)
+func (r *modifierRepository) Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierRequest) (*dto.Modifier, error) {
+	update := r.client.Modifier.UpdateOneID(id).
+		Where(modifier.RestaurantIDEQ(restaurantID))
+	if req.Name != nil {
+		update.SetName(*req.Name)
 	}
-	if data.Request.Required != nil {
-		update.SetRequired(*data.Request.Required)
+	if req.Required != nil {
+		update.SetRequired(*req.Required)
 	}
-	if data.Request.MultiSelect != nil {
-		update.SetMultiSelect(*data.Request.MultiSelect)
+	if req.MultiSelect != nil {
+		update.SetMultiSelect(*req.MultiSelect)
 	}
-	if data.Request.Max != nil {
-		update.SetMax(*data.Request.Max)
-	}
-	if data.Request.RestaurantID != nil {
-		update.SetRestaurantID(*data.Request.RestaurantID)
+	if req.Max != nil {
+		update.SetMax(*req.Max)
 	}
 	m, err := update.Save(ctx)
 	if err != nil {
@@ -80,8 +82,11 @@ func (r *modifierRepository) Update(ctx context.Context, data *dto.UpdateModifie
 	return mapToModifier(m), nil
 }
 
-func (r *modifierRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	err := r.client.Modifier.DeleteOneID(id).Exec(ctx)
+func (r *modifierRepository) Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error {
+	err := r.client.Modifier.
+		DeleteOneID(id).
+		Where(modifier.RestaurantIDEQ(restaurantID)).
+		Exec(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
 			return apperr.NotFound("modifier %s", id)
@@ -91,8 +96,11 @@ func (r *modifierRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (r *modifierRepository) GetAll(ctx context.Context) ([]*dto.Modifier, error) {
-	modifiers, err := r.client.Modifier.Query().All(ctx)
+func (r *modifierRepository) List(ctx context.Context, restaurantID uuid.UUID) ([]*dto.Modifier, error) {
+	modifiers, err := r.client.Modifier.Query().
+		Where(modifier.RestaurantIDEQ(restaurantID)).
+		Order(ent.Asc(modifier.FieldName, modifier.FieldID)).
+		All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get modifiers: %w", err)
 	}
@@ -101,6 +109,26 @@ func (r *modifierRepository) GetAll(ctx context.Context) ([]*dto.Modifier, error
 		responses = append(responses, mapToModifier(m))
 	}
 	return responses, nil
+}
+
+func (r *modifierRepository) GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error) {
+	rest, err := r.client.Modifier.
+		Query().
+		Where(modifier.IDEQ(id)).
+		QueryRestaurant().
+		Select(restaurant.FieldID, restaurant.FieldOwnerID).
+		Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return authz.Resource{}, apperr.NotFound("modifier %s", id)
+		}
+		return authz.Resource{}, fmt.Errorf("failed to get modifier: %w", err)
+	}
+
+	return authz.Resource{
+		RestaurantID: rest.ID,
+		OwnerUserID:  rest.OwnerID,
+	}, nil
 }
 
 func mapToModifier(m *ent.Modifier) *dto.Modifier {

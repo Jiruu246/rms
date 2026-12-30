@@ -112,7 +112,7 @@ PUT    /api/v1/restaurants/:id/settings    [JWT: Owner, Manager]
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/api/modifiers` | Create a new modifier |
-| `GET` | `/api/modifiers` | Get all modifiers |
+| `GET` | `/api/modifiers?restaurant_id={id}` | Get all modifiers of a restaurant |
 | `GET` | `/api/modifiers/{id}` | Get a specific modifier |
 | `PATCH` | `/api/modifiers/{id}` | Partial update a modifier |
 | `DELETE` | `/api/modifiers/{id}` | Delete a modifier |
@@ -120,7 +120,7 @@ PUT    /api/v1/restaurants/:id/settings    [JWT: Owner, Manager]
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/api/modifiers/options` | Create a new modifier option |
-| `GET` | `/api/modifiers/options` | Get all modifiers |
+| `GET` | `/api/modifiers/options?modifier_id={id}` | Get all options of a modifier |
 | `GET` | `/api/modifiers/options/{id}` | Get a specific modifier |
 | `PATCH` | `/api/modifiers/options/{id}` | Partial update a modifier |
 | `DELETE` | `/api/modifiers/options/{id}` | Delete a modifier |

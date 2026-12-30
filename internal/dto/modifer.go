@@ -12,21 +12,11 @@ type CreateModifierRequest struct {
 	RestaurantID uuid.UUID `json:"restaurant_id" validate:"required"`
 }
 
-type CreateModifierData struct {
-	Request *CreateModifierRequest
-}
-
 type UpdateModifierRequest struct {
-	Name         *string    `json:"name" validate:"omitempty,min=1,max=255"`
-	Required     *bool      `json:"required"`
-	MultiSelect  *bool      `json:"multi_select"`
-	Max          *int       `json:"max" validate:"omitempty,min=1"`
-	RestaurantID *uuid.UUID `json:"restaurant_id"`
-}
-
-type UpdateModifierData struct {
-	Request *UpdateModifierRequest
-	ID      uuid.UUID
+	Name        *string `json:"name" validate:"omitempty,min=1,max=255"`
+	Required    *bool   `json:"required"`
+	MultiSelect *bool   `json:"multi_select"`
+	Max         *int    `json:"max" validate:"omitempty,min=1"`
 }
 
 type Modifier struct {

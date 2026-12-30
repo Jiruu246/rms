@@ -5,20 +5,25 @@ import (
 	"fmt"
 
 	"github.com/Jiruu246/rms/internal/apperr"
+	"github.com/Jiruu246/rms/internal/authz"
 	ds "github.com/Jiruu246/rms/internal/data_structures"
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent"
+	"github.com/Jiruu246/rms/internal/ent/modifier"
 	"github.com/Jiruu246/rms/internal/ent/modifieroption"
+	"github.com/Jiruu246/rms/internal/ent/predicate"
+	"github.com/Jiruu246/rms/internal/ent/restaurant"
 	"github.com/google/uuid"
 )
 
 type ModifierOptionRepository interface {
-	Create(ctx context.Context, data *dto.CreateModifierOptionData) (*dto.ModifierOption, error)
-	GetByID(ctx context.Context, id uuid.UUID) (*dto.ModifierOption, error)
+	Create(ctx context.Context, req *dto.CreateModifierOptionRequest) (*dto.ModifierOption, error)
+	List(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID) ([]*dto.ModifierOption, error)
+	GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.ModifierOption, error)
 	GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID]) (map[uuid.UUID]*dto.ModifierOption, error)
-	Update(ctx context.Context, data *dto.UpdateModifierOptionData) (*dto.ModifierOption, error)
-	Delete(ctx context.Context, id uuid.UUID) error
-	GetAll(ctx context.Context) ([]*dto.ModifierOption, error)
+	Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierOptionRequest) (*dto.ModifierOption, error)
+	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error
+	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
 }
 
 type modifierOptionRepository struct {
@@ -31,14 +36,20 @@ func NewEntModifierOptionRepository(client *ent.Client) ModifierOptionRepository
 	}
 }
 
-func (r *modifierOptionRepository) Create(ctx context.Context, data *dto.CreateModifierOptionData) (*dto.ModifierOption, error) {
+// modifierOptionInRestaurant scopes a query to one restaurant. An option has no
+// restaurant_id of its own; it belongs to its modifier's restaurant.
+func modifierOptionInRestaurant(restaurantID uuid.UUID) predicate.ModifierOption {
+	return modifieroption.HasModifierWith(modifier.RestaurantIDEQ(restaurantID))
+}
+
+func (r *modifierOptionRepository) Create(ctx context.Context, req *dto.CreateModifierOptionRequest) (*dto.ModifierOption, error) {
 	create := r.client.ModifierOption.Create().
-		SetName(data.Request.Name).
-		SetPrice(data.Request.Price).
-		SetImageURL(data.Request.ImageURL).
-		SetAvailable(data.Request.Available).
-		SetPreSelect(data.Request.PreSelect).
-		SetModifierID(data.Request.ModifierID)
+		SetName(req.Name).
+		SetPrice(req.Price).
+		SetImageURL(req.ImageURL).
+		SetAvailable(req.Available).
+		SetPreSelect(req.PreSelect).
+		SetModifierID(req.ModifierID)
 	m, err := create.Save(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create modifier option: %w", err)
@@ -46,9 +57,9 @@ func (r *modifierOptionRepository) Create(ctx context.Context, data *dto.CreateM
 	return mapToModifierOptionResponse(m), nil
 }
 
-func (r *modifierOptionRepository) GetByID(ctx context.Context, id uuid.UUID) (*dto.ModifierOption, error) {
+func (r *modifierOptionRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.ModifierOption, error) {
 	m, err := r.client.ModifierOption.Query().
-		Where(modifieroption.IDEQ(id)).
+		Where(modifieroption.IDEQ(id), modifierOptionInRestaurant(restaurantID)).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -76,25 +87,26 @@ func (r *modifierOptionRepository) GetByIDsStrict(ctx context.Context, ids ds.Se
 	return responses, nil
 }
 
-func (r *modifierOptionRepository) Update(ctx context.Context, data *dto.UpdateModifierOptionData) (*dto.ModifierOption, error) {
-	update := r.client.ModifierOption.UpdateOneID(data.ID)
-	if data.Request.Name != nil {
-		update.SetName(*data.Request.Name)
+func (r *modifierOptionRepository) Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierOptionRequest) (*dto.ModifierOption, error) {
+	update := r.client.ModifierOption.UpdateOneID(id).
+		Where(modifierOptionInRestaurant(restaurantID))
+	if req.Name != nil {
+		update.SetName(*req.Name)
 	}
-	if data.Request.Price != nil {
-		update.SetPrice(*data.Request.Price)
+	if req.Price != nil {
+		update.SetPrice(*req.Price)
 	}
-	if data.Request.ImageURL != nil {
-		update.SetImageURL(*data.Request.ImageURL)
+	if req.ImageURL != nil {
+		update.SetImageURL(*req.ImageURL)
 	}
-	if data.Request.Available != nil {
-		update.SetAvailable(*data.Request.Available)
+	if req.Available != nil {
+		update.SetAvailable(*req.Available)
 	}
-	if data.Request.PreSelect != nil {
-		update.SetPreSelect(*data.Request.PreSelect)
+	if req.PreSelect != nil {
+		update.SetPreSelect(*req.PreSelect)
 	}
-	if data.Request.ModifierID != nil {
-		update.SetModifierID(*data.Request.ModifierID)
+	if req.ModifierID != nil {
+		update.SetModifierID(*req.ModifierID)
 	}
 	m, err := update.Save(ctx)
 	if err != nil {
@@ -103,8 +115,11 @@ func (r *modifierOptionRepository) Update(ctx context.Context, data *dto.UpdateM
 	return mapToModifierOptionResponse(m), nil
 }
 
-func (r *modifierOptionRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	err := r.client.ModifierOption.DeleteOneID(id).Exec(ctx)
+func (r *modifierOptionRepository) Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error {
+	err := r.client.ModifierOption.
+		DeleteOneID(id).
+		Where(modifierOptionInRestaurant(restaurantID)).
+		Exec(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
 			return apperr.NotFound("modifier option %s", id)
@@ -114,8 +129,11 @@ func (r *modifierOptionRepository) Delete(ctx context.Context, id uuid.UUID) err
 	return nil
 }
 
-func (r *modifierOptionRepository) GetAll(ctx context.Context) ([]*dto.ModifierOption, error) {
-	options, err := r.client.ModifierOption.Query().All(ctx)
+func (r *modifierOptionRepository) List(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID) ([]*dto.ModifierOption, error) {
+	options, err := r.client.ModifierOption.Query().
+		Where(modifieroption.ModifierIDEQ(modifierID), modifierOptionInRestaurant(restaurantID)).
+		Order(ent.Asc(modifieroption.FieldName, modifieroption.FieldID)).
+		All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get modifier options: %w", err)
 	}
@@ -124,6 +142,27 @@ func (r *modifierOptionRepository) GetAll(ctx context.Context) ([]*dto.ModifierO
 		responses = append(responses, mapToModifierOptionResponse(m))
 	}
 	return responses, nil
+}
+
+func (r *modifierOptionRepository) GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error) {
+	rest, err := r.client.ModifierOption.
+		Query().
+		Where(modifieroption.IDEQ(id)).
+		QueryModifier().
+		QueryRestaurant().
+		Select(restaurant.FieldID, restaurant.FieldOwnerID).
+		Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return authz.Resource{}, apperr.NotFound("modifier option %s", id)
+		}
+		return authz.Resource{}, fmt.Errorf("failed to get modifier option: %w", err)
+	}
+
+	return authz.Resource{
+		RestaurantID: rest.ID,
+		OwnerUserID:  rest.OwnerID,
+	}, nil
 }
 
 func mapToModifierOptionResponse(m *ent.ModifierOption) *dto.ModifierOption {

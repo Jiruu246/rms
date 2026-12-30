@@ -13,10 +13,6 @@ type CreateModifierOptionRequest struct {
 	ModifierID uuid.UUID `json:"modifier_id" validate:"required"`
 }
 
-type CreateModifierOptionData struct {
-	Request *CreateModifierOptionRequest
-}
-
 type UpdateModifierOptionRequest struct {
 	Name       *string    `json:"name" validate:"omitempty,min=1,max=255"`
 	Price      *float64   `json:"price"`
@@ -24,11 +20,6 @@ type UpdateModifierOptionRequest struct {
 	Available  *bool      `json:"available"`
 	PreSelect  *bool      `json:"pre_select"`
 	ModifierID *uuid.UUID `json:"modifier_id"`
-}
-
-type UpdateModifierOptionData struct {
-	Request *UpdateModifierOptionRequest
-	ID      uuid.UUID
 }
 
 type ModifierOption struct {

@@ -435,8 +435,6 @@ definitions:
         type: string
       required:
         type: boolean
-      restaurant_id:
-        type: string
     type: object
   github_com_Jiruu246_rms_internal_dto.UpdateOrderRequest:
     properties:
@@ -1424,6 +1422,13 @@ paths:
       - menu-items
   /modifiers:
     get:
+      parameters:
+      - description: Restaurant ID
+        format: uuid
+        in: query
+        name: restaurant_id
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -1431,6 +1436,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_Modifier'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
         "500":
           description: Internal Server Error
           schema:
@@ -1459,6 +1472,10 @@ paths:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_Modifier'
         "400":
           description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
           schema:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
         "500":
@@ -1569,6 +1586,13 @@ paths:
       - modifiers
   /modifiers/options:
     get:
+      parameters:
+      - description: Modifier ID
+        format: uuid
+        in: query
+        name: modifier_id
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -1576,6 +1600,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_ModifierOption'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
         "500":
           description: Internal Server Error
           schema:
@@ -1604,6 +1636,10 @@ paths:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_ModifierOption'
         "400":
           description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
           schema:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
         "500":

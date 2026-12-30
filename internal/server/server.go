@@ -92,8 +92,8 @@ func (s *Server) routes() {
 	authService := services.NewAuthService(s.cfg.Auth, userRepo, refreshTokenRepo)
 	userService := services.NewUserService(userRepo)
 	menuItemService := services.NewMenuItemService(menuitemRepo, categoryRepo, restaurantService, mediaService)
-	modifierService := services.NewModifierService(modifierRepo)
-	modifierOptionService := services.NewModifierOptionService(modifierOptionRepo)
+	modifierService := services.NewModifierService(modifierRepo, restaurantService)
+	modifierOptionService := services.NewModifierOptionService(modifierOptionRepo, modifierRepo)
 	orderService := services.NewOrderService(orderRepo, menuitemRepo, modifierOptionRepo)
 
 	// initialize handlers

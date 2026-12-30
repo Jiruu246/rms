@@ -1,17 +1,12 @@
 package integration_tests
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
-	"path"
 	"testing"
 
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent"
-	"github.com/Jiruu246/rms/pkg/utils"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/suite"
 )
@@ -22,207 +17,153 @@ type ModifierTestSuite struct {
 	IntegrationTestSuite
 }
 
-func (s *ModifierTestSuite) SetupTest() {
-	count := 0
-	fmt.Printf("%d", count)
-}
-
 func TestModifierTestSuite(t *testing.T) {
 	suite.Run(t, new(ModifierTestSuite))
 }
 
-func (s *ModifierTestSuite) TestCreateModifier() {
-	restaurant, err := SetupRestaurant(s.client, s.T().Context())
+func modifierURL(id uuid.UUID) string {
+	return modifierAPIBase + "/" + id.String()
+}
+
+func (s *ModifierTestSuite) setupModifier(restaurant *ent.Restaurant) *ent.Modifier {
+	modifier, err := CreateModifierForRestaurant(s.client, s.T().Context(), restaurant)
 	s.Require().NoError(err)
+	return modifier
+}
 
-	tests := []struct {
-		testName string
-		body     any
-		expected int
-		validate func(*httptest.ResponseRecorder)
-	}{
-		{
-			testName: "CreateModifier",
-			body: dto.CreateModifierRequest{
-				Name:         "Test Modifier",
-				RestaurantID: restaurant.ID,
-			},
-			expected: http.StatusCreated,
-			validate: func(w *httptest.ResponseRecorder) {
-				var response utils.APIResponse[dto.Modifier]
-				err := json.Unmarshal(w.Body.Bytes(), &response)
-				s.Require().NoError(err)
-				s.Equal("Test Modifier", response.Data.Name)
-				s.NotEqual(uuid.Nil, response.Data.ID)
-			},
-		},
+func (s *ModifierTestSuite) TestCreateModifier() {
+	restaurant := s.setupRestaurant()
+	body := func(restaurantID uuid.UUID) string {
+		return fmt.Sprintf(`{"name": "Size", "required": true, "max": 1, "restaurant_id": %q}`, restaurantID)
 	}
 
-	for _, tt := range tests {
-		s.Run(tt.testName, func() {
-			var body []byte
-			var err error
-			if tt.body != nil {
-				body, err = json.Marshal(tt.body)
-				s.Require().NoError(err)
-			}
+	s.Run("Success", func() {
+		w := s.request(restaurant.OwnerID, http.MethodPost, modifierAPIBase, body(restaurant.ID))
 
-			req := httptest.NewRequest(http.MethodPost, modifierAPIBase, bytes.NewBuffer(body))
-			req.Header.Set("Content-Type", "application/json")
-			w := httptest.NewRecorder()
+		s.Require().Equal(http.StatusCreated, w.Code, w.Body.String())
+		created := decodeData[dto.Modifier](s, w)
+		s.NotEqual(uuid.Nil, created.ID)
+		s.Equal("Size", created.Name)
+		s.True(created.Required)
+		s.Equal(1, created.Max)
+		s.Equal(restaurant.ID, created.RestaurantID)
+	})
 
-			server := s.CreateServer()
-			server.Engine().ServeHTTP(w, req)
-			s.Equal(tt.expected, w.Code)
+	s.Run("OtherOwnersRestaurant_NotFound", func() {
+		w := s.request(s.setupRestaurant().OwnerID, http.MethodPost, modifierAPIBase, body(restaurant.ID))
+		s.Equal(http.StatusNotFound, w.Code)
+	})
 
-			tt.validate(w)
-		})
-	}
+	s.Run("UnknownRestaurant_NotFound", func() {
+		w := s.request(restaurant.OwnerID, http.MethodPost, modifierAPIBase, body(uuid.New()))
+		s.Equal(http.StatusNotFound, w.Code)
+	})
 }
 
 func (s *ModifierTestSuite) TestGetModifier() {
-	initialModifier, err := CreateModifier(s.client, s.T().Context())
-	s.Require().NoError(err)
-	_, err = initialModifier.Update().
-		SetName("Initial Modifier").
-		Save(s.T().Context())
-	s.Require().NoError(err)
+	restaurant := s.setupRestaurant()
+	modifier := s.setupModifier(restaurant)
 
-	tests := []struct {
-		testName string
-		url      string
-		expected int
-		validate func(*httptest.ResponseRecorder)
-	}{
-		{
-			testName: "GetModifierByID_NotFound",
-			url:      path.Join(modifierAPIBase, uuid.New().String()),
-			expected: http.StatusNotFound,
-			validate: func(w *httptest.ResponseRecorder) {},
-		},
-		{
-			testName: "GetModifierByID_InvalidUUID",
-			url:      path.Join(modifierAPIBase, "invalid-uuid"),
-			expected: http.StatusBadRequest,
-			validate: func(w *httptest.ResponseRecorder) {},
-		},
-		{
-			testName: "GetModifierByID_Success",
-			url:      path.Join(modifierAPIBase, initialModifier.ID.String()),
-			expected: http.StatusOK,
-			validate: func(w *httptest.ResponseRecorder) {
-				var response utils.APIResponse[dto.Modifier]
-				err := json.Unmarshal(w.Body.Bytes(), &response)
-				s.Require().NoError(err)
-				s.Equal(initialModifier.ID, response.Data.ID)
-				s.Equal("Initial Modifier", response.Data.Name)
-			},
-		},
-	}
+	s.Run("Success", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, modifierURL(modifier.ID), nil)
+		s.Require().Equal(http.StatusOK, w.Code)
+		got := decodeData[dto.Modifier](s, w)
+		s.Equal(modifier.ID, got.ID)
+		s.Equal(modifier.Name, got.Name)
+	})
 
-	for _, tt := range tests {
-		s.Run(tt.testName, func() {
-			req := httptest.NewRequest(http.MethodGet, tt.url, nil)
-			req.Header.Set("Content-Type", "application/json")
-			w := httptest.NewRecorder()
+	s.Run("Unknown_NotFound", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, modifierURL(uuid.New()), nil)
+		s.Equal(http.StatusNotFound, w.Code)
+	})
 
-			server := s.CreateServer()
-			server.Engine().ServeHTTP(w, req)
-			s.Equal(tt.expected, w.Code)
+	s.Run("InvalidID_BadRequest", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, modifierAPIBase+"/invalid-id", nil)
+		s.Equal(http.StatusBadRequest, w.Code)
+	})
 
-			tt.validate(w)
-		})
-	}
+	s.Run("OtherOwner_NotFound", func() {
+		w := s.request(s.setupRestaurant().OwnerID, http.MethodGet, modifierURL(modifier.ID), nil)
+		s.Equal(http.StatusNotFound, w.Code)
+	})
+}
+
+func (s *ModifierTestSuite) TestListModifiers() {
+	restaurant := s.setupRestaurant()
+	modifier := s.setupModifier(restaurant)
+	otherRestaurant := s.setupRestaurant()
+	s.setupModifier(otherRestaurant)
+	listURL := modifierAPIBase + "?restaurant_id=" + restaurant.ID.String()
+
+	s.Run("OnlyThatRestaurant", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, listURL, nil)
+		s.Require().Equal(http.StatusOK, w.Code, w.Body.String())
+		modifiers := decodeData[[]dto.Modifier](s, w)
+		s.Require().Len(modifiers, 1)
+		s.Equal(modifier.ID, modifiers[0].ID)
+	})
+
+	s.Run("OtherOwner_NotFound", func() {
+		w := s.request(otherRestaurant.OwnerID, http.MethodGet, listURL, nil)
+		s.Equal(http.StatusNotFound, w.Code)
+	})
+
+	s.Run("MissingRestaurantID_BadRequest", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, modifierAPIBase, nil)
+		s.Equal(http.StatusBadRequest, w.Code)
+	})
 }
 
 func (s *ModifierTestSuite) TestUpdateModifier() {
-	initialModifier, err := CreateModifier(s.client, s.T().Context())
-	s.Require().NoError(err)
+	restaurant := s.setupRestaurant()
+	modifier := s.setupModifier(restaurant)
 
-	_, err = initialModifier.Update().
-		SetName("Initial Modifier").
-		Save(s.T().Context())
-	s.Require().NoError(err)
+	s.Run("Partial", func() {
+		w := s.request(restaurant.OwnerID, http.MethodPatch, modifierURL(modifier.ID), `{"name": "Updated"}`)
+		s.Require().Equal(http.StatusOK, w.Code, w.Body.String())
+		updated := decodeData[dto.Modifier](s, w)
+		s.Equal("Updated", updated.Name)
+		s.Equal(modifier.Max, updated.Max)
+	})
 
-	tests := []struct {
-		testName string
-		url      string
-		body     any
-		expected int
-		validate func(*httptest.ResponseRecorder)
-	}{
-		{
-			testName: "UpdateModifier_Partial",
-			url:      path.Join(modifierAPIBase, initialModifier.ID.String()),
-			body: dto.UpdateModifierRequest{
-				Name: ptr("Updated Modifier"),
-			},
-			expected: http.StatusOK,
-			validate: func(w *httptest.ResponseRecorder) {
-				var updatedModifier utils.APIResponse[dto.Modifier]
-				err := json.Unmarshal(w.Body.Bytes(), &updatedModifier)
-				s.Require().NoError(err)
-				s.Equal(initialModifier.ID, updatedModifier.Data.ID)
-				s.Equal("Updated Modifier", updatedModifier.Data.Name)
-			},
-		},
-	}
+	s.Run("OtherOwner_NotFoundAndUnchanged", func() {
+		w := s.request(s.setupRestaurant().OwnerID, http.MethodPatch, modifierURL(modifier.ID), `{"name": "Hijacked"}`)
+		s.Equal(http.StatusNotFound, w.Code)
 
-	for _, tt := range tests {
-		s.Run(tt.testName, func() {
-			var body []byte
-			var err error
-			if tt.body != nil {
-				body, err = json.Marshal(tt.body)
-				s.Require().NoError(err)
-			}
+		stored, err := s.client.Modifier.Get(s.T().Context(), modifier.ID)
+		s.Require().NoError(err)
+		s.Equal("Updated", stored.Name)
+	})
 
-			req := httptest.NewRequest(http.MethodPatch, tt.url, bytes.NewBuffer(body))
-			req.Header.Set("Content-Type", "application/json")
-			w := httptest.NewRecorder()
-
-			server := s.CreateServer()
-			server.Engine().ServeHTTP(w, req)
-			s.Equal(tt.expected, w.Code)
-
-			tt.validate(w)
-		})
-	}
+	s.Run("CannotMoveToAnotherRestaurant", func() {
+		body := fmt.Sprintf(`{"restaurant_id": %q}`, s.setupRestaurant().ID)
+		w := s.request(restaurant.OwnerID, http.MethodPatch, modifierURL(modifier.ID), body)
+		s.Require().Equal(http.StatusOK, w.Code, w.Body.String())
+		s.Equal(restaurant.ID, decodeData[dto.Modifier](s, w).RestaurantID)
+	})
 }
 
 func (s *ModifierTestSuite) TestDeleteModifier() {
-	initialModifier, err := CreateModifier(s.client, s.T().Context())
-	s.Require().NoError(err)
+	restaurant := s.setupRestaurant()
+	modifier := s.setupModifier(restaurant)
 
-	tests := []struct {
-		testName string
-		url      string
-		expected int
-	}{
-		{
-			testName: "DeleteModifier",
-			url:      path.Join(modifierAPIBase, initialModifier.ID.String()),
-			expected: http.StatusNoContent,
-		},
-	}
+	s.Run("OtherOwner_NotFound", func() {
+		w := s.request(s.setupRestaurant().OwnerID, http.MethodDelete, modifierURL(modifier.ID), nil)
+		s.Equal(http.StatusNotFound, w.Code)
+	})
 
-	for _, tt := range tests {
-		s.Run(tt.testName, func() {
-			req := httptest.NewRequest(http.MethodDelete, tt.url, nil)
-			req.Header.Set("Content-Type", "application/json")
-			w := httptest.NewRecorder()
+	s.Run("Success", func() {
+		w := s.request(restaurant.OwnerID, http.MethodDelete, modifierURL(modifier.ID), nil)
+		s.Equal(http.StatusNoContent, w.Code)
 
-			server := s.CreateServer()
-			server.Engine().ServeHTTP(w, req)
-			s.Equal(tt.expected, w.Code)
-		})
-	}
+		w = s.request(restaurant.OwnerID, http.MethodGet, modifierURL(modifier.ID), nil)
+		s.Equal(http.StatusNotFound, w.Code)
+	})
 }
 
 func (s *ModifierTestSuite) TestModifierSharedAcrossMenuItems() {
 	ctx := s.T().Context()
-	restaurant, err := SetupRestaurant(s.client, ctx)
-	s.Require().NoError(err)
+	restaurant := s.setupRestaurant()
 	first, err := CreateMenuItemForRestaurant(s.client, ctx, restaurant)
 	s.Require().NoError(err)
 	second, err := CreateMenuItemForRestaurant(s.client, ctx, restaurant)

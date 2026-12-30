@@ -1,17 +1,13 @@
 package integration_tests
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent"
 	"github.com/Jiruu246/rms/pkg/pagination"
-	"github.com/Jiruu246/rms/pkg/utils"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/suite"
 )
@@ -26,40 +22,8 @@ func TestMenuItemTestSuite(t *testing.T) {
 	suite.Run(t, new(MenuItemTestSuite))
 }
 
-// request calls the API as userID. A string body is sent as raw JSON.
-func (s *MenuItemTestSuite) request(userID uuid.UUID, method, url string, body any) *httptest.ResponseRecorder {
-	var payload []byte
-	switch b := body.(type) {
-	case nil:
-	case string:
-		payload = []byte(b)
-	default:
-		var err error
-		payload, err = json.Marshal(b)
-		s.Require().NoError(err)
-	}
-
-	req := httptest.NewRequest(method, url, bytes.NewReader(payload))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	s.CreateServerWithMiddleware(middlewareForUser(userID)).Engine().ServeHTTP(w, req)
-	return w
-}
-
-func decodeData[T any](s *MenuItemTestSuite, w *httptest.ResponseRecorder) T {
-	var response utils.APIResponse[T]
-	s.Require().NoError(json.Unmarshal(w.Body.Bytes(), &response), w.Body.String())
-	return response.Data
-}
-
 func menuItemURL(id uuid.UUID) string {
 	return menuItemAPIBase + "/" + id.String()
-}
-
-func (s *MenuItemTestSuite) setupRestaurant() *ent.Restaurant {
-	restaurant, err := SetupRestaurant(s.client, s.T().Context())
-	s.Require().NoError(err)
-	return restaurant
 }
 
 func (s *MenuItemTestSuite) setupMenuItem(restaurant *ent.Restaurant) *ent.MenuItem {

@@ -2,6 +2,7 @@ package integration_tests
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,9 +10,12 @@ import (
 	"testing"
 	"time"
 
+	ds "github.com/Jiruu246/rms/internal/data_structures"
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent/order"
 	"github.com/Jiruu246/rms/internal/handler"
+	"github.com/Jiruu246/rms/internal/repos"
+	"github.com/Jiruu246/rms/internal/services"
 	"github.com/Jiruu246/rms/pkg/utils"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -26,6 +30,59 @@ type OrderTestSuite struct {
 
 func TestOrderTestSuite(t *testing.T) {
 	suite.Run(t, new(OrderTestSuite))
+}
+
+// A failure part-way through must save nothing and release the connection. The
+// context stays alive here, so nothing but an explicit rollback can do that.
+func (s *OrderTestSuite) TestCreateOrder_RollsBackOnFailure() {
+	ctx := s.T().Context()
+	item, err := CreateMenuItem(s.client, ctx)
+	s.Require().NoError(err)
+	modifier, err := CreateModifierForItem(s.client, ctx, item)
+	s.Require().NoError(err)
+	option, err := CreateModifierOptionForModifier(s.client, ctx, modifier)
+	s.Require().NoError(err)
+
+	service := services.NewOrderService(
+		repos.NewEntTransactor(s.client),
+		repos.NewEntOrderRepository(s.client),
+		repos.NewEntMenuItemRepository(s.client, ""),
+		unnamedOptions{repos.NewEntModifierOptionRepository(s.client)},
+	)
+	_, err = service.Create(ctx, services.CreateOrderInput{
+		OrderType:    dto.OrderTypeDINE_IN,
+		RestaurantID: item.RestaurantID,
+		OrderItems: []services.OrderItemInput{{
+			MenuItemID:      item.ID,
+			Quantity:        1,
+			ModifierOptions: []services.ModifierOptionInput{{ModifierOptionID: option.ID, Quantity: 1}},
+		}},
+	})
+	s.Require().Error(err)
+
+	saved, err := s.client.Order.Query().Where(order.RestaurantIDEQ(item.RestaurantID)).Count(ctx)
+	s.Require().NoError(err)
+	s.Zero(saved)
+
+	var open int
+	s.Require().NoError(s.adminConn.QueryRow(ctx,
+		`SELECT count(*) FROM pg_stat_activity WHERE datname = $1 AND state LIKE 'idle in transaction%'`,
+		s.testDBName).Scan(&open))
+	s.Zero(open)
+}
+
+// unnamedOptions blanks option names, which passes order validation but makes
+// the last insert of an order fail.
+type unnamedOptions struct {
+	repos.ModifierOptionRepository
+}
+
+func (r unnamedOptions) GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID]) (map[uuid.UUID]*dto.ModifierOption, error) {
+	options, err := r.ModifierOptionRepository.GetByIDsStrict(ctx, ids)
+	for _, option := range options {
+		option.Name = ""
+	}
+	return options, err
 }
 
 func (s *OrderTestSuite) TestCreateOrder() {

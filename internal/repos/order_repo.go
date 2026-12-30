@@ -71,18 +71,12 @@ func NewEntOrderRepository(client *ent.Client) OrderRepository {
 	return &orderRepository{client: client}
 }
 
+// Create writes the order, its items and their options in separate statements.
+// Call it inside Transactor.WithinTx, or a failure leaves a partial order.
 func (r *orderRepository) Create(ctx context.Context, data *CreateOrderData) (*dto.Order, error) {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to start transaction: %w", err)
-	}
-	defer func() {
-		if err != nil {
-			_ = tx.Rollback()
-		}
-	}()
+	c := clientFromContext(ctx, r.client)
 
-	createOrder := tx.Order.Create().
+	createOrder := c.Order.Create().
 		SetOrderType(order.OrderType(data.OrderType)).
 		SetOrderStatus(order.OrderStatus(data.OrderStatus)).
 		SetPaymentStatus(order.PaymentStatus(data.PaymentStatus)).
@@ -93,7 +87,7 @@ func (r *orderRepository) Create(ctx context.Context, data *CreateOrderData) (*d
 	}
 
 	for _, item := range data.OrderItems {
-		orderItemCreate := tx.OrderItem.Create().
+		orderItemCreate := c.OrderItem.Create().
 			SetOrderID(ord.ID).
 			SetQuantity(item.Quantity).
 			SetSpecialInstructions(item.SpecialInstructions).
@@ -105,7 +99,7 @@ func (r *orderRepository) Create(ctx context.Context, data *CreateOrderData) (*d
 			return nil, fmt.Errorf("failed to create order item: %w", err)
 		}
 		for _, mod := range item.ModifierOptions {
-			_, err := tx.OrderItemModifierOption.Create().
+			_, err := c.OrderItemModifierOption.Create().
 				SetOrderItemID(orderItem.ID).
 				SetModifierOptionID(mod.ModifierOptionID).
 				SetQuantity(mod.Quantity).
@@ -118,15 +112,11 @@ func (r *orderRepository) Create(ctx context.Context, data *CreateOrderData) (*d
 		}
 	}
 
-	if err = tx.Commit(); err != nil {
-		return nil, fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
 	return r.GetByID(ctx, ord.ID, WithOrderItems(WithOrderItemModifierOptions()))
 }
 
 func (r *orderRepository) GetByID(ctx context.Context, id uuid.UUID, opts ...OrderQueryOptions) (*dto.Order, error) {
-	query := r.client.Order.Query().Where(order.IDEQ(id))
+	query := clientFromContext(ctx, r.client).Order.Query().Where(order.IDEQ(id))
 	for _, opt := range opts {
 		opt(query)
 	}

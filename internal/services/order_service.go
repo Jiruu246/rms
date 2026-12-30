@@ -40,17 +40,20 @@ type OrderService interface {
 }
 
 type orderService struct {
+	transactor         repos.Transactor
 	OrderRepo          repos.OrderRepository
 	MenuItemRepo       repos.MenuItemRepository
 	ModifierOptionRepo repos.ModifierOptionRepository
 }
 
 func NewOrderService(
+	transactor repos.Transactor,
 	orderRepo repos.OrderRepository,
 	menuItemRepo repos.MenuItemRepository,
 	modifierOptionRepo repos.ModifierOptionRepository,
 ) OrderService {
 	return &orderService{
+		transactor:         transactor,
 		OrderRepo:          orderRepo,
 		MenuItemRepo:       menuItemRepo,
 		ModifierOptionRepo: modifierOptionRepo,
@@ -119,7 +122,9 @@ func (s *orderService) Create(ctx context.Context, input CreateOrderInput) (*dto
 		RestaurantID:  input.RestaurantID,
 		OrderItems:    orderItems,
 	}
-	return s.OrderRepo.Create(ctx, data)
+	return repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*dto.Order, error) {
+		return s.OrderRepo.Create(ctx, data)
+	})
 }
 
 func (s *orderService) GetByID(ctx context.Context, id uuid.UUID) (*dto.Order, error) {

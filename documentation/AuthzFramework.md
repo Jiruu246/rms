@@ -43,11 +43,11 @@ when a role needs to do only some of them.
    - **The entity has a `restaurant_id`** (category, menu item, modifier,
      order): one hop, see `CategoryRepository.GetAuthorizationResource`.
    - **The entity is nested under one that does** (e.g. `ModifierOption` under
-     `Modifier`): go through the parent, see
-     `ModifierOptionRepository.GetAuthorizationResource`. Don't copy
-     `restaurant_id` onto the child: the two could disagree.
+     `Modifier`): it needs no method of its own. Its routes carry the parent's
+     ID, so authorize the parent, see `modifierService.UpdateOption`. Don't
+     copy `restaurant_id` onto the child: the two could disagree.
 
-   Either way ent compiles the chained `Query...()` calls to one SQL
+   Ent compiles the chained `Query...()` calls to one SQL
    statement, joined on primary keys.
 2. The actual check takes one of two shapes, depending on what's being
    authorized:
@@ -71,8 +71,8 @@ when a role needs to do only some of them.
    fallback)` already renders `apperr.ErrForbidden` as a 404 (see "403 vs
    404" below).
 
-A nested entity's scoped repo queries filter through the parent too, e.g.
-`modifieroption.HasModifierWith(modifier.RestaurantIDEQ(restaurantID))`.
+A nested entity's scoped repo queries filter by the parent's ID and its
+restaurant, see `liveOptionOf` in `internal/repos/modifier_option_repo.go`.
 
 ## Decisions deferred to when we apply this
 

@@ -93,7 +93,6 @@ func (s *Server) routes() {
 	userService := services.NewUserService(userRepo)
 	menuItemService := services.NewMenuItemService(menuitemRepo, categoryRepo, modifierRepo, restaurantService, mediaService)
 	modifierService := services.NewModifierService(transactor, modifierRepo, modifierOptionRepo, restaurantService)
-	modifierOptionService := services.NewModifierOptionService(modifierOptionRepo, modifierRepo)
 	orderService := services.NewOrderService(transactor, orderRepo, menuitemRepo, modifierOptionRepo)
 
 	// initialize handlers
@@ -103,7 +102,6 @@ func (s *Server) routes() {
 	restaurantHandler := handler.NewRestaurantHandler(restaurantService)
 	menuItemHandler := handler.NewMenuItemHandler(menuItemService)
 	modifierHandler := handler.NewModifierHandler(modifierService)
-	modifierOptionHandler := handler.NewModifierOptionHandler(modifierOptionService)
 	orderHandler := handler.NewOrderHandler(orderService)
 
 	JwtMiddleware := s.middlewares.JWTMiddleware(s.cfg.Auth.JwtSecret)
@@ -185,15 +183,9 @@ func (s *Server) routes() {
 			modifiers.PATCH(":id", modifierHandler.UpdateModifier)
 			modifiers.DELETE(":id", modifierHandler.DeleteModifier)
 
-			// Modifier options endpoints
-			options := modifiers.Group("/options")
-			{
-				options.POST("", modifierOptionHandler.CreateModifierOption)
-				options.GET("", modifierOptionHandler.GetAllModifierOptions)
-				options.GET(":id", modifierOptionHandler.GetModifierOption)
-				options.PATCH(":id", modifierOptionHandler.UpdateModifierOption)
-				options.DELETE(":id", modifierOptionHandler.DeleteModifierOption)
-			}
+			modifiers.POST("/:id/options", modifierHandler.CreateModifierOption)
+			modifiers.PATCH("/:id/options/:option_id", modifierHandler.UpdateModifierOption)
+			modifiers.DELETE("/:id/options/:option_id", modifierHandler.DeleteModifierOption)
 		}
 
 		orders := api.Group("/orders")

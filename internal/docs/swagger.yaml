@@ -84,8 +84,6 @@ definitions:
         default: 1
         minimum: 1
         type: integer
-      modifier_id:
-        type: string
       name:
         maxLength: 255
         minLength: 1
@@ -96,7 +94,6 @@ definitions:
         description: negative for a discount, e.g. "no cheese"
         type: number
     required:
-    - modifier_id
     - name
     type: object
   github_com_Jiruu246_rms_internal_dto.CreateModifierRequest:
@@ -424,8 +421,6 @@ definitions:
       max_quantity:
         minimum: 1
         type: integer
-      modifier_id:
-        type: string
       name:
         maxLength: 255
         minLength: 1
@@ -588,19 +583,6 @@ definitions:
       data:
         items:
           $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.Modifier'
-        type: array
-      error:
-        $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError'
-      success:
-        type: boolean
-      timestamp:
-        type: string
-    type: object
-  github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_ModifierOption:
-    properties:
-      data:
-        items:
-          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOption'
         type: array
       error:
         $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError'
@@ -1668,43 +1650,17 @@ paths:
       summary: Update a modifier
       tags:
       - modifiers
-  /modifiers/options:
-    get:
-      parameters:
-      - description: Modifier ID
-        format: uuid
-        in: query
-        name: modifier_id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_ModifierOption'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-      security:
-      - BearerAuth: []
-      summary: List modifier options
-      tags:
-      - modifier-options
+  /modifiers/{id}/options:
     post:
       consumes:
       - application/json
       parameters:
+      - description: Modifier ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
       - description: Modifier option details
         in: body
         name: request
@@ -1734,14 +1690,20 @@ paths:
       - BearerAuth: []
       summary: Create a modifier option
       tags:
-      - modifier-options
-  /modifiers/options/{id}:
+      - modifiers
+  /modifiers/{id}/options/{option_id}:
     delete:
       parameters:
-      - description: Modifier option ID
+      - description: Modifier ID
         format: uuid
         in: path
         name: id
+        required: true
+        type: string
+      - description: Modifier option ID
+        format: uuid
+        in: path
+        name: option_id
         required: true
         type: string
       responses:
@@ -1763,43 +1725,21 @@ paths:
       - BearerAuth: []
       summary: Delete a modifier option
       tags:
-      - modifier-options
-    get:
+      - modifiers
+    patch:
+      consumes:
+      - application/json
       parameters:
-      - description: Modifier option ID
+      - description: Modifier ID
         format: uuid
         in: path
         name: id
         required: true
         type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_ModifierOption'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-      security:
-      - BearerAuth: []
-      summary: Get a modifier option by ID
-      tags:
-      - modifier-options
-    patch:
-      consumes:
-      - application/json
-      parameters:
       - description: Modifier option ID
         format: uuid
         in: path
-        name: id
+        name: option_id
         required: true
         type: string
       - description: Fields to update
@@ -1831,7 +1771,7 @@ paths:
       - BearerAuth: []
       summary: Update a modifier option
       tags:
-      - modifier-options
+      - modifiers
   /orders:
     get:
       parameters:

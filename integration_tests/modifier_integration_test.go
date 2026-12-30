@@ -117,7 +117,7 @@ func (s *ModifierTestSuite) TestGetModifier() {
 		s.Require().NoError(err)
 		deleted, err := CreateModifierOptionForModifier(s.client, s.T().Context(), withOptions)
 		s.Require().NoError(err)
-		w := s.request(restaurant.OwnerID, http.MethodDelete, modifierOptionURL(deleted.ID), nil)
+		w := s.request(restaurant.OwnerID, http.MethodDelete, modifierOptionURL(withOptions.ID, deleted.ID), nil)
 		s.Require().Equal(http.StatusNoContent, w.Code)
 
 		w = s.request(restaurant.OwnerID, http.MethodGet, modifierURL(withOptions.ID), nil)
@@ -295,7 +295,7 @@ func (s *ModifierTestSuite) TestDeleteModifier_WithOrderedOption() {
 	})
 
 	s.Run("CannotAddOptions_NotFound", func() {
-		w := s.request(restaurant.OwnerID, http.MethodPost, modifierOptionAPIBase, fmt.Sprintf(`{"name": "Late", "modifier_id": %q}`, modifier.ID))
+		w := s.request(restaurant.OwnerID, http.MethodPost, modifierOptionsURL(modifier.ID), `{"name": "Late"}`)
 		s.Equal(http.StatusNotFound, w.Code)
 	})
 }

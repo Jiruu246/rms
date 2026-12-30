@@ -15,6 +15,9 @@ type ModifierService interface {
 	GetByID(ctx context.Context, actor authz.Actor, id uuid.UUID) (*dto.Modifier, error)
 	Update(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.UpdateModifierRequest) (*dto.Modifier, error)
 	Delete(ctx context.Context, actor authz.Actor, id uuid.UUID) error
+	CreateOption(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.CreateModifierOptionRequest) (*dto.ModifierOption, error)
+	UpdateOption(ctx context.Context, actor authz.Actor, id uuid.UUID, optionID uuid.UUID, req *dto.UpdateModifierOptionRequest) (*dto.ModifierOption, error)
+	DeleteOption(ctx context.Context, actor authz.Actor, id uuid.UUID, optionID uuid.UUID) error
 }
 
 type modifierService struct {
@@ -79,6 +82,32 @@ func (s *modifierService) Delete(ctx context.Context, actor authz.Actor, id uuid
 		}
 		return s.repo.Delete(ctx, resource.RestaurantID, id)
 	})
+}
+
+func (s *modifierService) CreateOption(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.CreateModifierOptionRequest) (*dto.ModifierOption, error) {
+	if _, err := s.authorize(ctx, actor, id); err != nil {
+		return nil, err
+	}
+
+	return s.optionRepo.Create(ctx, id, req)
+}
+
+func (s *modifierService) UpdateOption(ctx context.Context, actor authz.Actor, id uuid.UUID, optionID uuid.UUID, req *dto.UpdateModifierOptionRequest) (*dto.ModifierOption, error) {
+	resource, err := s.authorize(ctx, actor, id)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.optionRepo.Update(ctx, resource.RestaurantID, id, optionID, req)
+}
+
+func (s *modifierService) DeleteOption(ctx context.Context, actor authz.Actor, id uuid.UUID, optionID uuid.UUID) error {
+	resource, err := s.authorize(ctx, actor, id)
+	if err != nil {
+		return err
+	}
+
+	return s.optionRepo.Delete(ctx, resource.RestaurantID, id, optionID)
 }
 
 func (s *modifierService) authorize(ctx context.Context, actor authz.Actor, id uuid.UUID) (authz.Resource, error) {

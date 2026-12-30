@@ -55,6 +55,19 @@ func (s *ModifierOptionTestSuite) TestCreateModifierOption() {
 		s.Equal(modifier.ID, created.ModifierID)
 	})
 
+	s.Run("Availability", func() {
+		for available, expected := range map[string]bool{
+			"":                     true,
+			`"available": true, `:  true,
+			`"available": false, `: false,
+		} {
+			body := fmt.Sprintf(`{%s"name": "Large", "modifier_id": %q}`, available, modifier.ID)
+			w := s.request(restaurant.OwnerID, http.MethodPost, modifierOptionAPIBase, body)
+			s.Require().Equal(http.StatusCreated, w.Code, w.Body.String())
+			s.Equal(expected, decodeData[dto.ModifierOption](s, w).Available, body)
+		}
+	})
+
 	s.Run("OtherOwnersModifier_NotFound", func() {
 		w := s.request(s.setupRestaurant().OwnerID, http.MethodPost, modifierOptionAPIBase, body(modifier.ID))
 		s.Equal(http.StatusNotFound, w.Code)

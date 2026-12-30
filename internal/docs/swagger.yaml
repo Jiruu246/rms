@@ -76,6 +76,7 @@ definitions:
   github_com_Jiruu246_rms_internal_dto.CreateModifierOptionRequest:
     properties:
       available:
+        default: true
         type: boolean
       image_url:
         type: string

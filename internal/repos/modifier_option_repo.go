@@ -47,7 +47,7 @@ func (r *modifierOptionRepository) Create(ctx context.Context, req *dto.CreateMo
 		SetName(req.Name).
 		SetPrice(req.Price).
 		SetImageURL(req.ImageURL).
-		SetAvailable(req.Available).
+		SetNillableAvailable(req.Available).
 		SetPreSelect(req.PreSelect).
 		SetModifierID(req.ModifierID)
 	m, err := create.Save(ctx)

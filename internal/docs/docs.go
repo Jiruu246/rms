@@ -2363,7 +2363,8 @@ const docTemplate = `{
             ],
             "properties": {
                 "available": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "default": true
                 },
                 "image_url": {
                     "type": "string"

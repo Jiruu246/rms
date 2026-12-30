@@ -322,7 +322,7 @@ func HasMenuItems() predicate.Modifier {
 	return predicate.Modifier(func(s *sql.Selector) {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, MenuItemsTable, MenuItemsColumn),
+			sqlgraph.Edge(sqlgraph.M2M, true, MenuItemsTable, MenuItemsPrimaryKey...),
 		)
 		sqlgraph.HasNeighbors(s, step)
 	})

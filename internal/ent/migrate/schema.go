@@ -127,7 +127,6 @@ var (
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "category_id", Type: field.TypeUUID, Nullable: true},
 		{Name: "image_media_asset_id", Type: field.TypeUUID, Nullable: true},
-		{Name: "modifier_menu_items", Type: field.TypeUUID, Nullable: true},
 		{Name: "restaurant_id", Type: field.TypeUUID},
 	}
 	// MenuItemsTable holds the schema information for the "menu_items" table.
@@ -149,14 +148,8 @@ var (
 				OnDelete:   schema.SetNull,
 			},
 			{
-				Symbol:     "menu_items_modifiers_menu_items",
-				Columns:    []*schema.Column{MenuItemsColumns[10]},
-				RefColumns: []*schema.Column{ModifiersColumns[0]},
-				OnDelete:   schema.SetNull,
-			},
-			{
 				Symbol:     "menu_items_restaurants_menu_items",
-				Columns:    []*schema.Column{MenuItemsColumns[11]},
+				Columns:    []*schema.Column{MenuItemsColumns[10]},
 				RefColumns: []*schema.Column{RestaurantsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -165,7 +158,7 @@ var (
 			{
 				Name:    "menuitem_restaurant_id_create_time_id",
 				Unique:  false,
-				Columns: []*schema.Column{MenuItemsColumns[11], MenuItemsColumns[2], MenuItemsColumns[0]},
+				Columns: []*schema.Column{MenuItemsColumns[10], MenuItemsColumns[2], MenuItemsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						MenuItemsColumns[2].Name: true,
@@ -183,7 +176,6 @@ var (
 		{Name: "required", Type: field.TypeBool, Default: false},
 		{Name: "multi_select", Type: field.TypeBool, Default: false},
 		{Name: "max", Type: field.TypeInt, Default: 1},
-		{Name: "menu_item_modifiers", Type: field.TypeUUID, Nullable: true},
 		{Name: "restaurant_id", Type: field.TypeUUID},
 	}
 	// ModifiersTable holds the schema information for the "modifiers" table.
@@ -193,14 +185,8 @@ var (
 		PrimaryKey: []*schema.Column{ModifiersColumns[0]},
 		ForeignKeys: []*schema.ForeignKey{
 			{
-				Symbol:     "modifiers_menu_items_modifiers",
-				Columns:    []*schema.Column{ModifiersColumns[6]},
-				RefColumns: []*schema.Column{MenuItemsColumns[0]},
-				OnDelete:   schema.SetNull,
-			},
-			{
 				Symbol:     "modifiers_restaurants_modifiers",
-				Columns:    []*schema.Column{ModifiersColumns[7]},
+				Columns:    []*schema.Column{ModifiersColumns[6]},
 				RefColumns: []*schema.Column{RestaurantsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -454,6 +440,31 @@ var (
 			},
 		},
 	}
+	// MenuItemModifiersColumns holds the columns for the "menu_item_modifiers" table.
+	MenuItemModifiersColumns = []*schema.Column{
+		{Name: "menu_item_id", Type: field.TypeUUID},
+		{Name: "modifier_id", Type: field.TypeUUID},
+	}
+	// MenuItemModifiersTable holds the schema information for the "menu_item_modifiers" table.
+	MenuItemModifiersTable = &schema.Table{
+		Name:       "menu_item_modifiers",
+		Columns:    MenuItemModifiersColumns,
+		PrimaryKey: []*schema.Column{MenuItemModifiersColumns[0], MenuItemModifiersColumns[1]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "menu_item_modifiers_menu_item_id",
+				Columns:    []*schema.Column{MenuItemModifiersColumns[0]},
+				RefColumns: []*schema.Column{MenuItemsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "menu_item_modifiers_modifier_id",
+				Columns:    []*schema.Column{MenuItemModifiersColumns[1]},
+				RefColumns: []*schema.Column{ModifiersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		CategoriesTable,
@@ -469,6 +480,7 @@ var (
 		RestaurantsTable,
 		UsersTable,
 		UserAuthProvidersTable,
+		MenuItemModifiersTable,
 	}
 )
 
@@ -478,10 +490,8 @@ func init() {
 	MediaUploadsTable.ForeignKeys[0].RefTable = UsersTable
 	MenuItemsTable.ForeignKeys[0].RefTable = CategoriesTable
 	MenuItemsTable.ForeignKeys[1].RefTable = MediaAssetsTable
-	MenuItemsTable.ForeignKeys[2].RefTable = ModifiersTable
-	MenuItemsTable.ForeignKeys[3].RefTable = RestaurantsTable
-	ModifiersTable.ForeignKeys[0].RefTable = MenuItemsTable
-	ModifiersTable.ForeignKeys[1].RefTable = RestaurantsTable
+	MenuItemsTable.ForeignKeys[2].RefTable = RestaurantsTable
+	ModifiersTable.ForeignKeys[0].RefTable = RestaurantsTable
 	ModifierOptionsTable.ForeignKeys[0].RefTable = ModifiersTable
 	OrdersTable.ForeignKeys[0].RefTable = RestaurantsTable
 	OrderItemsTable.ForeignKeys[0].RefTable = MenuItemsTable
@@ -494,4 +504,6 @@ func init() {
 	RestaurantsTable.ForeignKeys[1].RefTable = MediaAssetsTable
 	RestaurantsTable.ForeignKeys[2].RefTable = UsersTable
 	UserAuthProvidersTable.ForeignKeys[0].RefTable = UsersTable
+	MenuItemModifiersTable.ForeignKeys[0].RefTable = MenuItemsTable
+	MenuItemModifiersTable.ForeignKeys[1].RefTable = ModifiersTable
 }

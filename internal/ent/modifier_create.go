@@ -321,10 +321,10 @@ func (_c *ModifierCreate) createSpec() (*Modifier, *sqlgraph.CreateSpec) {
 	}
 	if nodes := _c.mutation.MenuItemsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
+			Rel:     sqlgraph.M2M,
+			Inverse: true,
 			Table:   modifier.MenuItemsTable,
-			Columns: []string{modifier.MenuItemsColumn},
+			Columns: modifier.MenuItemsPrimaryKey,
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),

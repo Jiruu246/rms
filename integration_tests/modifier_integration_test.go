@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Jiruu246/rms/internal/dto"
+	"github.com/Jiruu246/rms/internal/ent"
 	"github.com/Jiruu246/rms/pkg/utils"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/suite"
@@ -216,4 +217,28 @@ func (s *ModifierTestSuite) TestDeleteModifier() {
 			s.Equal(tt.expected, w.Code)
 		})
 	}
+}
+
+func (s *ModifierTestSuite) TestModifierSharedAcrossMenuItems() {
+	ctx := s.T().Context()
+	restaurant, err := SetupRestaurant(s.client, ctx)
+	s.Require().NoError(err)
+	first, err := CreateMenuItemForRestaurant(s.client, ctx, restaurant)
+	s.Require().NoError(err)
+	second, err := CreateMenuItemForRestaurant(s.client, ctx, restaurant)
+	s.Require().NoError(err)
+
+	modifier, err := CreateModifierForItem(s.client, ctx, first)
+	s.Require().NoError(err)
+	s.Require().NoError(s.client.MenuItem.UpdateOne(second).AddModifiers(modifier).Exec(ctx))
+
+	for _, item := range []*ent.MenuItem{first, second} {
+		ids, err := item.QueryModifiers().IDs(ctx)
+		s.Require().NoError(err)
+		s.Equal([]uuid.UUID{modifier.ID}, ids)
+	}
+
+	itemIDs, err := modifier.QueryMenuItems().IDs(ctx)
+	s.Require().NoError(err)
+	s.ElementsMatch([]uuid.UUID{first.ID, second.ID}, itemIDs)
 }

@@ -61,13 +61,11 @@ const (
 	CategoryInverseTable = "categories"
 	// CategoryColumn is the table column denoting the category relation/edge.
 	CategoryColumn = "category_id"
-	// ModifiersTable is the table that holds the modifiers relation/edge.
-	ModifiersTable = "modifiers"
+	// ModifiersTable is the table that holds the modifiers relation/edge. The primary key declared below.
+	ModifiersTable = "menu_item_modifiers"
 	// ModifiersInverseTable is the table name for the Modifier entity.
 	// It exists in this package in order to avoid circular dependency with the "modifier" package.
 	ModifiersInverseTable = "modifiers"
-	// ModifiersColumn is the table column denoting the modifiers relation/edge.
-	ModifiersColumn = "menu_item_modifiers"
 	// OrderItemsTable is the table that holds the order_items relation/edge.
 	OrderItemsTable = "order_items"
 	// OrderItemsInverseTable is the table name for the OrderItem entity.
@@ -99,21 +97,16 @@ var Columns = []string{
 	FieldDeletedAt,
 }
 
-// ForeignKeys holds the SQL foreign-keys that are owned by the "menu_items"
-// table and are not defined as standalone fields in the schema.
-var ForeignKeys = []string{
-	"modifier_menu_items",
-}
+var (
+	// ModifiersPrimaryKey and ModifiersColumn2 are the table columns denoting the
+	// primary key for the modifiers relation (M2M).
+	ModifiersPrimaryKey = []string{"menu_item_id", "modifier_id"}
+)
 
 // ValidColumn reports if the column name is valid (part of the table columns).
 func ValidColumn(column string) bool {
 	for i := range Columns {
 		if column == Columns[i] {
-			return true
-		}
-	}
-	for i := range ForeignKeys {
-		if column == ForeignKeys[i] {
 			return true
 		}
 	}
@@ -265,7 +258,7 @@ func newModifiersStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ModifiersInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, ModifiersTable, ModifiersColumn),
+		sqlgraph.Edge(sqlgraph.M2M, false, ModifiersTable, ModifiersPrimaryKey...),
 	)
 }
 func newOrderItemsStep() *sqlgraph.Step {

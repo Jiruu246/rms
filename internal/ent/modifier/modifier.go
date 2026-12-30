@@ -49,13 +49,11 @@ const (
 	ModifierOptionsInverseTable = "modifier_options"
 	// ModifierOptionsColumn is the table column denoting the modifier_options relation/edge.
 	ModifierOptionsColumn = "modifier_id"
-	// MenuItemsTable is the table that holds the menu_items relation/edge.
-	MenuItemsTable = "menu_items"
+	// MenuItemsTable is the table that holds the menu_items relation/edge. The primary key declared below.
+	MenuItemsTable = "menu_item_modifiers"
 	// MenuItemsInverseTable is the table name for the MenuItem entity.
 	// It exists in this package in order to avoid circular dependency with the "menuitem" package.
 	MenuItemsInverseTable = "menu_items"
-	// MenuItemsColumn is the table column denoting the menu_items relation/edge.
-	MenuItemsColumn = "modifier_menu_items"
 )
 
 // Columns holds all SQL columns for modifier fields.
@@ -69,21 +67,16 @@ var Columns = []string{
 	FieldRestaurantID,
 }
 
-// ForeignKeys holds the SQL foreign-keys that are owned by the "modifiers"
-// table and are not defined as standalone fields in the schema.
-var ForeignKeys = []string{
-	"menu_item_modifiers",
-}
+var (
+	// MenuItemsPrimaryKey and MenuItemsColumn2 are the table columns denoting the
+	// primary key for the menu_items relation (M2M).
+	MenuItemsPrimaryKey = []string{"menu_item_id", "modifier_id"}
+)
 
 // ValidColumn reports if the column name is valid (part of the table columns).
 func ValidColumn(column string) bool {
 	for i := range Columns {
 		if column == Columns[i] {
-			return true
-		}
-	}
-	for i := range ForeignKeys {
-		if column == ForeignKeys[i] {
 			return true
 		}
 	}
@@ -199,6 +192,6 @@ func newMenuItemsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(MenuItemsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, MenuItemsTable, MenuItemsColumn),
+		sqlgraph.Edge(sqlgraph.M2M, true, MenuItemsTable, MenuItemsPrimaryKey...),
 	)
 }

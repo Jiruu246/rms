@@ -2640,7 +2640,6 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "modifiers": {
-                    "description": "Omitted when not loaded; an empty list means the item has no modifiers.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.Modifier"
@@ -2703,14 +2702,12 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "min_select": {
-                    "description": "How many different options must and can be chosen. min_select 0 means the\nmodifier is optional. Quantities don't count; each option has its own limit.",
                     "type": "integer"
                 },
                 "name": {
                     "type": "string"
                 },
                 "options": {
-                    "description": "Omitted when not loaded; an empty list means the modifier has no options.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOption"

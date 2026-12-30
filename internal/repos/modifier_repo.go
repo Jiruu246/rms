@@ -88,6 +88,9 @@ func (r *modifierRepository) Update(ctx context.Context, restaurantID uuid.UUID,
 	}
 	m, err := update.Save(ctx)
 	if err != nil {
+		if ent.IsNotFound(err) {
+			return nil, apperr.NotFound("modifier %s", id)
+		}
 		return nil, fmt.Errorf("failed to update modifier: %w", err)
 	}
 	return mapToModifier(m), nil

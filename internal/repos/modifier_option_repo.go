@@ -110,6 +110,9 @@ func (r *modifierOptionRepository) Update(ctx context.Context, restaurantID uuid
 	}
 	m, err := update.Save(ctx)
 	if err != nil {
+		if ent.IsNotFound(err) {
+			return nil, apperr.NotFound("modifier option %s", id)
+		}
 		return nil, fmt.Errorf("failed to update modifier option: %w", err)
 	}
 	return mapToModifierOptionResponse(m), nil

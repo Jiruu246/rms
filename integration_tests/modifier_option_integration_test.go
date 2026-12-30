@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent"
+	"github.com/Jiruu246/rms/internal/repos"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/suite"
 )
@@ -145,6 +147,11 @@ func (s *ModifierOptionTestSuite) TestUpdateModifierOption() {
 		s.Equal(option.Price, updated.Price)
 	})
 
+	s.Run("Unknown_NotFound", func() {
+		w := s.request(restaurant.OwnerID, http.MethodPatch, modifierOptionURL(uuid.New()), `{"name": "Updated"}`)
+		s.Equal(http.StatusNotFound, w.Code)
+	})
+
 	s.Run("OtherOwner_NotFoundAndUnchanged", func() {
 		w := s.request(s.setupRestaurant().OwnerID, http.MethodPatch, modifierOptionURL(option.ID), `{"price": 0}`)
 		s.Equal(http.StatusNotFound, w.Code)
@@ -166,6 +173,14 @@ func (s *ModifierOptionTestSuite) TestUpdateModifierOption() {
 		w := s.request(restaurant.OwnerID, http.MethodPatch, modifierOptionURL(option.ID), fmt.Sprintf(`{"modifier_id": %q}`, foreign.ID))
 		s.Equal(http.StatusBadRequest, w.Code)
 	})
+}
+
+// The service has already found the row by the time it updates it, so only the
+// repo can show what happens when it is gone or out of scope.
+func (s *ModifierOptionTestSuite) TestUpdateModifierOption_RepoNotFound() {
+	repo := repos.NewEntModifierOptionRepository(s.client)
+	_, err := repo.Update(s.T().Context(), s.setupRestaurant().ID, uuid.New(), &dto.UpdateModifierOptionRequest{Name: ptr("Updated")})
+	s.ErrorIs(err, apperr.ErrNotFound)
 }
 
 func (s *ModifierOptionTestSuite) TestDeleteModifierOption() {

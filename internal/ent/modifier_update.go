@@ -115,6 +115,26 @@ func (_u *ModifierUpdate) SetNillableRestaurantID(v *uuid.UUID) *ModifierUpdate 
 	return _u
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *ModifierUpdate) SetDeletedAt(v time.Time) *ModifierUpdate {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *ModifierUpdate) SetNillableDeletedAt(v *time.Time) *ModifierUpdate {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *ModifierUpdate) ClearDeletedAt() *ModifierUpdate {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
 // SetRestaurant sets the "restaurant" edge to the Restaurant entity.
 func (_u *ModifierUpdate) SetRestaurant(v *Restaurant) *ModifierUpdate {
 	return _u.SetRestaurantID(v.ID)
@@ -286,6 +306,12 @@ func (_u *ModifierUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedMax(); ok {
 		_spec.AddField(modifier.FieldMax, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(modifier.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(modifier.FieldDeletedAt, field.TypeTime)
 	}
 	if _u.mutation.RestaurantCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -509,6 +535,26 @@ func (_u *ModifierUpdateOne) SetNillableRestaurantID(v *uuid.UUID) *ModifierUpda
 	return _u
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *ModifierUpdateOne) SetDeletedAt(v time.Time) *ModifierUpdateOne {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *ModifierUpdateOne) SetNillableDeletedAt(v *time.Time) *ModifierUpdateOne {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *ModifierUpdateOne) ClearDeletedAt() *ModifierUpdateOne {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
 // SetRestaurant sets the "restaurant" edge to the Restaurant entity.
 func (_u *ModifierUpdateOne) SetRestaurant(v *Restaurant) *ModifierUpdateOne {
 	return _u.SetRestaurantID(v.ID)
@@ -710,6 +756,12 @@ func (_u *ModifierUpdateOne) sqlSave(ctx context.Context) (_node *Modifier, err 
 	}
 	if value, ok := _u.mutation.AddedMax(); ok {
 		_spec.AddField(modifier.FieldMax, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(modifier.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(modifier.FieldDeletedAt, field.TypeTime)
 	}
 	if _u.mutation.RestaurantCleared() {
 		edge := &sqlgraph.EdgeSpec{

@@ -18,13 +18,17 @@ type ModifierService interface {
 }
 
 type modifierService struct {
+	transactor        repos.Transactor
 	repo              repos.ModifierRepository
+	optionRepo        repos.ModifierOptionRepository
 	restaurantService RestaurantService
 }
 
-func NewModifierService(repo repos.ModifierRepository, restaurantService RestaurantService) ModifierService {
+func NewModifierService(transactor repos.Transactor, repo repos.ModifierRepository, optionRepo repos.ModifierOptionRepository, restaurantService RestaurantService) ModifierService {
 	return &modifierService{
+		transactor:        transactor,
 		repo:              repo,
+		optionRepo:        optionRepo,
 		restaurantService: restaurantService,
 	}
 }
@@ -69,7 +73,12 @@ func (s *modifierService) Delete(ctx context.Context, actor authz.Actor, id uuid
 		return err
 	}
 
-	return s.repo.Delete(ctx, resource.RestaurantID, id)
+	return s.transactor.WithinTx(ctx, func(ctx context.Context) error {
+		if err := s.optionRepo.DeleteByModifier(ctx, resource.RestaurantID, id); err != nil {
+			return err
+		}
+		return s.repo.Delete(ctx, resource.RestaurantID, id)
+	})
 }
 
 func (s *modifierService) authorize(ctx context.Context, actor authz.Actor, id uuid.UUID) (authz.Resource, error) {

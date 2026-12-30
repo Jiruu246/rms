@@ -55,6 +55,7 @@ Table modifiers {
   required boolean [not null, default: false]
   multi_select boolean [not null, default: false]
   max bigint [not null, default: 1, note: 'Maximum number of selections']
+  deleted_at timestamptz [note: 'Soft delete: null while in use']
   update_time timestamptz [not null]
 }
 
@@ -66,7 +67,12 @@ Table modifier_options {
   image_url varchar
   available boolean [not null, default: true]
   pre_select boolean [not null, default: false]
+  deleted_at timestamptz [note: 'Soft delete: null while in use']
   update_time timestamptz [not null]
+
+  indexes {
+    modifier_id [note: 'only where deleted_at IS NULL']
+  }
 }
 
 // ---------- Orders ----------

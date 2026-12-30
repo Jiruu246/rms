@@ -134,6 +134,26 @@ func (_u *ModifierOptionUpdate) SetNillableModifierID(v *uuid.UUID) *ModifierOpt
 	return _u
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *ModifierOptionUpdate) SetDeletedAt(v time.Time) *ModifierOptionUpdate {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *ModifierOptionUpdate) SetNillableDeletedAt(v *time.Time) *ModifierOptionUpdate {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *ModifierOptionUpdate) ClearDeletedAt() *ModifierOptionUpdate {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
 // SetModifier sets the "modifier" edge to the Modifier entity.
 func (_u *ModifierOptionUpdate) SetModifier(v *Modifier) *ModifierOptionUpdate {
 	return _u.SetModifierID(v.ID)
@@ -270,6 +290,12 @@ func (_u *ModifierOptionUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if value, ok := _u.mutation.PreSelect(); ok {
 		_spec.SetField(modifieroption.FieldPreSelect, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(modifieroption.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(modifieroption.FieldDeletedAt, field.TypeTime)
 	}
 	if _u.mutation.ModifierCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -468,6 +494,26 @@ func (_u *ModifierOptionUpdateOne) SetNillableModifierID(v *uuid.UUID) *Modifier
 	return _u
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *ModifierOptionUpdateOne) SetDeletedAt(v time.Time) *ModifierOptionUpdateOne {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *ModifierOptionUpdateOne) SetNillableDeletedAt(v *time.Time) *ModifierOptionUpdateOne {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *ModifierOptionUpdateOne) ClearDeletedAt() *ModifierOptionUpdateOne {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
 // SetModifier sets the "modifier" edge to the Modifier entity.
 func (_u *ModifierOptionUpdateOne) SetModifier(v *Modifier) *ModifierOptionUpdateOne {
 	return _u.SetModifierID(v.ID)
@@ -634,6 +680,12 @@ func (_u *ModifierOptionUpdateOne) sqlSave(ctx context.Context) (_node *Modifier
 	}
 	if value, ok := _u.mutation.PreSelect(); ok {
 		_spec.SetField(modifieroption.FieldPreSelect, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(modifieroption.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(modifieroption.FieldDeletedAt, field.TypeTime)
 	}
 	if _u.mutation.ModifierCleared() {
 		edge := &sqlgraph.EdgeSpec{

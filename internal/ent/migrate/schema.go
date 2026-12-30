@@ -176,6 +176,7 @@ var (
 		{Name: "required", Type: field.TypeBool, Default: false},
 		{Name: "multi_select", Type: field.TypeBool, Default: false},
 		{Name: "max", Type: field.TypeInt, Default: 1},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "restaurant_id", Type: field.TypeUUID},
 	}
 	// ModifiersTable holds the schema information for the "modifiers" table.
@@ -186,7 +187,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "modifiers_restaurants_modifiers",
-				Columns:    []*schema.Column{ModifiersColumns[6]},
+				Columns:    []*schema.Column{ModifiersColumns[7]},
 				RefColumns: []*schema.Column{RestaurantsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -201,6 +202,7 @@ var (
 		{Name: "image_url", Type: field.TypeString, Nullable: true},
 		{Name: "available", Type: field.TypeBool, Default: true},
 		{Name: "pre_select", Type: field.TypeBool, Default: false},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "modifier_id", Type: field.TypeUUID},
 	}
 	// ModifierOptionsTable holds the schema information for the "modifier_options" table.
@@ -211,9 +213,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "modifier_options_modifiers_modifier_options",
-				Columns:    []*schema.Column{ModifierOptionsColumns[7]},
+				Columns:    []*schema.Column{ModifierOptionsColumns[8]},
 				RefColumns: []*schema.Column{ModifiersColumns[0]},
 				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "modifieroption_modifier_id",
+				Unique:  false,
+				Columns: []*schema.Column{ModifierOptionsColumns[8]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "deleted_at IS NULL",
+				},
 			},
 		},
 	}

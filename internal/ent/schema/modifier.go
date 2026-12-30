@@ -39,6 +39,10 @@ func (Modifier) Fields() []ent.Field {
 			Comment("Maximum number of selections allowed"),
 		field.UUID("restaurant_id", uuid.UUID{}).
 			Comment("ID of the restaurant this modifier belongs to"),
+		field.Time("deleted_at").
+			Optional().
+			Nillable().
+			Comment("When the modifier was deleted; null while it is in use"),
 	}
 }
 

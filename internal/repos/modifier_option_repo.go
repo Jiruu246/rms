@@ -3,6 +3,7 @@ package repos
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/authz"
@@ -16,6 +17,9 @@ import (
 	"github.com/google/uuid"
 )
 
+// ModifierOptionRepository soft-deletes options, because past orders reference
+// them. Every method treats a deleted option, or an option of a deleted
+// modifier, as if it didn't exist.
 type ModifierOptionRepository interface {
 	Create(ctx context.Context, req *dto.CreateModifierOptionRequest) (*dto.ModifierOption, error)
 	List(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID) ([]*dto.ModifierOption, error)
@@ -23,6 +27,7 @@ type ModifierOptionRepository interface {
 	GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID]) (map[uuid.UUID]*dto.ModifierOption, error)
 	Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierOptionRequest) (*dto.ModifierOption, error)
 	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error
+	DeleteByModifier(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID) error
 	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
 }
 
@@ -36,10 +41,13 @@ func NewEntModifierOptionRepository(client *ent.Client) ModifierOptionRepository
 	}
 }
 
-// modifierOptionInRestaurant scopes a query to one restaurant. An option has no
-// restaurant_id of its own; it belongs to its modifier's restaurant.
-func modifierOptionInRestaurant(restaurantID uuid.UUID) predicate.ModifierOption {
-	return modifieroption.HasModifierWith(modifier.RestaurantIDEQ(restaurantID))
+// liveModifierOptionInRestaurant matches the options one restaurant can use. An
+// option has no restaurant_id of its own; it belongs to its modifier's restaurant.
+func liveModifierOptionInRestaurant(restaurantID uuid.UUID) predicate.ModifierOption {
+	return modifieroption.And(
+		modifieroption.DeletedAtIsNil(),
+		modifieroption.HasModifierWith(modifier.RestaurantIDEQ(restaurantID), modifier.DeletedAtIsNil()),
+	)
 }
 
 func (r *modifierOptionRepository) Create(ctx context.Context, req *dto.CreateModifierOptionRequest) (*dto.ModifierOption, error) {
@@ -59,7 +67,7 @@ func (r *modifierOptionRepository) Create(ctx context.Context, req *dto.CreateMo
 
 func (r *modifierOptionRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.ModifierOption, error) {
 	m, err := r.client.ModifierOption.Query().
-		Where(modifieroption.IDEQ(id), modifierOptionInRestaurant(restaurantID)).
+		Where(modifieroption.IDEQ(id), liveModifierOptionInRestaurant(restaurantID)).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -72,7 +80,11 @@ func (r *modifierOptionRepository) GetByID(ctx context.Context, restaurantID uui
 
 func (r *modifierOptionRepository) GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID]) (map[uuid.UUID]*dto.ModifierOption, error) {
 	modifierOptions, err := r.client.ModifierOption.Query().
-		Where(modifieroption.IDIn(ids.Items()...)).
+		Where(
+			modifieroption.IDIn(ids.Items()...),
+			modifieroption.DeletedAtIsNil(),
+			modifieroption.HasModifierWith(modifier.DeletedAtIsNil()),
+		).
 		All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get modifier options: %w", err)
@@ -89,7 +101,7 @@ func (r *modifierOptionRepository) GetByIDsStrict(ctx context.Context, ids ds.Se
 
 func (r *modifierOptionRepository) Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierOptionRequest) (*dto.ModifierOption, error) {
 	update := r.client.ModifierOption.UpdateOneID(id).
-		Where(modifierOptionInRestaurant(restaurantID))
+		Where(liveModifierOptionInRestaurant(restaurantID))
 	if req.Name != nil {
 		update.SetName(*req.Name)
 	}
@@ -120,8 +132,9 @@ func (r *modifierOptionRepository) Update(ctx context.Context, restaurantID uuid
 
 func (r *modifierOptionRepository) Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error {
 	err := r.client.ModifierOption.
-		DeleteOneID(id).
-		Where(modifierOptionInRestaurant(restaurantID)).
+		UpdateOneID(id).
+		Where(liveModifierOptionInRestaurant(restaurantID)).
+		SetDeletedAt(time.Now()).
 		Exec(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -132,9 +145,23 @@ func (r *modifierOptionRepository) Delete(ctx context.Context, restaurantID uuid
 	return nil
 }
 
+// DeleteByModifier soft-deletes all of a modifier's options. Call it before
+// deleting the modifier itself, which hides its options from this repo.
+func (r *modifierOptionRepository) DeleteByModifier(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID) error {
+	err := clientFromContext(ctx, r.client).ModifierOption.
+		Update().
+		Where(modifieroption.ModifierIDEQ(modifierID), liveModifierOptionInRestaurant(restaurantID)).
+		SetDeletedAt(time.Now()).
+		Exec(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to delete modifier options: %w", err)
+	}
+	return nil
+}
+
 func (r *modifierOptionRepository) List(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID) ([]*dto.ModifierOption, error) {
 	options, err := r.client.ModifierOption.Query().
-		Where(modifieroption.ModifierIDEQ(modifierID), modifierOptionInRestaurant(restaurantID)).
+		Where(modifieroption.ModifierIDEQ(modifierID), liveModifierOptionInRestaurant(restaurantID)).
 		Order(ent.Asc(modifieroption.FieldName, modifieroption.FieldID)).
 		All(ctx)
 	if err != nil {
@@ -150,8 +177,9 @@ func (r *modifierOptionRepository) List(ctx context.Context, restaurantID uuid.U
 func (r *modifierOptionRepository) GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error) {
 	rest, err := r.client.ModifierOption.
 		Query().
-		Where(modifieroption.IDEQ(id)).
+		Where(modifieroption.IDEQ(id), modifieroption.DeletedAtIsNil()).
 		QueryModifier().
+		Where(modifier.DeletedAtIsNil()).
 		QueryRestaurant().
 		Select(restaurant.FieldID, restaurant.FieldOwnerID).
 		Only(ctx)

@@ -74,7 +74,8 @@ type MenuItemQueryOptions func(*ent.MenuItemQuery)
 func WithModifiers(opts ...ModifierQueryOptions) MenuItemQueryOptions {
 	return func(query *ent.MenuItemQuery) {
 		query.WithModifiers(func(mq *ent.ModifierQuery) {
-			mq.Order(ent.Asc(modifier.FieldName, modifier.FieldID))
+			mq.Where(modifier.DeletedAtIsNil()).
+				Order(ent.Asc(modifier.FieldName, modifier.FieldID))
 			for _, opt := range opts {
 				opt(mq)
 			}

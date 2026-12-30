@@ -105,6 +105,20 @@ func (_c *ModifierOptionCreate) SetModifierID(v uuid.UUID) *ModifierOptionCreate
 	return _c
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *ModifierOptionCreate) SetDeletedAt(v time.Time) *ModifierOptionCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *ModifierOptionCreate) SetNillableDeletedAt(v *time.Time) *ModifierOptionCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *ModifierOptionCreate) SetID(v uuid.UUID) *ModifierOptionCreate {
 	_c.mutation.SetID(v)
@@ -282,6 +296,10 @@ func (_c *ModifierOptionCreate) createSpec() (*ModifierOption, *sqlgraph.CreateS
 	if value, ok := _c.mutation.PreSelect(); ok {
 		_spec.SetField(modifieroption.FieldPreSelect, field.TypeBool, value)
 		_node.PreSelect = value
+	}
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(modifieroption.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
 	}
 	if nodes := _c.mutation.ModifierIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

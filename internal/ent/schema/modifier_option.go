@@ -2,8 +2,10 @@ package schema
 
 import (
 	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
 	"entgo.io/ent/schema/mixin"
 	"github.com/google/uuid"
 )
@@ -41,6 +43,17 @@ func (ModifierOption) Fields() []ent.Field {
 			Comment("Whether the modifier option is pre-selected"),
 		field.UUID("modifier_id", uuid.UUID{}).
 			Comment("ID of the modifier this option belongs to"),
+		field.Time("deleted_at").
+			Optional().
+			Nillable().
+			Comment("When the modifier option was deleted; null while it is in use"),
+	}
+}
+
+func (ModifierOption) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("modifier_id").
+			Annotations(entsql.IndexWhere("deleted_at IS NULL")),
 	}
 }
 

@@ -3,6 +3,7 @@ package repos
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/authz"
@@ -19,11 +20,14 @@ type ModifierQueryOptions func(*ent.ModifierQuery)
 func WithModifierOptions() ModifierQueryOptions {
 	return func(query *ent.ModifierQuery) {
 		query.WithModifierOptions(func(oq *ent.ModifierOptionQuery) {
-			oq.Order(ent.Asc(modifieroption.FieldName, modifieroption.FieldID))
+			oq.Where(modifieroption.DeletedAtIsNil()).
+				Order(ent.Asc(modifieroption.FieldName, modifieroption.FieldID))
 		})
 	}
 }
 
+// ModifierRepository soft-deletes modifiers, because past orders reference their
+// options. Every method treats a deleted modifier as if it didn't exist.
 type ModifierRepository interface {
 	Create(ctx context.Context, req *dto.CreateModifierRequest) (*dto.Modifier, error)
 	List(ctx context.Context, restaurantID uuid.UUID) ([]*dto.Modifier, error)
@@ -60,7 +64,7 @@ func (r *modifierRepository) Create(ctx context.Context, req *dto.CreateModifier
 // CODE REVIEW: This should allow query options to get modifier option
 func (r *modifierRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.Modifier, error) {
 	m, err := r.client.Modifier.Query().
-		Where(modifier.IDEQ(id), modifier.RestaurantIDEQ(restaurantID)).
+		Where(modifier.IDEQ(id), modifier.RestaurantIDEQ(restaurantID), modifier.DeletedAtIsNil()).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -73,7 +77,7 @@ func (r *modifierRepository) GetByID(ctx context.Context, restaurantID uuid.UUID
 
 func (r *modifierRepository) Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierRequest) (*dto.Modifier, error) {
 	update := r.client.Modifier.UpdateOneID(id).
-		Where(modifier.RestaurantIDEQ(restaurantID))
+		Where(modifier.RestaurantIDEQ(restaurantID), modifier.DeletedAtIsNil())
 	if req.Name != nil {
 		update.SetName(*req.Name)
 	}
@@ -96,10 +100,14 @@ func (r *modifierRepository) Update(ctx context.Context, restaurantID uuid.UUID,
 	return mapToModifier(m), nil
 }
 
+// Delete soft-deletes the modifier and takes it off every menu item. Its options
+// are deleted separately, by ModifierOptionRepository.DeleteByModifier.
 func (r *modifierRepository) Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error {
-	err := r.client.Modifier.
-		DeleteOneID(id).
-		Where(modifier.RestaurantIDEQ(restaurantID)).
+	err := clientFromContext(ctx, r.client).Modifier.
+		UpdateOneID(id).
+		Where(modifier.RestaurantIDEQ(restaurantID), modifier.DeletedAtIsNil()).
+		SetDeletedAt(time.Now()).
+		ClearMenuItems().
 		Exec(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -112,7 +120,7 @@ func (r *modifierRepository) Delete(ctx context.Context, restaurantID uuid.UUID,
 
 func (r *modifierRepository) List(ctx context.Context, restaurantID uuid.UUID) ([]*dto.Modifier, error) {
 	modifiers, err := r.client.Modifier.Query().
-		Where(modifier.RestaurantIDEQ(restaurantID)).
+		Where(modifier.RestaurantIDEQ(restaurantID), modifier.DeletedAtIsNil()).
 		Order(ent.Asc(modifier.FieldName, modifier.FieldID)).
 		All(ctx)
 	if err != nil {
@@ -128,7 +136,7 @@ func (r *modifierRepository) List(ctx context.Context, restaurantID uuid.UUID) (
 func (r *modifierRepository) GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error) {
 	rest, err := r.client.Modifier.
 		Query().
-		Where(modifier.IDEQ(id)).
+		Where(modifier.IDEQ(id), modifier.DeletedAtIsNil()).
 		QueryRestaurant().
 		Select(restaurant.FieldID, restaurant.FieldOwnerID).
 		Only(ctx)

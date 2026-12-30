@@ -33,6 +33,8 @@ type ModifierOption struct {
 	PreSelect bool `json:"pre_select,omitempty"`
 	// ID of the modifier this option belongs to
 	ModifierID uuid.UUID `json:"modifier_id,omitempty"`
+	// When the modifier option was deleted; null while it is in use
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ModifierOptionQuery when eager-loading is set.
 	Edges        ModifierOptionEdges `json:"edges"`
@@ -81,7 +83,7 @@ func (*ModifierOption) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case modifieroption.FieldName, modifieroption.FieldImageURL:
 			values[i] = new(sql.NullString)
-		case modifieroption.FieldUpdateTime:
+		case modifieroption.FieldUpdateTime, modifieroption.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
 		case modifieroption.FieldID, modifieroption.FieldModifierID:
 			values[i] = new(uuid.UUID)
@@ -147,6 +149,13 @@ func (_m *ModifierOption) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field modifier_id", values[i])
 			} else if value != nil {
 				_m.ModifierID = *value
+			}
+		case modifieroption.FieldDeletedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
+			} else if value.Valid {
+				_m.DeletedAt = new(time.Time)
+				*_m.DeletedAt = value.Time
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -214,6 +223,11 @@ func (_m *ModifierOption) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("modifier_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ModifierID))
+	builder.WriteString(", ")
+	if v := _m.DeletedAt; v != nil {
+		builder.WriteString("deleted_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

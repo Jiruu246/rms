@@ -92,6 +92,20 @@ func (_c *ModifierCreate) SetRestaurantID(v uuid.UUID) *ModifierCreate {
 	return _c
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *ModifierCreate) SetDeletedAt(v time.Time) *ModifierCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *ModifierCreate) SetNillableDeletedAt(v *time.Time) *ModifierCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *ModifierCreate) SetID(v uuid.UUID) *ModifierCreate {
 	_c.mutation.SetID(v)
@@ -285,6 +299,10 @@ func (_c *ModifierCreate) createSpec() (*Modifier, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Max(); ok {
 		_spec.SetField(modifier.FieldMax, field.TypeInt, value)
 		_node.Max = value
+	}
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(modifier.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
 	}
 	if nodes := _c.mutation.RestaurantIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

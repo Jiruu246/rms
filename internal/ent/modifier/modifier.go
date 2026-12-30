@@ -27,6 +27,8 @@ const (
 	FieldMax = "max"
 	// FieldRestaurantID holds the string denoting the restaurant_id field in the database.
 	FieldRestaurantID = "restaurant_id"
+	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
+	FieldDeletedAt = "deleted_at"
 	// EdgeRestaurant holds the string denoting the restaurant edge name in mutations.
 	EdgeRestaurant = "restaurant"
 	// EdgeModifierOptions holds the string denoting the modifier_options edge name in mutations.
@@ -65,6 +67,7 @@ var Columns = []string{
 	FieldMultiSelect,
 	FieldMax,
 	FieldRestaurantID,
+	FieldDeletedAt,
 }
 
 var (
@@ -138,6 +141,11 @@ func ByMax(opts ...sql.OrderTermOption) OrderOption {
 // ByRestaurantID orders the results by the restaurant_id field.
 func ByRestaurantID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRestaurantID, opts...).ToFunc()
+}
+
+// ByDeletedAt orders the results by the deleted_at field.
+func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
 }
 
 // ByRestaurantField orders the results by restaurant field.

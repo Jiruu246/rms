@@ -29,6 +29,8 @@ const (
 	FieldPreSelect = "pre_select"
 	// FieldModifierID holds the string denoting the modifier_id field in the database.
 	FieldModifierID = "modifier_id"
+	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
+	FieldDeletedAt = "deleted_at"
 	// EdgeModifier holds the string denoting the modifier edge name in mutations.
 	EdgeModifier = "modifier"
 	// EdgeOrderItemModifierOptions holds the string denoting the order_item_modifier_options edge name in mutations.
@@ -61,6 +63,7 @@ var Columns = []string{
 	FieldAvailable,
 	FieldPreSelect,
 	FieldModifierID,
+	FieldDeletedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -131,6 +134,11 @@ func ByPreSelect(opts ...sql.OrderTermOption) OrderOption {
 // ByModifierID orders the results by the modifier_id field.
 func ByModifierID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldModifierID, opts...).ToFunc()
+}
+
+// ByDeletedAt orders the results by the deleted_at field.
+func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
 }
 
 // ByModifierField orders the results by modifier field.

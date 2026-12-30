@@ -3,6 +3,7 @@ package integration_tests
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/Jiruu246/rms/internal/apperr"
@@ -171,7 +172,78 @@ func (s *ModifierTestSuite) TestDeleteModifier() {
 		w := s.request(restaurant.OwnerID, http.MethodDelete, modifierURL(modifier.ID), nil)
 		s.Equal(http.StatusNoContent, w.Code)
 
-		w = s.request(restaurant.OwnerID, http.MethodGet, modifierURL(modifier.ID), nil)
+		for method, body := range map[string]any{
+			http.MethodGet:    nil,
+			http.MethodPatch:  `{"name": "Back again"}`,
+			http.MethodDelete: nil,
+		} {
+			w = s.request(restaurant.OwnerID, method, modifierURL(modifier.ID), body)
+			s.Equal(http.StatusNotFound, w.Code, method)
+		}
+
+		w = s.request(restaurant.OwnerID, http.MethodGet, modifierAPIBase+"?restaurant_id="+restaurant.ID.String(), nil)
+		s.Require().Equal(http.StatusOK, w.Code)
+		s.Empty(decodeData[[]dto.Modifier](s, w))
+	})
+}
+
+func (s *ModifierTestSuite) TestDeleteModifier_WithOrderedOption() {
+	ctx := s.T().Context()
+	restaurant := s.setupRestaurant()
+	item, err := CreateMenuItemForRestaurant(s.client, ctx, restaurant)
+	s.Require().NoError(err)
+	modifier, err := CreateModifierForItem(s.client, ctx, item)
+	s.Require().NoError(err)
+	s.Require().NoError(modifier.Update().SetRequired(true).Exec(ctx))
+	option, err := CreateModifierOptionForModifier(s.client, ctx, modifier)
+	s.Require().NoError(err)
+	other, err := CreateModifierOptionForModifier(s.client, ctx, s.setupModifier(restaurant))
+	s.Require().NoError(err)
+
+	order := func(modifiers string) *httptest.ResponseRecorder {
+		return s.request(restaurant.OwnerID, http.MethodPost, "/api/orders", fmt.Sprintf(
+			`{"order_type": "DINE_IN", "restaurant_id": %q, "order_items": [{"menu_item_id": %q, "quantity": 1, "modifiers": [%s]}]}`,
+			restaurant.ID, item.ID, modifiers))
+	}
+	withOption := fmt.Sprintf(`{"modifier_id": %q, "quantity": 1}`, option.ID)
+	w := order(withOption)
+	s.Require().Equal(http.StatusCreated, w.Code, w.Body.String())
+	placed := decodeData[dto.Order](s, w)
+
+	w = s.request(restaurant.OwnerID, http.MethodDelete, modifierURL(modifier.ID), nil)
+	s.Require().Equal(http.StatusNoContent, w.Code, w.Body.String())
+
+	s.Run("DeletesOnlyItsOptions", func() {
+		stored, err := s.client.ModifierOption.Get(ctx, option.ID)
+		s.Require().NoError(err)
+		s.NotNil(stored.DeletedAt)
+		stored, err = s.client.ModifierOption.Get(ctx, other.ID)
+		s.Require().NoError(err)
+		s.Nil(stored.DeletedAt)
+	})
+
+	s.Run("TakenOffTheMenuItem", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, menuItemURL(item.ID), nil)
+		s.Require().Equal(http.StatusOK, w.Code)
+		s.Empty(decodeData[dto.MenuItem](s, w).Modifiers)
+		links, err := item.QueryModifiers().Count(ctx)
+		s.Require().NoError(err)
+		s.Zero(links)
+	})
+
+	s.Run("NoLongerOrderableNorRequired", func() {
+		s.Equal(http.StatusBadRequest, order(withOption).Code)
+		s.Equal(http.StatusCreated, order("").Code)
+	})
+
+	s.Run("PastOrderUnchanged", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, "/api/orders/"+placed.ID.String(), nil)
+		s.Require().Equal(http.StatusOK, w.Code)
+		s.Equal(placed.OrderItems, decodeData[dto.Order](s, w).OrderItems)
+	})
+
+	s.Run("CannotAddOptions_NotFound", func() {
+		w := s.request(restaurant.OwnerID, http.MethodPost, modifierOptionAPIBase, fmt.Sprintf(`{"name": "Late", "modifier_id": %q}`, modifier.ID))
 		s.Equal(http.StatusNotFound, w.Code)
 	})
 }

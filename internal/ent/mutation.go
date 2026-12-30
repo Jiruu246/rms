@@ -3605,6 +3605,7 @@ type ModifierMutation struct {
 	multi_select            *bool
 	max                     *int
 	addmax                  *int
+	deleted_at              *time.Time
 	clearedFields           map[string]struct{}
 	restaurant              *uuid.UUID
 	clearedrestaurant       bool
@@ -3959,6 +3960,55 @@ func (m *ModifierMutation) ResetRestaurantID() {
 	m.restaurant = nil
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (m *ModifierMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *ModifierMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the Modifier entity.
+// If the Modifier object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModifierMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *ModifierMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[modifier.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *ModifierMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[modifier.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *ModifierMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, modifier.FieldDeletedAt)
+}
+
 // ClearRestaurant clears the "restaurant" edge to the Restaurant entity.
 func (m *ModifierMutation) ClearRestaurant() {
 	m.clearedrestaurant = true
@@ -4128,7 +4178,7 @@ func (m *ModifierMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ModifierMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 7)
 	if m.update_time != nil {
 		fields = append(fields, modifier.FieldUpdateTime)
 	}
@@ -4146,6 +4196,9 @@ func (m *ModifierMutation) Fields() []string {
 	}
 	if m.restaurant != nil {
 		fields = append(fields, modifier.FieldRestaurantID)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, modifier.FieldDeletedAt)
 	}
 	return fields
 }
@@ -4167,6 +4220,8 @@ func (m *ModifierMutation) Field(name string) (ent.Value, bool) {
 		return m.Max()
 	case modifier.FieldRestaurantID:
 		return m.RestaurantID()
+	case modifier.FieldDeletedAt:
+		return m.DeletedAt()
 	}
 	return nil, false
 }
@@ -4188,6 +4243,8 @@ func (m *ModifierMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldMax(ctx)
 	case modifier.FieldRestaurantID:
 		return m.OldRestaurantID(ctx)
+	case modifier.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown Modifier field %s", name)
 }
@@ -4239,6 +4296,13 @@ func (m *ModifierMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetRestaurantID(v)
 		return nil
+	case modifier.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Modifier field %s", name)
 }
@@ -4283,7 +4347,11 @@ func (m *ModifierMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *ModifierMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(modifier.FieldDeletedAt) {
+		fields = append(fields, modifier.FieldDeletedAt)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -4296,6 +4364,11 @@ func (m *ModifierMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *ModifierMutation) ClearField(name string) error {
+	switch name {
+	case modifier.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
+	}
 	return fmt.Errorf("unknown Modifier nullable field %s", name)
 }
 
@@ -4320,6 +4393,9 @@ func (m *ModifierMutation) ResetField(name string) error {
 		return nil
 	case modifier.FieldRestaurantID:
 		m.ResetRestaurantID()
+		return nil
+	case modifier.FieldDeletedAt:
+		m.ResetDeletedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Modifier field %s", name)
@@ -4466,6 +4542,7 @@ type ModifierOptionMutation struct {
 	image_url                          *string
 	available                          *bool
 	pre_select                         *bool
+	deleted_at                         *time.Time
 	clearedFields                      map[string]struct{}
 	modifier                           *uuid.UUID
 	clearedmodifier                    bool
@@ -4866,6 +4943,55 @@ func (m *ModifierOptionMutation) ResetModifierID() {
 	m.modifier = nil
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (m *ModifierOptionMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *ModifierOptionMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the ModifierOption entity.
+// If the ModifierOption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModifierOptionMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *ModifierOptionMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[modifieroption.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *ModifierOptionMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[modifieroption.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *ModifierOptionMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, modifieroption.FieldDeletedAt)
+}
+
 // ClearModifier clears the "modifier" edge to the Modifier entity.
 func (m *ModifierOptionMutation) ClearModifier() {
 	m.clearedmodifier = true
@@ -4981,7 +5107,7 @@ func (m *ModifierOptionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ModifierOptionMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 8)
 	if m.update_time != nil {
 		fields = append(fields, modifieroption.FieldUpdateTime)
 	}
@@ -5002,6 +5128,9 @@ func (m *ModifierOptionMutation) Fields() []string {
 	}
 	if m.modifier != nil {
 		fields = append(fields, modifieroption.FieldModifierID)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, modifieroption.FieldDeletedAt)
 	}
 	return fields
 }
@@ -5025,6 +5154,8 @@ func (m *ModifierOptionMutation) Field(name string) (ent.Value, bool) {
 		return m.PreSelect()
 	case modifieroption.FieldModifierID:
 		return m.ModifierID()
+	case modifieroption.FieldDeletedAt:
+		return m.DeletedAt()
 	}
 	return nil, false
 }
@@ -5048,6 +5179,8 @@ func (m *ModifierOptionMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldPreSelect(ctx)
 	case modifieroption.FieldModifierID:
 		return m.OldModifierID(ctx)
+	case modifieroption.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown ModifierOption field %s", name)
 }
@@ -5106,6 +5239,13 @@ func (m *ModifierOptionMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetModifierID(v)
 		return nil
+	case modifieroption.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
 	}
 	return fmt.Errorf("unknown ModifierOption field %s", name)
 }
@@ -5154,6 +5294,9 @@ func (m *ModifierOptionMutation) ClearedFields() []string {
 	if m.FieldCleared(modifieroption.FieldImageURL) {
 		fields = append(fields, modifieroption.FieldImageURL)
 	}
+	if m.FieldCleared(modifieroption.FieldDeletedAt) {
+		fields = append(fields, modifieroption.FieldDeletedAt)
+	}
 	return fields
 }
 
@@ -5170,6 +5313,9 @@ func (m *ModifierOptionMutation) ClearField(name string) error {
 	switch name {
 	case modifieroption.FieldImageURL:
 		m.ClearImageURL()
+		return nil
+	case modifieroption.FieldDeletedAt:
+		m.ClearDeletedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown ModifierOption nullable field %s", name)
@@ -5199,6 +5345,9 @@ func (m *ModifierOptionMutation) ResetField(name string) error {
 		return nil
 	case modifieroption.FieldModifierID:
 		m.ResetModifierID()
+		return nil
+	case modifieroption.FieldDeletedAt:
+		m.ResetDeletedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown ModifierOption field %s", name)

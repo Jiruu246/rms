@@ -192,7 +192,9 @@ func (s *ModifierOptionTestSuite) TestUpdateModifierOption_RepoNotFound() {
 
 func (s *ModifierOptionTestSuite) TestDeleteModifierOption() {
 	restaurant := s.setupRestaurant()
-	option := s.setupOption(s.setupModifier(restaurant))
+	modifier := s.setupModifier(restaurant)
+	option := s.setupOption(modifier)
+	kept := s.setupOption(modifier)
 
 	s.Run("OtherOwner_NotFound", func() {
 		w := s.request(s.setupRestaurant().OwnerID, http.MethodDelete, modifierOptionURL(option.ID), nil)
@@ -203,7 +205,23 @@ func (s *ModifierOptionTestSuite) TestDeleteModifierOption() {
 		w := s.request(restaurant.OwnerID, http.MethodDelete, modifierOptionURL(option.ID), nil)
 		s.Equal(http.StatusNoContent, w.Code)
 
-		w = s.request(restaurant.OwnerID, http.MethodGet, modifierOptionURL(option.ID), nil)
-		s.Equal(http.StatusNotFound, w.Code)
+		for method, body := range map[string]any{
+			http.MethodGet:    nil,
+			http.MethodPatch:  `{"name": "Back again"}`,
+			http.MethodDelete: nil,
+		} {
+			w = s.request(restaurant.OwnerID, method, modifierOptionURL(option.ID), body)
+			s.Equal(http.StatusNotFound, w.Code, method)
+		}
+
+		w = s.request(restaurant.OwnerID, http.MethodGet, modifierOptionAPIBase+"?modifier_id="+modifier.ID.String(), nil)
+		s.Require().Equal(http.StatusOK, w.Code)
+		options := decodeData[[]dto.ModifierOption](s, w)
+		s.Require().Len(options, 1)
+		s.Equal(kept.ID, options[0].ID)
+
+		stored, err := s.client.ModifierOption.Get(s.T().Context(), option.ID)
+		s.Require().NoError(err)
+		s.NotNil(stored.DeletedAt)
 	})
 }

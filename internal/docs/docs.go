@@ -2526,6 +2526,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "modifiers": {
+                    "description": "Omitted when not loaded; an empty list means the item has no modifiers.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.Modifier"
@@ -2592,6 +2593,13 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "options": {
+                    "description": "Omitted when not loaded; an empty list means the modifier has no options.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOption"
+                    }
                 },
                 "required": {
                     "type": "boolean"

@@ -9,9 +9,20 @@ import (
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent"
 	"github.com/Jiruu246/rms/internal/ent/modifier"
+	"github.com/Jiruu246/rms/internal/ent/modifieroption"
 	"github.com/Jiruu246/rms/internal/ent/restaurant"
 	"github.com/google/uuid"
 )
+
+type ModifierQueryOptions func(*ent.ModifierQuery)
+
+func WithModifierOptions() ModifierQueryOptions {
+	return func(query *ent.ModifierQuery) {
+		query.WithModifierOptions(func(oq *ent.ModifierOptionQuery) {
+			oq.Order(ent.Asc(modifieroption.FieldName, modifieroption.FieldID))
+		})
+	}
+}
 
 type ModifierRepository interface {
 	Create(ctx context.Context, req *dto.CreateModifierRequest) (*dto.Modifier, error)
@@ -132,6 +143,14 @@ func (r *modifierRepository) GetAuthorizationResource(ctx context.Context, id uu
 }
 
 func mapToModifier(m *ent.Modifier) *dto.Modifier {
+	var options []dto.ModifierOption
+	if m.Edges.ModifierOptions != nil {
+		options = make([]dto.ModifierOption, len(m.Edges.ModifierOptions))
+		for i, option := range m.Edges.ModifierOptions {
+			options[i] = *mapToModifierOptionResponse(option)
+		}
+	}
+
 	return &dto.Modifier{
 		ID:           m.ID,
 		Name:         m.Name,
@@ -139,5 +158,6 @@ func mapToModifier(m *ent.Modifier) *dto.Modifier {
 		MultiSelect:  m.MultiSelect,
 		Max:          m.Max,
 		RestaurantID: m.RestaurantID,
+		Options:      options,
 	}
 }

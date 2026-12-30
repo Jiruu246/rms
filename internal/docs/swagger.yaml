@@ -191,6 +191,8 @@ definitions:
       is_available:
         type: boolean
       modifiers:
+        description: Omitted when not loaded; an empty list means the item has no
+          modifiers.
         items:
           $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.Modifier'
         type: array
@@ -233,6 +235,12 @@ definitions:
         type: boolean
       name:
         type: string
+      options:
+        description: Omitted when not loaded; an empty list means the modifier has
+          no options.
+        items:
+          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOption'
+        type: array
       required:
         type: boolean
       restaurant_id:

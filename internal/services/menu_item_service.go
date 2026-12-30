@@ -103,7 +103,7 @@ func (s *menuItemService) GetByID(ctx context.Context, actor authz.Actor, id uui
 		return nil, err
 	}
 
-	return s.repo.GetByID(ctx, resource.RestaurantID, id)
+	return s.repo.GetByID(ctx, resource.RestaurantID, id, repos.WithModifiers(repos.WithModifierOptions()))
 }
 
 func (s *menuItemService) Update(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error) {

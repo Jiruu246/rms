@@ -13,6 +13,7 @@ import (
 	"github.com/Jiruu246/rms/internal/ent"
 	"github.com/Jiruu246/rms/internal/ent/category"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
+	"github.com/Jiruu246/rms/internal/ent/modifier"
 	"github.com/Jiruu246/rms/internal/ent/predicate"
 	"github.com/Jiruu246/rms/internal/ent/restaurant"
 	"github.com/Jiruu246/rms/pkg/pagination"
@@ -70,9 +71,14 @@ type ItemModifierPair struct {
 
 type MenuItemQueryOptions func(*ent.MenuItemQuery)
 
-func WithModifierOptions() MenuItemQueryOptions {
+func WithModifiers(opts ...ModifierQueryOptions) MenuItemQueryOptions {
 	return func(query *ent.MenuItemQuery) {
-		query.WithModifiers()
+		query.WithModifiers(func(mq *ent.ModifierQuery) {
+			mq.Order(ent.Asc(modifier.FieldName, modifier.FieldID))
+			for _, opt := range opts {
+				opt(mq)
+			}
+		})
 	}
 }
 
@@ -81,7 +87,7 @@ func WithModifierOptions() MenuItemQueryOptions {
 type MenuItemRepository interface {
 	Create(ctx context.Context, req *dto.CreateMenuItemRequest) (*dto.MenuItem, error)
 	List(ctx context.Context, restaurantID uuid.UUID, req pagination.PageRequest) (*pagination.PageResponse[*dto.MenuItemListItem], error)
-	GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.MenuItem, error)
+	GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, opts ...MenuItemQueryOptions) (*dto.MenuItem, error)
 	GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID], opts ...MenuItemQueryOptions) (map[uuid.UUID]*dto.MenuItem, error)
 	Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error)
 	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error
@@ -185,11 +191,15 @@ func mapToMenuItemListItem(item *ent.MenuItem) *dto.MenuItemListItem {
 	return listItem
 }
 
-func (r *menuItemRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.MenuItem, error) {
-	item, err := r.client.MenuItem.Query().
+func (r *menuItemRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, opts ...MenuItemQueryOptions) (*dto.MenuItem, error) {
+	query := r.client.MenuItem.Query().
 		Where(menuitem.IDEQ(id), menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
-		WithImageAsset().
-		Only(ctx)
+		WithImageAsset()
+	for _, opt := range opts {
+		opt(query)
+	}
+
+	item, err := query.Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
 			return nil, apperr.NotFound("menu item %s", id)

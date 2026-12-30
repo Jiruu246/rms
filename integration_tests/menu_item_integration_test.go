@@ -94,6 +94,42 @@ func (s *MenuItemTestSuite) TestGetMenuItem() {
 	})
 }
 
+func (s *MenuItemTestSuite) TestGetMenuItemModifiers() {
+	ctx := s.T().Context()
+	restaurant := s.setupRestaurant()
+
+	s.Run("IncludesModifiersAndTheirOptions", func() {
+		item := s.setupMenuItem(restaurant)
+		size, err := CreateModifierForItem(s.client, ctx, item)
+		s.Require().NoError(err)
+		option, err := CreateModifierOptionForModifier(s.client, ctx, size)
+		s.Require().NoError(err)
+		empty, err := CreateModifierForItem(s.client, ctx, item)
+		s.Require().NoError(err)
+		_, err = CreateModifierForRestaurant(s.client, ctx, restaurant) // not on this item
+		s.Require().NoError(err)
+
+		w := s.request(restaurant.OwnerID, http.MethodGet, menuItemURL(item.ID), nil)
+		s.Require().Equal(http.StatusOK, w.Code, w.Body.String())
+
+		options := map[uuid.UUID][]dto.ModifierOption{}
+		for _, m := range decodeData[dto.MenuItem](s, w).Modifiers {
+			options[m.ID] = m.Options
+		}
+		s.Require().Len(options, 2)
+		s.Require().Len(options[size.ID], 1)
+		s.Equal(option.ID, options[size.ID][0].ID)
+		s.Equal(option.Price, options[size.ID][0].Price)
+		s.Equal([]dto.ModifierOption{}, options[empty.ID])
+	})
+
+	s.Run("NoModifiers_ReturnsEmptyArray", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, menuItemURL(s.setupMenuItem(restaurant).ID), nil)
+		s.Require().Equal(http.StatusOK, w.Code)
+		s.Contains(w.Body.String(), `"modifiers":[]`)
+	})
+}
+
 func (s *MenuItemTestSuite) TestListMenuItems() {
 	restaurant := s.setupRestaurant()
 	category := s.setupCategory(restaurant)

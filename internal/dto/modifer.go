@@ -20,10 +20,11 @@ type UpdateModifierRequest struct {
 }
 
 type Modifier struct {
-	ID           uuid.UUID `json:"id"`
-	Name         string    `json:"name"`
-	Required     bool      `json:"required"`
-	MultiSelect  bool      `json:"multi_select"`
-	Max          int       `json:"max"`
-	RestaurantID uuid.UUID `json:"restaurant_id"`
+	ID           uuid.UUID        `json:"id"`
+	Name         string           `json:"name"`
+	Required     bool             `json:"required"`
+	MultiSelect  bool             `json:"multi_select"`
+	Max          int              `json:"max"`
+	RestaurantID uuid.UUID        `json:"restaurant_id"`
+	Options      []ModifierOption `json:"options,omitzero"`
 }

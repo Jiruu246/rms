@@ -71,7 +71,7 @@ func (s *orderService) Create(ctx context.Context, input CreateOrderInput) (*dto
 		}
 	}
 
-	menuItemsFromDB, err := s.MenuItemRepo.GetByIDsStrict(ctx, *uniqueItemIDs, repos.WithModifierOptions())
+	menuItemsFromDB, err := s.MenuItemRepo.GetByIDsStrict(ctx, *uniqueItemIDs, repos.WithModifiers())
 	if err != nil {
 		if errors.Is(err, apperr.ErrNotFound) {
 			return nil, apperr.Invalid("one or more menu items do not exist")

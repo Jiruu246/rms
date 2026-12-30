@@ -96,8 +96,7 @@ func (r *modifierRepository) Update(ctx context.Context, restaurantID uuid.UUID,
 	if req.MaxSelect != nil {
 		update.SetMaxSelect(*req.MaxSelect)
 	}
-	m, err := update.Save(ctx)
-	if err != nil {
+	if err := update.Exec(ctx); err != nil {
 		if ent.IsNotFound(err) {
 			return nil, apperr.NotFound("modifier %s", id)
 		}
@@ -106,7 +105,7 @@ func (r *modifierRepository) Update(ctx context.Context, restaurantID uuid.UUID,
 		}
 		return nil, fmt.Errorf("failed to update modifier: %w", err)
 	}
-	return mapToModifier(m), nil
+	return r.GetByID(ctx, restaurantID, id)
 }
 
 // Delete soft-deletes the modifier and takes it off every menu item. Its options
@@ -128,10 +127,12 @@ func (r *modifierRepository) Delete(ctx context.Context, restaurantID uuid.UUID,
 }
 
 func (r *modifierRepository) List(ctx context.Context, restaurantID uuid.UUID) ([]*dto.Modifier, error) {
-	modifiers, err := r.client.Modifier.Query().
+	query := r.client.Modifier.Query().
 		Where(modifier.RestaurantIDEQ(restaurantID), modifier.DeletedAtIsNil()).
-		Order(ent.Asc(modifier.FieldName, modifier.FieldID)).
-		All(ctx)
+		Order(ent.Asc(modifier.FieldName, modifier.FieldID))
+	WithModifierOptions()(query)
+
+	modifiers, err := query.All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get modifiers: %w", err)
 	}

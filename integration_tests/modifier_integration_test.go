@@ -146,6 +146,8 @@ func (s *ModifierTestSuite) TestGetModifier() {
 func (s *ModifierTestSuite) TestListModifiers() {
 	restaurant := s.setupRestaurant()
 	modifier := s.setupModifier(restaurant)
+	option, err := CreateModifierOptionForModifier(s.client, s.T().Context(), modifier)
+	s.Require().NoError(err)
 	otherRestaurant := s.setupRestaurant()
 	s.setupModifier(otherRestaurant)
 	listURL := modifierAPIBase + "?restaurant_id=" + restaurant.ID.String()
@@ -156,6 +158,8 @@ func (s *ModifierTestSuite) TestListModifiers() {
 		modifiers := decodeData[[]dto.Modifier](s, w)
 		s.Require().Len(modifiers, 1)
 		s.Equal(modifier.ID, modifiers[0].ID)
+		s.Require().Len(modifiers[0].Options, 1)
+		s.Equal(option.ID, modifiers[0].Options[0].ID)
 	})
 
 	s.Run("OtherOwner_NotFound", func() {
@@ -172,6 +176,8 @@ func (s *ModifierTestSuite) TestListModifiers() {
 func (s *ModifierTestSuite) TestUpdateModifier() {
 	restaurant := s.setupRestaurant()
 	modifier := s.setupModifier(restaurant)
+	option, err := CreateModifierOptionForModifier(s.client, s.T().Context(), modifier)
+	s.Require().NoError(err)
 
 	s.Run("Partial", func() {
 		w := s.request(restaurant.OwnerID, http.MethodPatch, modifierURL(modifier.ID), `{"name": "Updated"}`)
@@ -179,6 +185,8 @@ func (s *ModifierTestSuite) TestUpdateModifier() {
 		updated := decodeData[dto.Modifier](s, w)
 		s.Equal("Updated", updated.Name)
 		s.Equal(modifier.MaxSelect, updated.MaxSelect)
+		s.Require().Len(updated.Options, 1)
+		s.Equal(option.ID, updated.Options[0].ID)
 	})
 
 	s.Run("Unknown_NotFound", func() {

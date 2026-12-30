@@ -46,7 +46,7 @@ func liveOptionOf(restaurantID uuid.UUID, modifierID uuid.UUID) predicate.Modifi
 }
 
 func (r *modifierOptionRepository) Create(ctx context.Context, modifierID uuid.UUID, req *dto.CreateModifierOptionRequest) (*dto.ModifierOption, error) {
-	create := clientFromContext(ctx, r.client).ModifierOption.Create().
+	create := r.client.ModifierOption.Create().
 		SetName(req.Name).
 		SetPrice(req.Price).
 		SetImageURL(req.ImageURL).

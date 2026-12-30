@@ -108,6 +108,23 @@ func (s *ModifierTestSuite) TestGetModifier() {
 		got := decodeData[dto.Modifier](s, w)
 		s.Equal(modifier.ID, got.ID)
 		s.Equal(modifier.Name, got.Name)
+		s.Equal([]dto.ModifierOption{}, got.Options)
+	})
+
+	s.Run("IncludesOptionsThatAreNotDeleted", func() {
+		withOptions := s.setupModifier(restaurant)
+		kept, err := CreateModifierOptionForModifier(s.client, s.T().Context(), withOptions)
+		s.Require().NoError(err)
+		deleted, err := CreateModifierOptionForModifier(s.client, s.T().Context(), withOptions)
+		s.Require().NoError(err)
+		w := s.request(restaurant.OwnerID, http.MethodDelete, modifierOptionURL(deleted.ID), nil)
+		s.Require().Equal(http.StatusNoContent, w.Code)
+
+		w = s.request(restaurant.OwnerID, http.MethodGet, modifierURL(withOptions.ID), nil)
+		s.Require().Equal(http.StatusOK, w.Code)
+		got := decodeData[dto.Modifier](s, w)
+		s.Require().Len(got.Options, 1)
+		s.Equal(kept.ID, got.Options[0].ID)
 	})
 
 	s.Run("Unknown_NotFound", func() {

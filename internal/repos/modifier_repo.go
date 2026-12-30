@@ -69,11 +69,12 @@ func (r *modifierRepository) Create(ctx context.Context, req *dto.CreateModifier
 	return mapToModifier(create), nil
 }
 
-// CODE REVIEW: This should allow query options to get modifier option
 func (r *modifierRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.Modifier, error) {
-	m, err := r.client.Modifier.Query().
-		Where(modifier.IDEQ(id), modifier.RestaurantIDEQ(restaurantID), modifier.DeletedAtIsNil()).
-		Only(ctx)
+	query := r.client.Modifier.Query().
+		Where(modifier.IDEQ(id), modifier.RestaurantIDEQ(restaurantID), modifier.DeletedAtIsNil())
+	WithModifierOptions()(query)
+
+	m, err := query.Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
 			return nil, apperr.NotFound("modifier %s", id)

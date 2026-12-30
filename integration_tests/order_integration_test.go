@@ -783,7 +783,7 @@ func (s *OrderTestSuite) TestCreateOrderItemValidations() {
 					},
 				},
 			},
-			expected: http.StatusInternalServerError,
+			expected: http.StatusBadRequest,
 		},
 		{
 			testName: "ValidOrderWithOptionalModifiers",

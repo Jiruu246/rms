@@ -173,7 +173,13 @@ func (s *orderService) validateOrderItems(
 		}
 
 		modifierGroup := make(map[uuid.UUID][]ModifierOptionInput)
+		selectedOptions := ds.NewSet[uuid.UUID]()
 		for _, modOpt := range item.ModifierOptions {
+			if selectedOptions.Contains(modOpt.ModifierOptionID) {
+				return apperr.Invalid("modifier option with ID %s is listed more than once; use quantity instead", modOpt.ModifierOptionID)
+			}
+			selectedOptions.Add(modOpt.ModifierOptionID)
+
 			modifierOption, exists := modifierOptionsFromDB[modOpt.ModifierOptionID]
 			if !exists {
 				return apperr.Invalid("modifier option with ID %s does not exist", modOpt.ModifierOptionID)

@@ -11,6 +11,7 @@ import (
 	ds "github.com/Jiruu246/rms/internal/data_structures"
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent"
+	"github.com/Jiruu246/rms/internal/ent/category"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
 	"github.com/Jiruu246/rms/internal/ent/predicate"
 	"github.com/Jiruu246/rms/internal/ent/restaurant"
@@ -123,8 +124,16 @@ func (r *menuItemRepository) List(ctx context.Context, restaurantID uuid.UUID, r
 
 	q := r.client.MenuItem.Query().
 		Where(menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
-		WithCategory().
-		WithImageAsset()
+		WithCategory(func(cq *ent.CategoryQuery) {
+			cq.Select(category.FieldID, category.FieldName)
+		})
+	q.Select(
+		menuitem.FieldID,
+		menuitem.FieldName,
+		menuitem.FieldPrice,
+		menuitem.FieldIsAvailable,
+		menuitem.FieldCreateTime, // the page cursor is built from it
+	)
 
 	page, err := pagination.Run(ctx, newMenuItemQueryExecutor(q), req, menuItemSortFields, func(r *ent.MenuItem) string {
 		return r.ID.String()
@@ -135,7 +144,7 @@ func (r *menuItemRepository) List(ctx context.Context, restaurantID uuid.UUID, r
 
 	data := make([]*dto.MenuItemListItem, len(page.Data))
 	for i, item := range page.Data {
-		data[i] = r.mapToMenuItemListItem(item)
+		data[i] = mapToMenuItemListItem(item)
 	}
 
 	return &pagination.PageResponse[*dto.MenuItemListItem]{
@@ -160,13 +169,12 @@ func newMenuItemQueryExecutor(q *ent.MenuItemQuery) pagination.QueryExecutor[*en
 	}
 }
 
-func (r *menuItemRepository) mapToMenuItemListItem(item *ent.MenuItem) *dto.MenuItemListItem {
+func mapToMenuItemListItem(item *ent.MenuItem) *dto.MenuItemListItem {
 	listItem := &dto.MenuItemListItem{
 		ID:          item.ID,
 		Name:        item.Name,
 		Price:       item.Price,
 		IsAvailable: item.IsAvailable,
-		ImageURL:    buildAssetURL(r.mediaPublicBaseURL, item.Edges.ImageAsset),
 	}
 	if item.Edges.Category != nil {
 		listItem.Category = &dto.MenuItemCategory{

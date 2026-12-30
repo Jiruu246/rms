@@ -58,7 +58,6 @@ type MenuItemListItem struct {
 	Name        string            `json:"name"`
 	Price       float64           `json:"price"`
 	IsAvailable bool              `json:"is_available"`
-	ImageURL    string            `json:"image_url,omitempty"`
 	Category    *MenuItemCategory `json:"category" extensions:"x-nullable"`
 }
 

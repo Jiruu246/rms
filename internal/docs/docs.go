@@ -2511,9 +2511,6 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
-                "image_url": {
-                    "type": "string"
-                },
                 "is_available": {
                     "type": "boolean"
                 },

@@ -216,8 +216,6 @@ definitions:
         x-nullable: true
       id:
         type: string
-      image_url:
-        type: string
       is_available:
         type: boolean
       name:

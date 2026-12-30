@@ -149,6 +149,9 @@ func (s *MenuItemTestSuite) TestListMenuItems() {
 		s.Require().Len(page1.Data, 2)
 		s.Equal([]uuid.UUID{third.ID, second.ID}, []uuid.UUID{page1.Data[0].ID, page1.Data[1].ID})
 		s.Equal(&dto.MenuItemCategory{ID: category.ID, Name: "Drinks"}, page1.Data[0].Category)
+		s.Equal(third.Name, page1.Data[0].Name)
+		s.Equal(third.Price, page1.Data[0].Price)
+		s.Equal(third.IsAvailable, page1.Data[0].IsAvailable)
 		s.Nil(page1.Data[1].Category)
 		s.True(page1.HasMore)
 

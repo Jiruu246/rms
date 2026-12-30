@@ -2,6 +2,8 @@ package schema
 
 import (
 	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
+	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/mixin"
@@ -27,22 +29,29 @@ func (Modifier) Fields() []ent.Field {
 			NotEmpty().
 			MaxLen(255).
 			Comment("Modifier name"),
-		field.Bool("required").
-			Default(false).
-			Comment("Whether the modifier is required"),
-		field.Bool("multi_select").
-			Default(false).
-			Comment("Whether multiple selections are allowed"),
-		field.Int("max").
-			Default(1).
+		field.Int("min_select").
+			Default(0).
 			Min(0).
-			Comment("Maximum number of selections allowed"),
+			Comment("How many different options must be chosen; 0 makes the modifier optional"),
+		field.Int("max_select").
+			Default(1).
+			Min(1).
+			Comment("How many different options can be chosen"),
 		field.UUID("restaurant_id", uuid.UUID{}).
 			Comment("ID of the restaurant this modifier belongs to"),
 		field.Time("deleted_at").
 			Optional().
 			Nillable().
 			Comment("When the modifier was deleted; null while it is in use"),
+	}
+}
+
+func (Modifier) Annotations() []schema.Annotation {
+	return []schema.Annotation{
+		entsql.Checks(map[string]string{
+			"modifiers_min_select": "min_select >= 0",
+			"modifiers_max_select": "max_select >= 1 AND max_select >= min_select",
+		}),
 	}
 }
 

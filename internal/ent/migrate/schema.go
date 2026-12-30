@@ -173,9 +173,8 @@ var (
 		{Name: "id", Type: field.TypeUUID},
 		{Name: "update_time", Type: field.TypeTime},
 		{Name: "name", Type: field.TypeString, Size: 255},
-		{Name: "required", Type: field.TypeBool, Default: false},
-		{Name: "multi_select", Type: field.TypeBool, Default: false},
-		{Name: "max", Type: field.TypeInt, Default: 1},
+		{Name: "min_select", Type: field.TypeInt, Default: 0},
+		{Name: "max_select", Type: field.TypeInt, Default: 1},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "restaurant_id", Type: field.TypeUUID},
 	}
@@ -187,7 +186,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "modifiers_restaurants_modifiers",
-				Columns:    []*schema.Column{ModifiersColumns[7]},
+				Columns:    []*schema.Column{ModifiersColumns[6]},
 				RefColumns: []*schema.Column{RestaurantsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -202,6 +201,7 @@ var (
 		{Name: "image_url", Type: field.TypeString, Nullable: true},
 		{Name: "available", Type: field.TypeBool, Default: true},
 		{Name: "pre_select", Type: field.TypeBool, Default: false},
+		{Name: "max_quantity", Type: field.TypeInt, Default: 1},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "modifier_id", Type: field.TypeUUID},
 	}
@@ -213,7 +213,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "modifier_options_modifiers_modifier_options",
-				Columns:    []*schema.Column{ModifierOptionsColumns[8]},
+				Columns:    []*schema.Column{ModifierOptionsColumns[9]},
 				RefColumns: []*schema.Column{ModifiersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -222,7 +222,7 @@ var (
 			{
 				Name:    "modifieroption_modifier_id",
 				Unique:  false,
-				Columns: []*schema.Column{ModifierOptionsColumns[8]},
+				Columns: []*schema.Column{ModifierOptionsColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "deleted_at IS NULL",
 				},
@@ -504,7 +504,16 @@ func init() {
 	MenuItemsTable.ForeignKeys[1].RefTable = MediaAssetsTable
 	MenuItemsTable.ForeignKeys[2].RefTable = RestaurantsTable
 	ModifiersTable.ForeignKeys[0].RefTable = RestaurantsTable
+	ModifiersTable.Annotation = &entsql.Annotation{}
+	ModifiersTable.Annotation.Checks = map[string]string{
+		"modifiers_max_select": "max_select >= 1 AND max_select >= min_select",
+		"modifiers_min_select": "min_select >= 0",
+	}
 	ModifierOptionsTable.ForeignKeys[0].RefTable = ModifiersTable
+	ModifierOptionsTable.Annotation = &entsql.Annotation{}
+	ModifierOptionsTable.Annotation.Checks = map[string]string{
+		"modifier_options_max_quantity": "max_quantity >= 1",
+	}
 	OrdersTable.ForeignKeys[0].RefTable = RestaurantsTable
 	OrderItemsTable.ForeignKeys[0].RefTable = MenuItemsTable
 	OrderItemsTable.ForeignKeys[1].RefTable = OrdersTable

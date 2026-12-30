@@ -27,6 +27,8 @@ const (
 	FieldAvailable = "available"
 	// FieldPreSelect holds the string denoting the pre_select field in the database.
 	FieldPreSelect = "pre_select"
+	// FieldMaxQuantity holds the string denoting the max_quantity field in the database.
+	FieldMaxQuantity = "max_quantity"
 	// FieldModifierID holds the string denoting the modifier_id field in the database.
 	FieldModifierID = "modifier_id"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
@@ -62,6 +64,7 @@ var Columns = []string{
 	FieldImageURL,
 	FieldAvailable,
 	FieldPreSelect,
+	FieldMaxQuantity,
 	FieldModifierID,
 	FieldDeletedAt,
 }
@@ -89,6 +92,10 @@ var (
 	DefaultAvailable bool
 	// DefaultPreSelect holds the default value on creation for the "pre_select" field.
 	DefaultPreSelect bool
+	// DefaultMaxQuantity holds the default value on creation for the "max_quantity" field.
+	DefaultMaxQuantity int
+	// MaxQuantityValidator is a validator for the "max_quantity" field. It is called by the builders before save.
+	MaxQuantityValidator func(int) error
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
@@ -129,6 +136,11 @@ func ByAvailable(opts ...sql.OrderTermOption) OrderOption {
 // ByPreSelect orders the results by the pre_select field.
 func ByPreSelect(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPreSelect, opts...).ToFunc()
+}
+
+// ByMaxQuantity orders the results by the max_quantity field.
+func ByMaxQuantity(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMaxQuantity, opts...).ToFunc()
 }
 
 // ByModifierID orders the results by the modifier_id field.

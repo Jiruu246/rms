@@ -57,6 +57,7 @@ func (r *modifierOptionRepository) Create(ctx context.Context, req *dto.CreateMo
 		SetImageURL(req.ImageURL).
 		SetNillableAvailable(req.Available).
 		SetPreSelect(req.PreSelect).
+		SetNillableMaxQuantity(req.MaxQuantity).
 		SetModifierID(req.ModifierID)
 	m, err := create.Save(ctx)
 	if err != nil {
@@ -116,6 +117,9 @@ func (r *modifierOptionRepository) Update(ctx context.Context, restaurantID uuid
 	}
 	if req.PreSelect != nil {
 		update.SetPreSelect(*req.PreSelect)
+	}
+	if req.MaxQuantity != nil {
+		update.SetMaxQuantity(*req.MaxQuantity)
 	}
 	if req.ModifierID != nil {
 		update.SetModifierID(*req.ModifierID)
@@ -198,12 +202,13 @@ func (r *modifierOptionRepository) GetAuthorizationResource(ctx context.Context,
 
 func mapToModifierOptionResponse(m *ent.ModifierOption) *dto.ModifierOption {
 	return &dto.ModifierOption{
-		ID:         m.ID,
-		Name:       m.Name,
-		Price:      m.Price,
-		ImageURL:   m.ImageURL,
-		Available:  m.Available,
-		PreSelect:  m.PreSelect,
-		ModifierID: m.ModifierID,
+		ID:          m.ID,
+		Name:        m.Name,
+		Price:       m.Price,
+		ImageURL:    m.ImageURL,
+		Available:   m.Available,
+		PreSelect:   m.PreSelect,
+		MaxQuantity: m.MaxQuantity,
+		ModifierID:  m.ModifierID,
 	}
 }

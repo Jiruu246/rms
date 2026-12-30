@@ -2369,6 +2369,11 @@ const docTemplate = `{
                 "image_url": {
                     "type": "string"
                 },
+                "max_quantity": {
+                    "type": "integer",
+                    "default": 1,
+                    "minimum": 1
+                },
                 "modifier_id": {
                     "type": "string"
                 },
@@ -2393,20 +2398,20 @@ const docTemplate = `{
                 "restaurant_id"
             ],
             "properties": {
-                "max": {
+                "max_select": {
                     "type": "integer",
-                    "minimum": 0
+                    "default": 1,
+                    "minimum": 1
                 },
-                "multi_select": {
-                    "type": "boolean"
+                "min_select": {
+                    "type": "integer",
+                    "default": 0,
+                    "minimum": 0
                 },
                 "name": {
                     "type": "string",
                     "maxLength": 255,
                     "minLength": 1
-                },
-                "required": {
-                    "type": "boolean"
                 },
                 "restaurant_id": {
                     "type": "string"
@@ -2586,11 +2591,12 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
-                "max": {
+                "max_select": {
                     "type": "integer"
                 },
-                "multi_select": {
-                    "type": "boolean"
+                "min_select": {
+                    "description": "How many different options must and can be chosen. min_select 0 means the\nmodifier is optional. Quantities don't count; each option has its own limit.",
+                    "type": "integer"
                 },
                 "name": {
                     "type": "string"
@@ -2601,9 +2607,6 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOption"
                     }
-                },
-                "required": {
-                    "type": "boolean"
                 },
                 "restaurant_id": {
                     "type": "string"
@@ -2621,6 +2624,9 @@ const docTemplate = `{
                 },
                 "image_url": {
                     "type": "string"
+                },
+                "max_quantity": {
+                    "type": "integer"
                 },
                 "modifier_id": {
                     "type": "string"
@@ -2863,6 +2869,10 @@ const docTemplate = `{
                 "image_url": {
                     "type": "string"
                 },
+                "max_quantity": {
+                    "type": "integer",
+                    "minimum": 1
+                },
                 "modifier_id": {
                     "type": "string"
                 },
@@ -2882,20 +2892,18 @@ const docTemplate = `{
         "github_com_Jiruu246_rms_internal_dto.UpdateModifierRequest": {
             "type": "object",
             "properties": {
-                "max": {
+                "max_select": {
                     "type": "integer",
                     "minimum": 1
                 },
-                "multi_select": {
-                    "type": "boolean"
+                "min_select": {
+                    "type": "integer",
+                    "minimum": 0
                 },
                 "name": {
                     "type": "string",
                     "maxLength": 255,
                     "minLength": 1
-                },
-                "required": {
-                    "type": "boolean"
                 }
             }
         },

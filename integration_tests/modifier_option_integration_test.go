@@ -64,6 +64,19 @@ func (s *ModifierOptionTestSuite) TestCreateModifierOption() {
 		s.Equal(-1.0, decodeData[dto.ModifierOption](s, w).Price)
 	})
 
+	s.Run("MaxQuantity", func() {
+		for field, expected := range map[string]int{"": 1, `"max_quantity": 3, `: 3} {
+			body := fmt.Sprintf(`{%s"name": "Extra egg", "modifier_id": %q}`, field, modifier.ID)
+			w := s.request(restaurant.OwnerID, http.MethodPost, modifierOptionAPIBase, body)
+			s.Require().Equal(http.StatusCreated, w.Code, w.Body.String())
+			s.Equal(expected, decodeData[dto.ModifierOption](s, w).MaxQuantity)
+		}
+
+		body := fmt.Sprintf(`{"max_quantity": 0, "name": "Extra egg", "modifier_id": %q}`, modifier.ID)
+		w := s.request(restaurant.OwnerID, http.MethodPost, modifierOptionAPIBase, body)
+		s.Equal(http.StatusBadRequest, w.Code)
+	})
+
 	s.Run("Availability", func() {
 		for available, expected := range map[string]bool{
 			"":                     true,

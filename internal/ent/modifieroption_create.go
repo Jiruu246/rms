@@ -99,6 +99,20 @@ func (_c *ModifierOptionCreate) SetNillablePreSelect(v *bool) *ModifierOptionCre
 	return _c
 }
 
+// SetMaxQuantity sets the "max_quantity" field.
+func (_c *ModifierOptionCreate) SetMaxQuantity(v int) *ModifierOptionCreate {
+	_c.mutation.SetMaxQuantity(v)
+	return _c
+}
+
+// SetNillableMaxQuantity sets the "max_quantity" field if the given value is not nil.
+func (_c *ModifierOptionCreate) SetNillableMaxQuantity(v *int) *ModifierOptionCreate {
+	if v != nil {
+		_c.SetMaxQuantity(*v)
+	}
+	return _c
+}
+
 // SetModifierID sets the "modifier_id" field.
 func (_c *ModifierOptionCreate) SetModifierID(v uuid.UUID) *ModifierOptionCreate {
 	_c.mutation.SetModifierID(v)
@@ -204,6 +218,10 @@ func (_c *ModifierOptionCreate) defaults() {
 		v := modifieroption.DefaultPreSelect
 		_c.mutation.SetPreSelect(v)
 	}
+	if _, ok := _c.mutation.MaxQuantity(); !ok {
+		v := modifieroption.DefaultMaxQuantity
+		_c.mutation.SetMaxQuantity(v)
+	}
 	if _, ok := _c.mutation.ID(); !ok {
 		v := modifieroption.DefaultID()
 		_c.mutation.SetID(v)
@@ -231,6 +249,14 @@ func (_c *ModifierOptionCreate) check() error {
 	}
 	if _, ok := _c.mutation.PreSelect(); !ok {
 		return &ValidationError{Name: "pre_select", err: errors.New(`ent: missing required field "ModifierOption.pre_select"`)}
+	}
+	if _, ok := _c.mutation.MaxQuantity(); !ok {
+		return &ValidationError{Name: "max_quantity", err: errors.New(`ent: missing required field "ModifierOption.max_quantity"`)}
+	}
+	if v, ok := _c.mutation.MaxQuantity(); ok {
+		if err := modifieroption.MaxQuantityValidator(v); err != nil {
+			return &ValidationError{Name: "max_quantity", err: fmt.Errorf(`ent: validator failed for field "ModifierOption.max_quantity": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.ModifierID(); !ok {
 		return &ValidationError{Name: "modifier_id", err: errors.New(`ent: missing required field "ModifierOption.modifier_id"`)}
@@ -296,6 +322,10 @@ func (_c *ModifierOptionCreate) createSpec() (*ModifierOption, *sqlgraph.CreateS
 	if value, ok := _c.mutation.PreSelect(); ok {
 		_spec.SetField(modifieroption.FieldPreSelect, field.TypeBool, value)
 		_node.PreSelect = value
+	}
+	if value, ok := _c.mutation.MaxQuantity(); ok {
+		_spec.SetField(modifieroption.FieldMaxQuantity, field.TypeInt, value)
+		_node.MaxQuantity = value
 	}
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(modifieroption.FieldDeletedAt, field.TypeTime, value)

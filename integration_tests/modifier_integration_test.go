@@ -37,7 +37,7 @@ func (s *ModifierTestSuite) setupModifier(restaurant *ent.Restaurant) *ent.Modif
 func (s *ModifierTestSuite) TestCreateModifier() {
 	restaurant := s.setupRestaurant()
 	body := func(restaurantID uuid.UUID) string {
-		return fmt.Sprintf(`{"name": "Size", "required": true, "max": 1, "restaurant_id": %q}`, restaurantID)
+		return fmt.Sprintf(`{"name": "Size", "min_select": 1, "max_select": 2, "restaurant_id": %q}`, restaurantID)
 	}
 
 	s.Run("Success", func() {
@@ -47,8 +47,8 @@ func (s *ModifierTestSuite) TestCreateModifier() {
 		created := decodeData[dto.Modifier](s, w)
 		s.NotEqual(uuid.Nil, created.ID)
 		s.Equal("Size", created.Name)
-		s.True(created.Required)
-		s.Equal(1, created.Max)
+		s.Equal(1, created.MinSelect)
+		s.Equal(2, created.MaxSelect)
 		s.Equal(restaurant.ID, created.RestaurantID)
 	})
 
@@ -61,6 +61,41 @@ func (s *ModifierTestSuite) TestCreateModifier() {
 		w := s.request(restaurant.OwnerID, http.MethodPost, modifierAPIBase, body(uuid.New()))
 		s.Equal(http.StatusNotFound, w.Code)
 	})
+}
+
+func (s *ModifierTestSuite) TestModifierSelectLimits() {
+	restaurant := s.setupRestaurant()
+
+	s.Run("DefaultsToOptionalSingleChoice", func() {
+		body := fmt.Sprintf(`{"name": "Size", "restaurant_id": %q}`, restaurant.ID)
+		w := s.request(restaurant.OwnerID, http.MethodPost, modifierAPIBase, body)
+		s.Require().Equal(http.StatusCreated, w.Code, w.Body.String())
+		created := decodeData[dto.Modifier](s, w)
+		s.Equal(0, created.MinSelect)
+		s.Equal(1, created.MaxSelect)
+	})
+
+	// Updates start from min_select 0, max_select 1.
+	cases := map[string]struct {
+		limits         string
+		create, update int
+	}{
+		"ExactlyTwo":     {`"min_select": 2, "max_select": 2`, http.StatusCreated, http.StatusOK},
+		"MinAboveMax":    {`"min_select": 3, "max_select": 2`, http.StatusBadRequest, http.StatusBadRequest},
+		"MinAboveOldMax": {`"min_select": 2`, http.StatusBadRequest, http.StatusBadRequest},
+		"NegativeMin":    {`"min_select": -1`, http.StatusBadRequest, http.StatusBadRequest},
+		"ZeroMax":        {`"max_select": 0`, http.StatusBadRequest, http.StatusBadRequest},
+	}
+	for name, tt := range cases {
+		s.Run(name, func() {
+			body := fmt.Sprintf(`{"name": "Size", %s, "restaurant_id": %q}`, tt.limits, restaurant.ID)
+			w := s.request(restaurant.OwnerID, http.MethodPost, modifierAPIBase, body)
+			s.Equal(tt.create, w.Code, w.Body.String())
+
+			w = s.request(restaurant.OwnerID, http.MethodPatch, modifierURL(s.setupModifier(restaurant).ID), "{"+tt.limits+"}")
+			s.Equal(tt.update, w.Code, w.Body.String())
+		})
+	}
 }
 
 func (s *ModifierTestSuite) TestGetModifier() {
@@ -126,7 +161,7 @@ func (s *ModifierTestSuite) TestUpdateModifier() {
 		s.Require().Equal(http.StatusOK, w.Code, w.Body.String())
 		updated := decodeData[dto.Modifier](s, w)
 		s.Equal("Updated", updated.Name)
-		s.Equal(modifier.Max, updated.Max)
+		s.Equal(modifier.MaxSelect, updated.MaxSelect)
 	})
 
 	s.Run("Unknown_NotFound", func() {
@@ -194,7 +229,7 @@ func (s *ModifierTestSuite) TestDeleteModifier_WithOrderedOption() {
 	s.Require().NoError(err)
 	modifier, err := CreateModifierForItem(s.client, ctx, item)
 	s.Require().NoError(err)
-	s.Require().NoError(modifier.Update().SetRequired(true).Exec(ctx))
+	s.Require().NoError(modifier.Update().SetMinSelect(1).Exec(ctx))
 	option, err := CreateModifierOptionForModifier(s.client, ctx, modifier)
 	s.Require().NoError(err)
 	other, err := CreateModifierOptionForModifier(s.client, ctx, s.setupModifier(restaurant))

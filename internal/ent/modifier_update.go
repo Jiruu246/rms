@@ -52,52 +52,45 @@ func (_u *ModifierUpdate) SetNillableName(v *string) *ModifierUpdate {
 	return _u
 }
 
-// SetRequired sets the "required" field.
-func (_u *ModifierUpdate) SetRequired(v bool) *ModifierUpdate {
-	_u.mutation.SetRequired(v)
+// SetMinSelect sets the "min_select" field.
+func (_u *ModifierUpdate) SetMinSelect(v int) *ModifierUpdate {
+	_u.mutation.ResetMinSelect()
+	_u.mutation.SetMinSelect(v)
 	return _u
 }
 
-// SetNillableRequired sets the "required" field if the given value is not nil.
-func (_u *ModifierUpdate) SetNillableRequired(v *bool) *ModifierUpdate {
+// SetNillableMinSelect sets the "min_select" field if the given value is not nil.
+func (_u *ModifierUpdate) SetNillableMinSelect(v *int) *ModifierUpdate {
 	if v != nil {
-		_u.SetRequired(*v)
+		_u.SetMinSelect(*v)
 	}
 	return _u
 }
 
-// SetMultiSelect sets the "multi_select" field.
-func (_u *ModifierUpdate) SetMultiSelect(v bool) *ModifierUpdate {
-	_u.mutation.SetMultiSelect(v)
+// AddMinSelect adds value to the "min_select" field.
+func (_u *ModifierUpdate) AddMinSelect(v int) *ModifierUpdate {
+	_u.mutation.AddMinSelect(v)
 	return _u
 }
 
-// SetNillableMultiSelect sets the "multi_select" field if the given value is not nil.
-func (_u *ModifierUpdate) SetNillableMultiSelect(v *bool) *ModifierUpdate {
+// SetMaxSelect sets the "max_select" field.
+func (_u *ModifierUpdate) SetMaxSelect(v int) *ModifierUpdate {
+	_u.mutation.ResetMaxSelect()
+	_u.mutation.SetMaxSelect(v)
+	return _u
+}
+
+// SetNillableMaxSelect sets the "max_select" field if the given value is not nil.
+func (_u *ModifierUpdate) SetNillableMaxSelect(v *int) *ModifierUpdate {
 	if v != nil {
-		_u.SetMultiSelect(*v)
+		_u.SetMaxSelect(*v)
 	}
 	return _u
 }
 
-// SetMax sets the "max" field.
-func (_u *ModifierUpdate) SetMax(v int) *ModifierUpdate {
-	_u.mutation.ResetMax()
-	_u.mutation.SetMax(v)
-	return _u
-}
-
-// SetNillableMax sets the "max" field if the given value is not nil.
-func (_u *ModifierUpdate) SetNillableMax(v *int) *ModifierUpdate {
-	if v != nil {
-		_u.SetMax(*v)
-	}
-	return _u
-}
-
-// AddMax adds value to the "max" field.
-func (_u *ModifierUpdate) AddMax(v int) *ModifierUpdate {
-	_u.mutation.AddMax(v)
+// AddMaxSelect adds value to the "max_select" field.
+func (_u *ModifierUpdate) AddMaxSelect(v int) *ModifierUpdate {
+	_u.mutation.AddMaxSelect(v)
 	return _u
 }
 
@@ -266,9 +259,14 @@ func (_u *ModifierUpdate) check() error {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Modifier.name": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.Max(); ok {
-		if err := modifier.MaxValidator(v); err != nil {
-			return &ValidationError{Name: "max", err: fmt.Errorf(`ent: validator failed for field "Modifier.max": %w`, err)}
+	if v, ok := _u.mutation.MinSelect(); ok {
+		if err := modifier.MinSelectValidator(v); err != nil {
+			return &ValidationError{Name: "min_select", err: fmt.Errorf(`ent: validator failed for field "Modifier.min_select": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.MaxSelect(); ok {
+		if err := modifier.MaxSelectValidator(v); err != nil {
+			return &ValidationError{Name: "max_select", err: fmt.Errorf(`ent: validator failed for field "Modifier.max_select": %w`, err)}
 		}
 	}
 	if _u.mutation.RestaurantCleared() && len(_u.mutation.RestaurantIDs()) > 0 {
@@ -295,17 +293,17 @@ func (_u *ModifierUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(modifier.FieldName, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Required(); ok {
-		_spec.SetField(modifier.FieldRequired, field.TypeBool, value)
+	if value, ok := _u.mutation.MinSelect(); ok {
+		_spec.SetField(modifier.FieldMinSelect, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.MultiSelect(); ok {
-		_spec.SetField(modifier.FieldMultiSelect, field.TypeBool, value)
+	if value, ok := _u.mutation.AddedMinSelect(); ok {
+		_spec.AddField(modifier.FieldMinSelect, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.Max(); ok {
-		_spec.SetField(modifier.FieldMax, field.TypeInt, value)
+	if value, ok := _u.mutation.MaxSelect(); ok {
+		_spec.SetField(modifier.FieldMaxSelect, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.AddedMax(); ok {
-		_spec.AddField(modifier.FieldMax, field.TypeInt, value)
+	if value, ok := _u.mutation.AddedMaxSelect(); ok {
+		_spec.AddField(modifier.FieldMaxSelect, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(modifier.FieldDeletedAt, field.TypeTime, value)
@@ -472,52 +470,45 @@ func (_u *ModifierUpdateOne) SetNillableName(v *string) *ModifierUpdateOne {
 	return _u
 }
 
-// SetRequired sets the "required" field.
-func (_u *ModifierUpdateOne) SetRequired(v bool) *ModifierUpdateOne {
-	_u.mutation.SetRequired(v)
+// SetMinSelect sets the "min_select" field.
+func (_u *ModifierUpdateOne) SetMinSelect(v int) *ModifierUpdateOne {
+	_u.mutation.ResetMinSelect()
+	_u.mutation.SetMinSelect(v)
 	return _u
 }
 
-// SetNillableRequired sets the "required" field if the given value is not nil.
-func (_u *ModifierUpdateOne) SetNillableRequired(v *bool) *ModifierUpdateOne {
+// SetNillableMinSelect sets the "min_select" field if the given value is not nil.
+func (_u *ModifierUpdateOne) SetNillableMinSelect(v *int) *ModifierUpdateOne {
 	if v != nil {
-		_u.SetRequired(*v)
+		_u.SetMinSelect(*v)
 	}
 	return _u
 }
 
-// SetMultiSelect sets the "multi_select" field.
-func (_u *ModifierUpdateOne) SetMultiSelect(v bool) *ModifierUpdateOne {
-	_u.mutation.SetMultiSelect(v)
+// AddMinSelect adds value to the "min_select" field.
+func (_u *ModifierUpdateOne) AddMinSelect(v int) *ModifierUpdateOne {
+	_u.mutation.AddMinSelect(v)
 	return _u
 }
 
-// SetNillableMultiSelect sets the "multi_select" field if the given value is not nil.
-func (_u *ModifierUpdateOne) SetNillableMultiSelect(v *bool) *ModifierUpdateOne {
+// SetMaxSelect sets the "max_select" field.
+func (_u *ModifierUpdateOne) SetMaxSelect(v int) *ModifierUpdateOne {
+	_u.mutation.ResetMaxSelect()
+	_u.mutation.SetMaxSelect(v)
+	return _u
+}
+
+// SetNillableMaxSelect sets the "max_select" field if the given value is not nil.
+func (_u *ModifierUpdateOne) SetNillableMaxSelect(v *int) *ModifierUpdateOne {
 	if v != nil {
-		_u.SetMultiSelect(*v)
+		_u.SetMaxSelect(*v)
 	}
 	return _u
 }
 
-// SetMax sets the "max" field.
-func (_u *ModifierUpdateOne) SetMax(v int) *ModifierUpdateOne {
-	_u.mutation.ResetMax()
-	_u.mutation.SetMax(v)
-	return _u
-}
-
-// SetNillableMax sets the "max" field if the given value is not nil.
-func (_u *ModifierUpdateOne) SetNillableMax(v *int) *ModifierUpdateOne {
-	if v != nil {
-		_u.SetMax(*v)
-	}
-	return _u
-}
-
-// AddMax adds value to the "max" field.
-func (_u *ModifierUpdateOne) AddMax(v int) *ModifierUpdateOne {
-	_u.mutation.AddMax(v)
+// AddMaxSelect adds value to the "max_select" field.
+func (_u *ModifierUpdateOne) AddMaxSelect(v int) *ModifierUpdateOne {
+	_u.mutation.AddMaxSelect(v)
 	return _u
 }
 
@@ -699,9 +690,14 @@ func (_u *ModifierUpdateOne) check() error {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Modifier.name": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.Max(); ok {
-		if err := modifier.MaxValidator(v); err != nil {
-			return &ValidationError{Name: "max", err: fmt.Errorf(`ent: validator failed for field "Modifier.max": %w`, err)}
+	if v, ok := _u.mutation.MinSelect(); ok {
+		if err := modifier.MinSelectValidator(v); err != nil {
+			return &ValidationError{Name: "min_select", err: fmt.Errorf(`ent: validator failed for field "Modifier.min_select": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.MaxSelect(); ok {
+		if err := modifier.MaxSelectValidator(v); err != nil {
+			return &ValidationError{Name: "max_select", err: fmt.Errorf(`ent: validator failed for field "Modifier.max_select": %w`, err)}
 		}
 	}
 	if _u.mutation.RestaurantCleared() && len(_u.mutation.RestaurantIDs()) > 0 {
@@ -745,17 +741,17 @@ func (_u *ModifierUpdateOne) sqlSave(ctx context.Context) (_node *Modifier, err 
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(modifier.FieldName, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Required(); ok {
-		_spec.SetField(modifier.FieldRequired, field.TypeBool, value)
+	if value, ok := _u.mutation.MinSelect(); ok {
+		_spec.SetField(modifier.FieldMinSelect, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.MultiSelect(); ok {
-		_spec.SetField(modifier.FieldMultiSelect, field.TypeBool, value)
+	if value, ok := _u.mutation.AddedMinSelect(); ok {
+		_spec.AddField(modifier.FieldMinSelect, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.Max(); ok {
-		_spec.SetField(modifier.FieldMax, field.TypeInt, value)
+	if value, ok := _u.mutation.MaxSelect(); ok {
+		_spec.SetField(modifier.FieldMaxSelect, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.AddedMax(); ok {
-		_spec.AddField(modifier.FieldMax, field.TypeInt, value)
+	if value, ok := _u.mutation.AddedMaxSelect(); ok {
+		_spec.AddField(modifier.FieldMaxSelect, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(modifier.FieldDeletedAt, field.TypeTime, value)

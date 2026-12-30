@@ -19,12 +19,10 @@ const (
 	FieldUpdateTime = "update_time"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
-	// FieldRequired holds the string denoting the required field in the database.
-	FieldRequired = "required"
-	// FieldMultiSelect holds the string denoting the multi_select field in the database.
-	FieldMultiSelect = "multi_select"
-	// FieldMax holds the string denoting the max field in the database.
-	FieldMax = "max"
+	// FieldMinSelect holds the string denoting the min_select field in the database.
+	FieldMinSelect = "min_select"
+	// FieldMaxSelect holds the string denoting the max_select field in the database.
+	FieldMaxSelect = "max_select"
 	// FieldRestaurantID holds the string denoting the restaurant_id field in the database.
 	FieldRestaurantID = "restaurant_id"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
@@ -63,9 +61,8 @@ var Columns = []string{
 	FieldID,
 	FieldUpdateTime,
 	FieldName,
-	FieldRequired,
-	FieldMultiSelect,
-	FieldMax,
+	FieldMinSelect,
+	FieldMaxSelect,
 	FieldRestaurantID,
 	FieldDeletedAt,
 }
@@ -93,14 +90,14 @@ var (
 	UpdateDefaultUpdateTime func() time.Time
 	// NameValidator is a validator for the "name" field. It is called by the builders before save.
 	NameValidator func(string) error
-	// DefaultRequired holds the default value on creation for the "required" field.
-	DefaultRequired bool
-	// DefaultMultiSelect holds the default value on creation for the "multi_select" field.
-	DefaultMultiSelect bool
-	// DefaultMax holds the default value on creation for the "max" field.
-	DefaultMax int
-	// MaxValidator is a validator for the "max" field. It is called by the builders before save.
-	MaxValidator func(int) error
+	// DefaultMinSelect holds the default value on creation for the "min_select" field.
+	DefaultMinSelect int
+	// MinSelectValidator is a validator for the "min_select" field. It is called by the builders before save.
+	MinSelectValidator func(int) error
+	// DefaultMaxSelect holds the default value on creation for the "max_select" field.
+	DefaultMaxSelect int
+	// MaxSelectValidator is a validator for the "max_select" field. It is called by the builders before save.
+	MaxSelectValidator func(int) error
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
@@ -123,19 +120,14 @@ func ByName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldName, opts...).ToFunc()
 }
 
-// ByRequired orders the results by the required field.
-func ByRequired(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldRequired, opts...).ToFunc()
+// ByMinSelect orders the results by the min_select field.
+func ByMinSelect(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMinSelect, opts...).ToFunc()
 }
 
-// ByMultiSelect orders the results by the multi_select field.
-func ByMultiSelect(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMultiSelect, opts...).ToFunc()
-}
-
-// ByMax orders the results by the max field.
-func ByMax(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMax, opts...).ToFunc()
+// ByMaxSelect orders the results by the max_select field.
+func ByMaxSelect(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMaxSelect, opts...).ToFunc()
 }
 
 // ByRestaurantID orders the results by the restaurant_id field.

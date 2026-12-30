@@ -23,12 +23,10 @@ type Modifier struct {
 	UpdateTime time.Time `json:"update_time,omitempty"`
 	// Modifier name
 	Name string `json:"name,omitempty"`
-	// Whether the modifier is required
-	Required bool `json:"required,omitempty"`
-	// Whether multiple selections are allowed
-	MultiSelect bool `json:"multi_select,omitempty"`
-	// Maximum number of selections allowed
-	Max int `json:"max,omitempty"`
+	// How many different options must be chosen; 0 makes the modifier optional
+	MinSelect int `json:"min_select,omitempty"`
+	// How many different options can be chosen
+	MaxSelect int `json:"max_select,omitempty"`
 	// ID of the restaurant this modifier belongs to
 	RestaurantID uuid.UUID `json:"restaurant_id,omitempty"`
 	// When the modifier was deleted; null while it is in use
@@ -86,9 +84,7 @@ func (*Modifier) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case modifier.FieldRequired, modifier.FieldMultiSelect:
-			values[i] = new(sql.NullBool)
-		case modifier.FieldMax:
+		case modifier.FieldMinSelect, modifier.FieldMaxSelect:
 			values[i] = new(sql.NullInt64)
 		case modifier.FieldName:
 			values[i] = new(sql.NullString)
@@ -129,23 +125,17 @@ func (_m *Modifier) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Name = value.String
 			}
-		case modifier.FieldRequired:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field required", values[i])
-			} else if value.Valid {
-				_m.Required = value.Bool
-			}
-		case modifier.FieldMultiSelect:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field multi_select", values[i])
-			} else if value.Valid {
-				_m.MultiSelect = value.Bool
-			}
-		case modifier.FieldMax:
+		case modifier.FieldMinSelect:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field max", values[i])
+				return fmt.Errorf("unexpected type %T for field min_select", values[i])
 			} else if value.Valid {
-				_m.Max = int(value.Int64)
+				_m.MinSelect = int(value.Int64)
+			}
+		case modifier.FieldMaxSelect:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field max_select", values[i])
+			} else if value.Valid {
+				_m.MaxSelect = int(value.Int64)
 			}
 		case modifier.FieldRestaurantID:
 			if value, ok := values[i].(*uuid.UUID); !ok {
@@ -217,14 +207,11 @@ func (_m *Modifier) String() string {
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
 	builder.WriteString(", ")
-	builder.WriteString("required=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Required))
+	builder.WriteString("min_select=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MinSelect))
 	builder.WriteString(", ")
-	builder.WriteString("multi_select=")
-	builder.WriteString(fmt.Sprintf("%v", _m.MultiSelect))
-	builder.WriteString(", ")
-	builder.WriteString("max=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Max))
+	builder.WriteString("max_select=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MaxSelect))
 	builder.WriteString(", ")
 	builder.WriteString("restaurant_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RestaurantID))

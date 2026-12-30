@@ -134,10 +134,60 @@ func migrateUp(ctx context.Context, client *ent.Client, db *sql.DB) error {
 	if err := dropIntegerMenuItems(ctx, db); err != nil {
 		return fmt.Errorf("failed to drop integer-keyed menu items: %w", err)
 	}
+	// TODO: one-off fixup for modifiers required/multi_select/max ->
+	// min_select/max_select. Remove together with convertModifierLimits once
+	// every environment has run apply past this point.
+	if err := convertModifierLimits(ctx, db); err != nil {
+		return fmt.Errorf("failed to convert modifier limits: %w", err)
+	}
 	return client.Schema.Create(ctx,
 		migrate.WithDropColumn(true),
 		migrate.WithDropIndex(true),
 	)
+}
+
+// convertModifierLimits fills min_select and max_select from the old required
+// and max columns, before ent's auto-migration drops those. multi_select is
+// ignored because orders never enforced it, and a max of 0 becomes 1 because it
+// made the modifier unusable.
+// It is a no-op once required no longer exists, so it is safe to run on every
+// apply.
+func convertModifierLimits(ctx context.Context, db *sql.DB) error {
+	var needsFixup bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM information_schema.columns
+		WHERE table_schema = current_schema()
+			AND table_name = 'modifiers' AND column_name = 'required'
+	)`).Scan(&needsFixup); err != nil {
+		return fmt.Errorf("failed to check for modifiers.required: %w", err)
+	}
+	if !needsFixup {
+		return nil
+	}
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer func() {
+		if err := tx.Rollback(); err != nil && err != sql.ErrTxDone {
+			log.Printf("failed to rollback modifier limits transaction: %v", err)
+		}
+	}()
+
+	for _, stmt := range []string{
+		`ALTER TABLE modifiers
+			ADD COLUMN IF NOT EXISTS min_select bigint NOT NULL DEFAULT 0,
+			ADD COLUMN IF NOT EXISTS max_select bigint NOT NULL DEFAULT 1`,
+		`UPDATE modifiers SET
+			min_select = CASE WHEN required THEN 1 ELSE 0 END,
+			max_select = GREATEST(max, 1)`,
+	} {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("%s: %w", stmt, err)
+		}
+	}
+	return tx.Commit()
 }
 
 // dropIntegerMenuItems drops the empty menu item tables that still use integer

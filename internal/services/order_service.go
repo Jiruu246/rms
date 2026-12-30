@@ -9,7 +9,6 @@ import (
 	ds "github.com/Jiruu246/rms/internal/data_structures"
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/repos"
-	"github.com/Jiruu246/rms/pkg/utils"
 	"github.com/google/uuid"
 )
 
@@ -172,7 +171,7 @@ func (s *orderService) validateOrderItems(
 			ModifiersIds.Add(mod.ID)
 		}
 
-		modifierGroup := make(map[uuid.UUID][]ModifierOptionInput)
+		selectedPerModifier := make(map[uuid.UUID]int)
 		selectedOptions := ds.NewSet[uuid.UUID]()
 		for _, modOpt := range item.ModifierOptions {
 			if selectedOptions.Contains(modOpt.ModifierOptionID) {
@@ -193,42 +192,17 @@ func (s *orderService) validateOrderItems(
 			if !ModifiersIds.Contains(modifierOption.ModifierID) {
 				return apperr.Invalid("modifier option with ID %s does not belong to menu item with ID %s", modOpt.ModifierOptionID, item.MenuItemID)
 			}
-			modifierGroup[modifierOption.ModifierID] = append(modifierGroup[modifierOption.ModifierID], modOpt)
+			if modOpt.Quantity > modifierOption.MaxQuantity {
+				return apperr.Invalid("modifier option with ID %s allows a quantity of at most %d", modOpt.ModifierOptionID, modifierOption.MaxQuantity)
+			}
+			selectedPerModifier[modifierOption.ModifierID]++
 		}
 
 		for _, mod := range menuItem.Modifiers {
-			if mod.Required {
-				if _, exists := modifierGroup[mod.ID]; !exists {
-					return apperr.Invalid("required modifier group with ID %s has no selected options", mod.ID)
-				}
-			}
-		}
-
-		for groupId, modOptions := range modifierGroup {
-			modifier, found := utils.FindFirst(menuItem.Modifiers, func(m dto.Modifier) bool {
-				return m.ID == groupId
-			})
-			if !found {
-				return fmt.Errorf("INTERNAL ERROR: modifier with ID %s is not loaded correctly", groupId)
-			}
-			NumSelected := utils.Reduce(
-				modOptions,
-				func(acc int, modOpt ModifierOptionInput) int {
-					return acc + modOpt.Quantity
-				},
-				0,
-			)
-			if (modifier.Required && NumSelected < 1) || NumSelected > modifier.Max {
-				min := 0
-				if modifier.Required {
-					min = 1
-				}
-				return apperr.Invalid("number of selected modifier options for modifier ID %s violates constraints (%d selected, min %d, max %d)",
-					groupId,
-					NumSelected,
-					min,
-					modifier.Max,
-				)
+			selected := selectedPerModifier[mod.ID]
+			if selected < mod.MinSelect || selected > mod.MaxSelect {
+				return apperr.Invalid("modifier with ID %s needs between %d and %d different options, got %d",
+					mod.ID, mod.MinSelect, mod.MaxSelect, selected)
 			}
 		}
 	}

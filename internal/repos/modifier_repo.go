@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/authz"
 	"github.com/Jiruu246/rms/internal/dto"
@@ -14,6 +15,11 @@ import (
 	"github.com/Jiruu246/rms/internal/ent/restaurant"
 	"github.com/google/uuid"
 )
+
+// errSelectRange explains a failed check constraint. Requests already validate
+// each limit on its own, so only their order can still be wrong. The database
+// decides, because an update may change one limit and keep the other.
+var errSelectRange = apperr.Invalid("min_select cannot be greater than max_select")
 
 type ModifierQueryOptions func(*ent.ModifierQuery)
 
@@ -50,12 +56,14 @@ func NewEntModifierRepository(client *ent.Client) ModifierRepository {
 func (r *modifierRepository) Create(ctx context.Context, req *dto.CreateModifierRequest) (*dto.Modifier, error) {
 	create, err := r.client.Modifier.Create().
 		SetName(req.Name).
-		SetRequired(req.Required).
-		SetMultiSelect(req.MultiSelect).
-		SetMax(req.Max).
+		SetMinSelect(req.MinSelect).
+		SetNillableMaxSelect(req.MaxSelect).
 		SetRestaurantID(req.RestaurantID).
 		Save(ctx)
 	if err != nil {
+		if sqlgraph.IsCheckConstraintError(err) {
+			return nil, errSelectRange
+		}
 		return nil, fmt.Errorf("failed to create modifier: %w", err)
 	}
 	return mapToModifier(create), nil
@@ -81,19 +89,19 @@ func (r *modifierRepository) Update(ctx context.Context, restaurantID uuid.UUID,
 	if req.Name != nil {
 		update.SetName(*req.Name)
 	}
-	if req.Required != nil {
-		update.SetRequired(*req.Required)
+	if req.MinSelect != nil {
+		update.SetMinSelect(*req.MinSelect)
 	}
-	if req.MultiSelect != nil {
-		update.SetMultiSelect(*req.MultiSelect)
-	}
-	if req.Max != nil {
-		update.SetMax(*req.Max)
+	if req.MaxSelect != nil {
+		update.SetMaxSelect(*req.MaxSelect)
 	}
 	m, err := update.Save(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
 			return nil, apperr.NotFound("modifier %s", id)
+		}
+		if sqlgraph.IsCheckConstraintError(err) {
+			return nil, errSelectRange
 		}
 		return nil, fmt.Errorf("failed to update modifier: %w", err)
 	}
@@ -165,9 +173,8 @@ func mapToModifier(m *ent.Modifier) *dto.Modifier {
 	return &dto.Modifier{
 		ID:           m.ID,
 		Name:         m.Name,
-		Required:     m.Required,
-		MultiSelect:  m.MultiSelect,
-		Max:          m.Max,
+		MinSelect:    m.MinSelect,
+		MaxSelect:    m.MaxSelect,
 		RestaurantID: m.RestaurantID,
 		Options:      options,
 	}

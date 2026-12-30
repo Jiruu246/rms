@@ -52,9 +52,8 @@ Table modifiers {
   id uuid [pk]
   restaurant_id uuid [not null, ref: > restaurants.id]
   name varchar(255) [not null, note: 'e.g. Choose size']
-  required boolean [not null, default: false]
-  multi_select boolean [not null, default: false]
-  max bigint [not null, default: 1, note: 'Maximum number of selections']
+  min_select bigint [not null, default: 0, note: 'Different options that must be chosen; 0 = optional. Check: >= 0']
+  max_select bigint [not null, default: 1, note: 'Different options that can be chosen. Check: >= 1 and >= min_select']
   deleted_at timestamptz [note: 'Soft delete: null while in use']
   update_time timestamptz [not null]
 }
@@ -67,6 +66,7 @@ Table modifier_options {
   image_url varchar
   available boolean [not null, default: true]
   pre_select boolean [not null, default: false]
+  max_quantity bigint [not null, default: 1, note: 'e.g. 2 = up to two extra eggs per item. Check: >= 1']
   deleted_at timestamptz [note: 'Soft delete: null while in use']
   update_time timestamptz [not null]
 

@@ -120,6 +120,27 @@ func (_u *ModifierOptionUpdate) SetNillablePreSelect(v *bool) *ModifierOptionUpd
 	return _u
 }
 
+// SetMaxQuantity sets the "max_quantity" field.
+func (_u *ModifierOptionUpdate) SetMaxQuantity(v int) *ModifierOptionUpdate {
+	_u.mutation.ResetMaxQuantity()
+	_u.mutation.SetMaxQuantity(v)
+	return _u
+}
+
+// SetNillableMaxQuantity sets the "max_quantity" field if the given value is not nil.
+func (_u *ModifierOptionUpdate) SetNillableMaxQuantity(v *int) *ModifierOptionUpdate {
+	if v != nil {
+		_u.SetMaxQuantity(*v)
+	}
+	return _u
+}
+
+// AddMaxQuantity adds value to the "max_quantity" field.
+func (_u *ModifierOptionUpdate) AddMaxQuantity(v int) *ModifierOptionUpdate {
+	_u.mutation.AddMaxQuantity(v)
+	return _u
+}
+
 // SetModifierID sets the "modifier_id" field.
 func (_u *ModifierOptionUpdate) SetModifierID(v uuid.UUID) *ModifierOptionUpdate {
 	_u.mutation.SetModifierID(v)
@@ -249,6 +270,11 @@ func (_u *ModifierOptionUpdate) check() error {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "ModifierOption.name": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.MaxQuantity(); ok {
+		if err := modifieroption.MaxQuantityValidator(v); err != nil {
+			return &ValidationError{Name: "max_quantity", err: fmt.Errorf(`ent: validator failed for field "ModifierOption.max_quantity": %w`, err)}
+		}
+	}
 	if _u.mutation.ModifierCleared() && len(_u.mutation.ModifierIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "ModifierOption.modifier"`)
 	}
@@ -290,6 +316,12 @@ func (_u *ModifierOptionUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if value, ok := _u.mutation.PreSelect(); ok {
 		_spec.SetField(modifieroption.FieldPreSelect, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.MaxQuantity(); ok {
+		_spec.SetField(modifieroption.FieldMaxQuantity, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMaxQuantity(); ok {
+		_spec.AddField(modifieroption.FieldMaxQuantity, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(modifieroption.FieldDeletedAt, field.TypeTime, value)
@@ -480,6 +512,27 @@ func (_u *ModifierOptionUpdateOne) SetNillablePreSelect(v *bool) *ModifierOption
 	return _u
 }
 
+// SetMaxQuantity sets the "max_quantity" field.
+func (_u *ModifierOptionUpdateOne) SetMaxQuantity(v int) *ModifierOptionUpdateOne {
+	_u.mutation.ResetMaxQuantity()
+	_u.mutation.SetMaxQuantity(v)
+	return _u
+}
+
+// SetNillableMaxQuantity sets the "max_quantity" field if the given value is not nil.
+func (_u *ModifierOptionUpdateOne) SetNillableMaxQuantity(v *int) *ModifierOptionUpdateOne {
+	if v != nil {
+		_u.SetMaxQuantity(*v)
+	}
+	return _u
+}
+
+// AddMaxQuantity adds value to the "max_quantity" field.
+func (_u *ModifierOptionUpdateOne) AddMaxQuantity(v int) *ModifierOptionUpdateOne {
+	_u.mutation.AddMaxQuantity(v)
+	return _u
+}
+
 // SetModifierID sets the "modifier_id" field.
 func (_u *ModifierOptionUpdateOne) SetModifierID(v uuid.UUID) *ModifierOptionUpdateOne {
 	_u.mutation.SetModifierID(v)
@@ -622,6 +675,11 @@ func (_u *ModifierOptionUpdateOne) check() error {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "ModifierOption.name": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.MaxQuantity(); ok {
+		if err := modifieroption.MaxQuantityValidator(v); err != nil {
+			return &ValidationError{Name: "max_quantity", err: fmt.Errorf(`ent: validator failed for field "ModifierOption.max_quantity": %w`, err)}
+		}
+	}
 	if _u.mutation.ModifierCleared() && len(_u.mutation.ModifierIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "ModifierOption.modifier"`)
 	}
@@ -680,6 +738,12 @@ func (_u *ModifierOptionUpdateOne) sqlSave(ctx context.Context) (_node *Modifier
 	}
 	if value, ok := _u.mutation.PreSelect(); ok {
 		_spec.SetField(modifieroption.FieldPreSelect, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.MaxQuantity(); ok {
+		_spec.SetField(modifieroption.FieldMaxQuantity, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMaxQuantity(); ok {
+		_spec.AddField(modifieroption.FieldMaxQuantity, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(modifieroption.FieldDeletedAt, field.TypeTime, value)

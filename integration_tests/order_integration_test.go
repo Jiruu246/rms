@@ -85,6 +85,49 @@ func (r unnamedOptions) GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID
 	return options, err
 }
 
+// min_select and max_select count different options; max_quantity limits how
+// many of each one.
+func (s *OrderTestSuite) TestCreateOrder_ModifierLimits() {
+	ctx := s.T().Context()
+	item, err := CreateMenuItem(s.client, ctx)
+	s.Require().NoError(err)
+	toppings, err := CreateModifierForItem(s.client, ctx, item)
+	s.Require().NoError(err)
+	s.Require().NoError(toppings.Update().SetMinSelect(1).SetMaxSelect(2).Exec(ctx))
+	option := func(name string, maxQuantity int) uuid.UUID {
+		created, err := s.client.ModifierOption.Create().
+			SetName(name).SetMaxQuantity(maxQuantity).SetModifier(toppings).Save(ctx)
+		s.Require().NoError(err)
+		return created.ID
+	}
+	egg, meat, cheese := option("Egg", 2), option("Meat", 3), option("Cheese", 1)
+
+	cases := map[string]struct {
+		selected map[uuid.UUID]int
+		expected int
+	}{
+		"BelowMinSelect":              {nil, http.StatusBadRequest},
+		"AtMinSelect":                 {map[uuid.UUID]int{cheese: 1}, http.StatusCreated},
+		"QuantitiesDontCountToSelect": {map[uuid.UUID]int{egg: 2, meat: 3}, http.StatusCreated},
+		"AboveMaxSelect":              {map[uuid.UUID]int{egg: 1, meat: 1, cheese: 1}, http.StatusBadRequest},
+		"AboveMaxQuantity":            {map[uuid.UUID]int{egg: 3}, http.StatusBadRequest},
+	}
+	for name, tt := range cases {
+		s.Run(name, func() {
+			modifiers := []handler.ModifierOption{}
+			for id, quantity := range tt.selected {
+				modifiers = append(modifiers, handler.ModifierOption{ModifierID: id, Quantity: quantity})
+			}
+			w := s.request(uuid.New(), http.MethodPost, "/api/public/order", handler.CreateOrderSchema{
+				OrderType:    dto.OrderTypeDINE_IN,
+				RestaurantID: item.RestaurantID,
+				OrderItems:   []handler.OrderItemSchema{{MenuItemID: item.ID, Quantity: 1, ModifierOptions: modifiers}},
+			})
+			s.Equal(tt.expected, w.Code, w.Body.String())
+		})
+	}
+}
+
 func (s *OrderTestSuite) TestCreateOrder() {
 	restaurant, err := SetupRestaurant(s.client, s.T().Context())
 	s.Require().NoError(err)
@@ -95,7 +138,7 @@ func (s *OrderTestSuite) TestCreateOrder() {
 	modifier, err := CreateModifierForItem(s.client, s.T().Context(), menuItem)
 	s.Require().NoError(err)
 	modifier, err = s.client.Modifier.UpdateOne(modifier).
-		SetMax(3).
+		SetMaxSelect(3).
 		Save(s.T().Context())
 	s.Require().NoError(err)
 
@@ -104,6 +147,7 @@ func (s *OrderTestSuite) TestCreateOrder() {
 
 	modifierOption2, err := CreateModifierOptionForModifier(s.client, s.T().Context(), modifier)
 	s.Require().NoError(err)
+	s.Require().NoError(modifierOption2.Update().SetMaxQuantity(2).Exec(s.T().Context()))
 
 	tests := []struct {
 		testName string
@@ -460,16 +504,15 @@ func (s *OrderTestSuite) TestCreateOrderItemValidations() {
 	requiredModifier, err := CreateModifierForItem(s.client, s.T().Context(), menuItem1)
 	s.Require().NoError(err)
 	requiredModifier, err = s.client.Modifier.UpdateOne(requiredModifier).
-		SetRequired(true).
-		SetMax(2).
+		SetMinSelect(1).
+		SetMaxSelect(2).
 		Save(s.T().Context())
 	s.Require().NoError(err)
 
 	optionalModifier, err := CreateModifierForItem(s.client, s.T().Context(), menuItem1)
 	s.Require().NoError(err)
 	optionalModifier, err = s.client.Modifier.UpdateOne(optionalModifier).
-		SetRequired(false).
-		SetMax(3).
+		SetMaxSelect(3).
 		Save(s.T().Context())
 	s.Require().NoError(err)
 
@@ -482,6 +525,7 @@ func (s *OrderTestSuite) TestCreateOrderItemValidations() {
 
 	optionalOption1, err := CreateModifierOptionForModifier(s.client, s.T().Context(), optionalModifier)
 	s.Require().NoError(err)
+	s.Require().NoError(optionalOption1.Update().SetMaxQuantity(2).Exec(s.T().Context()))
 
 	// Unavailable modifier option
 	unavailableOption, err := CreateModifierOptionForModifier(s.client, s.T().Context(), requiredModifier)
@@ -732,7 +776,7 @@ func (s *OrderTestSuite) TestCreateOrderItemValidations() {
 			expected: http.StatusBadRequest,
 		},
 		{
-			testName: "SumOfQuantitiesExceedsMax",
+			testName: "QuantityExceedsOptionMax",
 			body: handler.CreateOrderSchema{
 				OrderType:    dto.OrderTypeDINE_IN,
 				RestaurantID: restaurant1.ID,
@@ -741,8 +785,7 @@ func (s *OrderTestSuite) TestCreateOrderItemValidations() {
 						MenuItemID: menuItem1.ID,
 						Quantity:   1,
 						ModifierOptions: []handler.ModifierOption{
-							{ModifierID: requiredOption1.ID, Quantity: 2},
-							{ModifierID: requiredOption2.ID, Quantity: 2}, // Total: 4, Max: 2
+							{ModifierID: requiredOption1.ID, Quantity: 2}, // max_quantity: 1
 						},
 					},
 				},

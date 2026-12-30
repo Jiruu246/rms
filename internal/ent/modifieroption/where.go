@@ -86,6 +86,11 @@ func PreSelect(v bool) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldEQ(FieldPreSelect, v))
 }
 
+// MaxQuantity applies equality check predicate on the "max_quantity" field. It's identical to MaxQuantityEQ.
+func MaxQuantity(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldEQ(FieldMaxQuantity, v))
+}
+
 // ModifierID applies equality check predicate on the "modifier_id" field. It's identical to ModifierIDEQ.
 func ModifierID(v uuid.UUID) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldEQ(FieldModifierID, v))
@@ -334,6 +339,46 @@ func PreSelectEQ(v bool) predicate.ModifierOption {
 // PreSelectNEQ applies the NEQ predicate on the "pre_select" field.
 func PreSelectNEQ(v bool) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldNEQ(FieldPreSelect, v))
+}
+
+// MaxQuantityEQ applies the EQ predicate on the "max_quantity" field.
+func MaxQuantityEQ(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldEQ(FieldMaxQuantity, v))
+}
+
+// MaxQuantityNEQ applies the NEQ predicate on the "max_quantity" field.
+func MaxQuantityNEQ(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldNEQ(FieldMaxQuantity, v))
+}
+
+// MaxQuantityIn applies the In predicate on the "max_quantity" field.
+func MaxQuantityIn(vs ...int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldIn(FieldMaxQuantity, vs...))
+}
+
+// MaxQuantityNotIn applies the NotIn predicate on the "max_quantity" field.
+func MaxQuantityNotIn(vs ...int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldNotIn(FieldMaxQuantity, vs...))
+}
+
+// MaxQuantityGT applies the GT predicate on the "max_quantity" field.
+func MaxQuantityGT(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldGT(FieldMaxQuantity, v))
+}
+
+// MaxQuantityGTE applies the GTE predicate on the "max_quantity" field.
+func MaxQuantityGTE(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldGTE(FieldMaxQuantity, v))
+}
+
+// MaxQuantityLT applies the LT predicate on the "max_quantity" field.
+func MaxQuantityLT(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldLT(FieldMaxQuantity, v))
+}
+
+// MaxQuantityLTE applies the LTE predicate on the "max_quantity" field.
+func MaxQuantityLTE(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldLTE(FieldMaxQuantity, v))
 }
 
 // ModifierIDEQ applies the EQ predicate on the "modifier_id" field.

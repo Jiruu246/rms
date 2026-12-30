@@ -80,6 +80,10 @@ definitions:
         type: boolean
       image_url:
         type: string
+      max_quantity:
+        default: 1
+        minimum: 1
+        type: integer
       modifier_id:
         type: string
       name:
@@ -97,17 +101,18 @@ definitions:
     type: object
   github_com_Jiruu246_rms_internal_dto.CreateModifierRequest:
     properties:
-      max:
+      max_select:
+        default: 1
+        minimum: 1
+        type: integer
+      min_select:
+        default: 0
         minimum: 0
         type: integer
-      multi_select:
-        type: boolean
       name:
         maxLength: 255
         minLength: 1
         type: string
-      required:
-        type: boolean
       restaurant_id:
         type: string
     required:
@@ -230,10 +235,13 @@ definitions:
     properties:
       id:
         type: string
-      max:
+      max_select:
         type: integer
-      multi_select:
-        type: boolean
+      min_select:
+        description: |-
+          How many different options must and can be chosen. min_select 0 means the
+          modifier is optional. Quantities don't count; each option has its own limit.
+        type: integer
       name:
         type: string
       options:
@@ -242,8 +250,6 @@ definitions:
         items:
           $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOption'
         type: array
-      required:
-        type: boolean
       restaurant_id:
         type: string
     type: object
@@ -255,6 +261,8 @@ definitions:
         type: string
       image_url:
         type: string
+      max_quantity:
+        type: integer
       modifier_id:
         type: string
       name:
@@ -420,6 +428,9 @@ definitions:
         type: boolean
       image_url:
         type: string
+      max_quantity:
+        minimum: 1
+        type: integer
       modifier_id:
         type: string
       name:
@@ -433,17 +444,16 @@ definitions:
     type: object
   github_com_Jiruu246_rms_internal_dto.UpdateModifierRequest:
     properties:
-      max:
+      max_select:
         minimum: 1
         type: integer
-      multi_select:
-        type: boolean
+      min_select:
+        minimum: 0
+        type: integer
       name:
         maxLength: 255
         minLength: 1
         type: string
-      required:
-        type: boolean
     type: object
   github_com_Jiruu246_rms_internal_dto.UpdateOrderRequest:
     properties:

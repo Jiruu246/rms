@@ -121,6 +121,27 @@ func (_u *ModifierOptionUpdate) AddMaxQuantity(v int) *ModifierOptionUpdate {
 	return _u
 }
 
+// SetPosition sets the "position" field.
+func (_u *ModifierOptionUpdate) SetPosition(v int) *ModifierOptionUpdate {
+	_u.mutation.ResetPosition()
+	_u.mutation.SetPosition(v)
+	return _u
+}
+
+// SetNillablePosition sets the "position" field if the given value is not nil.
+func (_u *ModifierOptionUpdate) SetNillablePosition(v *int) *ModifierOptionUpdate {
+	if v != nil {
+		_u.SetPosition(*v)
+	}
+	return _u
+}
+
+// AddPosition adds value to the "position" field.
+func (_u *ModifierOptionUpdate) AddPosition(v int) *ModifierOptionUpdate {
+	_u.mutation.AddPosition(v)
+	return _u
+}
+
 // SetModifierID sets the "modifier_id" field.
 func (_u *ModifierOptionUpdate) SetModifierID(v uuid.UUID) *ModifierOptionUpdate {
 	_u.mutation.SetModifierID(v)
@@ -296,6 +317,12 @@ func (_u *ModifierOptionUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if value, ok := _u.mutation.AddedMaxQuantity(); ok {
 		_spec.AddField(modifieroption.FieldMaxQuantity, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Position(); ok {
+		_spec.SetField(modifieroption.FieldPosition, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPosition(); ok {
+		_spec.AddField(modifieroption.FieldPosition, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(modifieroption.FieldDeletedAt, field.TypeTime, value)
@@ -484,6 +511,27 @@ func (_u *ModifierOptionUpdateOne) SetNillableMaxQuantity(v *int) *ModifierOptio
 // AddMaxQuantity adds value to the "max_quantity" field.
 func (_u *ModifierOptionUpdateOne) AddMaxQuantity(v int) *ModifierOptionUpdateOne {
 	_u.mutation.AddMaxQuantity(v)
+	return _u
+}
+
+// SetPosition sets the "position" field.
+func (_u *ModifierOptionUpdateOne) SetPosition(v int) *ModifierOptionUpdateOne {
+	_u.mutation.ResetPosition()
+	_u.mutation.SetPosition(v)
+	return _u
+}
+
+// SetNillablePosition sets the "position" field if the given value is not nil.
+func (_u *ModifierOptionUpdateOne) SetNillablePosition(v *int) *ModifierOptionUpdateOne {
+	if v != nil {
+		_u.SetPosition(*v)
+	}
+	return _u
+}
+
+// AddPosition adds value to the "position" field.
+func (_u *ModifierOptionUpdateOne) AddPosition(v int) *ModifierOptionUpdateOne {
+	_u.mutation.AddPosition(v)
 	return _u
 }
 
@@ -692,6 +740,12 @@ func (_u *ModifierOptionUpdateOne) sqlSave(ctx context.Context) (_node *Modifier
 	}
 	if value, ok := _u.mutation.AddedMaxQuantity(); ok {
 		_spec.AddField(modifieroption.FieldMaxQuantity, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Position(); ok {
+		_spec.SetField(modifieroption.FieldPosition, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPosition(); ok {
+		_spec.AddField(modifieroption.FieldPosition, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(modifieroption.FieldDeletedAt, field.TypeTime, value)

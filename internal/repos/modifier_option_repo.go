@@ -64,9 +64,9 @@ func (r *modifierOptionRepository) GetByIDsStrict(ctx context.Context, ids ds.Se
 }
 
 // ReplaceByModifier makes options the modifier's full list: it updates the ones
-// with an ID, creates the ones without, and soft-deletes the rest. Options that
-// didn't change are not written. IDs are kept because orders reference them.
-// Call it in a transaction.
+// with an ID, creates the ones without, and soft-deletes the rest. The order of
+// options is saved as their position. Options that didn't change are not written.
+// IDs are kept because orders reference them. Call it in a transaction.
 //
 // It relies on callers knowing every option, so reading a modifier must always
 // return all of them, never a page.
@@ -84,7 +84,7 @@ func (r *modifierOptionRepository) ReplaceByModifier(ctx context.Context, restau
 	}
 
 	var creates []*ent.ModifierOptionCreate
-	for _, option := range options {
+	for position, option := range options {
 		available, maxQuantity := modifieroption.DefaultAvailable, modifieroption.DefaultMaxQuantity
 		if option.Available != nil {
 			available = *option.Available
@@ -100,6 +100,7 @@ func (r *modifierOptionRepository) ReplaceByModifier(ctx context.Context, restau
 				SetAvailable(available).
 				SetPreSelect(option.PreSelect).
 				SetMaxQuantity(maxQuantity).
+				SetPosition(position).
 				SetModifierID(modifierID))
 			continue
 		}
@@ -114,7 +115,8 @@ func (r *modifierOptionRepository) ReplaceByModifier(ctx context.Context, restau
 			current.Price == option.Price &&
 			current.Available == available &&
 			current.PreSelect == option.PreSelect &&
-			current.MaxQuantity == maxQuantity {
+			current.MaxQuantity == maxQuantity &&
+			current.Position == position {
 			continue
 		}
 		err := client.UpdateOne(current).
@@ -123,6 +125,7 @@ func (r *modifierOptionRepository) ReplaceByModifier(ctx context.Context, restau
 			SetAvailable(available).
 			SetPreSelect(option.PreSelect).
 			SetMaxQuantity(maxQuantity).
+			SetPosition(position).
 			Exec(ctx)
 		if err != nil {
 			return fmt.Errorf("failed to update modifier option: %w", err)

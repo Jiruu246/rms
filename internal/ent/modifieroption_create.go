@@ -99,6 +99,20 @@ func (_c *ModifierOptionCreate) SetNillableMaxQuantity(v *int) *ModifierOptionCr
 	return _c
 }
 
+// SetPosition sets the "position" field.
+func (_c *ModifierOptionCreate) SetPosition(v int) *ModifierOptionCreate {
+	_c.mutation.SetPosition(v)
+	return _c
+}
+
+// SetNillablePosition sets the "position" field if the given value is not nil.
+func (_c *ModifierOptionCreate) SetNillablePosition(v *int) *ModifierOptionCreate {
+	if v != nil {
+		_c.SetPosition(*v)
+	}
+	return _c
+}
+
 // SetModifierID sets the "modifier_id" field.
 func (_c *ModifierOptionCreate) SetModifierID(v uuid.UUID) *ModifierOptionCreate {
 	_c.mutation.SetModifierID(v)
@@ -208,6 +222,10 @@ func (_c *ModifierOptionCreate) defaults() {
 		v := modifieroption.DefaultMaxQuantity
 		_c.mutation.SetMaxQuantity(v)
 	}
+	if _, ok := _c.mutation.Position(); !ok {
+		v := modifieroption.DefaultPosition
+		_c.mutation.SetPosition(v)
+	}
 	if _, ok := _c.mutation.ID(); !ok {
 		v := modifieroption.DefaultID()
 		_c.mutation.SetID(v)
@@ -243,6 +261,9 @@ func (_c *ModifierOptionCreate) check() error {
 		if err := modifieroption.MaxQuantityValidator(v); err != nil {
 			return &ValidationError{Name: "max_quantity", err: fmt.Errorf(`ent: validator failed for field "ModifierOption.max_quantity": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.Position(); !ok {
+		return &ValidationError{Name: "position", err: errors.New(`ent: missing required field "ModifierOption.position"`)}
 	}
 	if _, ok := _c.mutation.ModifierID(); !ok {
 		return &ValidationError{Name: "modifier_id", err: errors.New(`ent: missing required field "ModifierOption.modifier_id"`)}
@@ -308,6 +329,10 @@ func (_c *ModifierOptionCreate) createSpec() (*ModifierOption, *sqlgraph.CreateS
 	if value, ok := _c.mutation.MaxQuantity(); ok {
 		_spec.SetField(modifieroption.FieldMaxQuantity, field.TypeInt, value)
 		_node.MaxQuantity = value
+	}
+	if value, ok := _c.mutation.Position(); ok {
+		_spec.SetField(modifieroption.FieldPosition, field.TypeInt, value)
+		_node.Position = value
 	}
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(modifieroption.FieldDeletedAt, field.TypeTime, value)

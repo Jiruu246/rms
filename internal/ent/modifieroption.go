@@ -31,6 +31,8 @@ type ModifierOption struct {
 	PreSelect bool `json:"pre_select,omitempty"`
 	// How many of this option can be ordered per item, e.g. 2 for up to two extra eggs
 	MaxQuantity int `json:"max_quantity,omitempty"`
+	// Place in the modifier's list of options, starting at 0
+	Position int `json:"position,omitempty"`
 	// ID of the modifier this option belongs to
 	ModifierID uuid.UUID `json:"modifier_id,omitempty"`
 	// When the modifier option was deleted; null while it is in use
@@ -81,7 +83,7 @@ func (*ModifierOption) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case modifieroption.FieldPrice:
 			values[i] = new(sql.NullFloat64)
-		case modifieroption.FieldMaxQuantity:
+		case modifieroption.FieldMaxQuantity, modifieroption.FieldPosition:
 			values[i] = new(sql.NullInt64)
 		case modifieroption.FieldName:
 			values[i] = new(sql.NullString)
@@ -145,6 +147,12 @@ func (_m *ModifierOption) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field max_quantity", values[i])
 			} else if value.Valid {
 				_m.MaxQuantity = int(value.Int64)
+			}
+		case modifieroption.FieldPosition:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field position", values[i])
+			} else if value.Valid {
+				_m.Position = int(value.Int64)
 			}
 		case modifieroption.FieldModifierID:
 			if value, ok := values[i].(*uuid.UUID); !ok {
@@ -222,6 +230,9 @@ func (_m *ModifierOption) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("max_quantity=")
 	builder.WriteString(fmt.Sprintf("%v", _m.MaxQuantity))
+	builder.WriteString(", ")
+	builder.WriteString("position=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Position))
 	builder.WriteString(", ")
 	builder.WriteString("modifier_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ModifierID))

@@ -211,6 +211,7 @@ var (
 		{Name: "available", Type: field.TypeBool, Default: true},
 		{Name: "pre_select", Type: field.TypeBool, Default: false},
 		{Name: "max_quantity", Type: field.TypeInt, Default: 1},
+		{Name: "position", Type: field.TypeInt, Default: 0},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "modifier_id", Type: field.TypeUUID},
 	}
@@ -222,7 +223,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "modifier_options_modifiers_modifier_options",
-				Columns:    []*schema.Column{ModifierOptionsColumns[8]},
+				Columns:    []*schema.Column{ModifierOptionsColumns[9]},
 				RefColumns: []*schema.Column{ModifiersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -231,7 +232,7 @@ var (
 			{
 				Name:    "modifieroption_modifier_id",
 				Unique:  false,
-				Columns: []*schema.Column{ModifierOptionsColumns[8]},
+				Columns: []*schema.Column{ModifierOptionsColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "deleted_at IS NULL",
 				},

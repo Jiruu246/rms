@@ -153,6 +153,29 @@ func (s *ModifierOptionTestSuite) TestUpdateModifierOptions() {
 		}
 	})
 
+	s.Run("KeepsTheOrderOfTheList", func() {
+		modifier := s.setupModifier(restaurant)
+		names := func(options []dto.ModifierOption) []string {
+			result := []string{}
+			for _, option := range options {
+				result = append(result, option.Name)
+			}
+			return result
+		}
+
+		code, updated := patch(modifier, `{"options": [{"name": "Small"}, {"name": "Medium"}, {"name": "Large"}]}`)
+		s.Require().Equal(http.StatusOK, code)
+		s.Equal([]string{"Small", "Medium", "Large"}, names(updated.Options))
+
+		small, medium, large := updated.Options[0], updated.Options[1], updated.Options[2]
+		code, updated = patch(modifier, fmt.Sprintf(
+			`{"options": [{"id": %q, "name": "Large"}, {"id": %q, "name": "Small"}, {"name": "Kids"}, {"id": %q, "name": "Medium"}]}`,
+			large.ID, small.ID, medium.ID))
+		s.Require().Equal(http.StatusOK, code)
+		s.Equal([]string{"Large", "Small", "Kids", "Medium"}, names(updated.Options))
+		s.Equal(updated.Options, s.getOptions(restaurant.OwnerID, modifier.ID))
+	})
+
 	s.Run("EmptyListDeletesAll", func() {
 		modifier := s.setupModifier(restaurant)
 		s.setupOption(modifier)

@@ -86,6 +86,11 @@ func MaxQuantity(v int) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldEQ(FieldMaxQuantity, v))
 }
 
+// Position applies equality check predicate on the "position" field. It's identical to PositionEQ.
+func Position(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldEQ(FieldPosition, v))
+}
+
 // ModifierID applies equality check predicate on the "modifier_id" field. It's identical to ModifierIDEQ.
 func ModifierID(v uuid.UUID) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldEQ(FieldModifierID, v))
@@ -299,6 +304,46 @@ func MaxQuantityLT(v int) predicate.ModifierOption {
 // MaxQuantityLTE applies the LTE predicate on the "max_quantity" field.
 func MaxQuantityLTE(v int) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldLTE(FieldMaxQuantity, v))
+}
+
+// PositionEQ applies the EQ predicate on the "position" field.
+func PositionEQ(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldEQ(FieldPosition, v))
+}
+
+// PositionNEQ applies the NEQ predicate on the "position" field.
+func PositionNEQ(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldNEQ(FieldPosition, v))
+}
+
+// PositionIn applies the In predicate on the "position" field.
+func PositionIn(vs ...int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldIn(FieldPosition, vs...))
+}
+
+// PositionNotIn applies the NotIn predicate on the "position" field.
+func PositionNotIn(vs ...int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldNotIn(FieldPosition, vs...))
+}
+
+// PositionGT applies the GT predicate on the "position" field.
+func PositionGT(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldGT(FieldPosition, v))
+}
+
+// PositionGTE applies the GTE predicate on the "position" field.
+func PositionGTE(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldGTE(FieldPosition, v))
+}
+
+// PositionLT applies the LT predicate on the "position" field.
+func PositionLT(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldLT(FieldPosition, v))
+}
+
+// PositionLTE applies the LTE predicate on the "position" field.
+func PositionLTE(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldLTE(FieldPosition, v))
 }
 
 // ModifierIDEQ applies the EQ predicate on the "modifier_id" field.

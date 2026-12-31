@@ -2229,6 +2229,7 @@ const docTemplate = `{
                     "minLength": 1
                 },
                 "options": {
+                    "description": "saved in this order",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOptionInput"
@@ -2722,7 +2723,7 @@ const docTemplate = `{
                     "minLength": 1
                 },
                 "options": {
-                    "description": "The full list: options missing from it are deleted. Leave it out to keep\nthe options as they are.",
+                    "description": "saved in this order",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOptionInput"

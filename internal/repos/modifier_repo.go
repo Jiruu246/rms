@@ -24,7 +24,7 @@ func WithModifierOptions() ModifierQueryOptions {
 	return func(query *ent.ModifierQuery) {
 		query.WithModifierOptions(func(oq *ent.ModifierOptionQuery) {
 			oq.Where(modifieroption.DeletedAtIsNil()).
-				Order(ent.Asc(modifieroption.FieldName, modifieroption.FieldID))
+				Order(ent.Asc(modifieroption.FieldPosition, modifieroption.FieldName, modifieroption.FieldID))
 		})
 	}
 }

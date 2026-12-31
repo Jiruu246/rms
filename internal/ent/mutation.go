@@ -4522,6 +4522,8 @@ type ModifierOptionMutation struct {
 	pre_select                         *bool
 	max_quantity                       *int
 	addmax_quantity                    *int
+	position                           *int
+	addposition                        *int
 	deleted_at                         *time.Time
 	clearedFields                      map[string]struct{}
 	modifier                           *uuid.UUID
@@ -4894,6 +4896,62 @@ func (m *ModifierOptionMutation) ResetMaxQuantity() {
 	m.addmax_quantity = nil
 }
 
+// SetPosition sets the "position" field.
+func (m *ModifierOptionMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *ModifierOptionMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the ModifierOption entity.
+// If the ModifierOption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModifierOptionMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *ModifierOptionMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *ModifierOptionMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *ModifierOptionMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
 // SetModifierID sets the "modifier_id" field.
 func (m *ModifierOptionMutation) SetModifierID(u uuid.UUID) {
 	m.modifier = &u
@@ -5094,7 +5152,7 @@ func (m *ModifierOptionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ModifierOptionMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.update_time != nil {
 		fields = append(fields, modifieroption.FieldUpdateTime)
 	}
@@ -5112,6 +5170,9 @@ func (m *ModifierOptionMutation) Fields() []string {
 	}
 	if m.max_quantity != nil {
 		fields = append(fields, modifieroption.FieldMaxQuantity)
+	}
+	if m.position != nil {
+		fields = append(fields, modifieroption.FieldPosition)
 	}
 	if m.modifier != nil {
 		fields = append(fields, modifieroption.FieldModifierID)
@@ -5139,6 +5200,8 @@ func (m *ModifierOptionMutation) Field(name string) (ent.Value, bool) {
 		return m.PreSelect()
 	case modifieroption.FieldMaxQuantity:
 		return m.MaxQuantity()
+	case modifieroption.FieldPosition:
+		return m.Position()
 	case modifieroption.FieldModifierID:
 		return m.ModifierID()
 	case modifieroption.FieldDeletedAt:
@@ -5164,6 +5227,8 @@ func (m *ModifierOptionMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldPreSelect(ctx)
 	case modifieroption.FieldMaxQuantity:
 		return m.OldMaxQuantity(ctx)
+	case modifieroption.FieldPosition:
+		return m.OldPosition(ctx)
 	case modifieroption.FieldModifierID:
 		return m.OldModifierID(ctx)
 	case modifieroption.FieldDeletedAt:
@@ -5219,6 +5284,13 @@ func (m *ModifierOptionMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetMaxQuantity(v)
 		return nil
+	case modifieroption.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
 	case modifieroption.FieldModifierID:
 		v, ok := value.(uuid.UUID)
 		if !ok {
@@ -5247,6 +5319,9 @@ func (m *ModifierOptionMutation) AddedFields() []string {
 	if m.addmax_quantity != nil {
 		fields = append(fields, modifieroption.FieldMaxQuantity)
 	}
+	if m.addposition != nil {
+		fields = append(fields, modifieroption.FieldPosition)
+	}
 	return fields
 }
 
@@ -5259,6 +5334,8 @@ func (m *ModifierOptionMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedPrice()
 	case modifieroption.FieldMaxQuantity:
 		return m.AddedMaxQuantity()
+	case modifieroption.FieldPosition:
+		return m.AddedPosition()
 	}
 	return nil, false
 }
@@ -5281,6 +5358,13 @@ func (m *ModifierOptionMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddMaxQuantity(v)
+		return nil
+	case modifieroption.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
 		return nil
 	}
 	return fmt.Errorf("unknown ModifierOption numeric field %s", name)
@@ -5335,6 +5419,9 @@ func (m *ModifierOptionMutation) ResetField(name string) error {
 		return nil
 	case modifieroption.FieldMaxQuantity:
 		m.ResetMaxQuantity()
+		return nil
+	case modifieroption.FieldPosition:
+		m.ResetPosition()
 		return nil
 	case modifieroption.FieldModifierID:
 		m.ResetModifierID()

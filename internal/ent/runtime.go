@@ -344,6 +344,10 @@ func init() {
 	modifieroption.DefaultMaxQuantity = modifieroptionDescMaxQuantity.Default.(int)
 	// modifieroption.MaxQuantityValidator is a validator for the "max_quantity" field. It is called by the builders before save.
 	modifieroption.MaxQuantityValidator = modifieroptionDescMaxQuantity.Validators[0].(func(int) error)
+	// modifieroptionDescPosition is the schema descriptor for position field.
+	modifieroptionDescPosition := modifieroptionFields[6].Descriptor()
+	// modifieroption.DefaultPosition holds the default value on creation for the position field.
+	modifieroption.DefaultPosition = modifieroptionDescPosition.Default.(int)
 	// modifieroptionDescID is the schema descriptor for id field.
 	modifieroptionDescID := modifieroptionFields[0].Descriptor()
 	// modifieroption.DefaultID holds the default value on creation for the id field.

@@ -70,6 +70,7 @@ Table modifier_options {
   available boolean [not null, default: true]
   pre_select boolean [not null, default: false]
   max_quantity bigint [not null, default: 1, note: 'e.g. 2 = up to two extra eggs per item. Check: >= 1']
+  position bigint [not null, default: 0, note: 'Place in the list, starting at 0']
   deleted_at timestamptz [note: 'Soft delete: null while in use']
   update_time timestamptz [not null]
 

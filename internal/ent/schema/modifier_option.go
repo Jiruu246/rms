@@ -43,6 +43,9 @@ func (ModifierOption) Fields() []ent.Field {
 			Default(1).
 			Min(1).
 			Comment("How many of this option can be ordered per item, e.g. 2 for up to two extra eggs"),
+		field.Int("position").
+			Default(0).
+			Comment("Place in the modifier's list of options, starting at 0"),
 		field.UUID("modifier_id", uuid.UUID{}).
 			Comment("ID of the modifier this option belongs to"),
 		field.Time("deleted_at").

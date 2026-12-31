@@ -88,6 +88,7 @@ definitions:
         minLength: 1
         type: string
       options:
+        description: saved in this order
         items:
           $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOptionInput'
         type: array
@@ -426,9 +427,7 @@ definitions:
         minLength: 1
         type: string
       options:
-        description: |-
-          The full list: options missing from it are deleted. Leave it out to keep
-          the options as they are.
+        description: saved in this order
         items:
           $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOptionInput'
         type: array

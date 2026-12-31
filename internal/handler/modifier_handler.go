@@ -22,7 +22,7 @@ func NewModifierHandler(service services.ModifierService) *ModifierHandler {
 
 // CreateModifier handles POST /api/modifiers
 //
-//	@Summary		Create a modifier
+//	@Summary		Create a modifier with its options
 //	@Tags			modifiers
 //	@Accept			json
 //	@Produce		json
@@ -108,7 +108,8 @@ func (h *ModifierHandler) GetAllModifiers(c *gin.Context) {
 
 // UpdateModifier handles PATCH /api/modifiers/{id}
 //
-//	@Summary		Update a modifier
+//	@Summary		Update a modifier and its options
+//	@Description	`options` is the full list: ones without an `id` are created and ones missing from it are deleted. Leave it out to keep them as they are.
 //	@Tags			modifiers
 //	@Accept			json
 //	@Produce		json

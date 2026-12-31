@@ -16,9 +16,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// errSelectRange explains a failed check constraint. Requests already validate
-// each limit on its own, so only their order can still be wrong. The database
-// decides, because an update may change one limit and keep the other.
 var errSelectRange = apperr.Invalid("min_select cannot be greater than max_select")
 
 type ModifierQueryOptions func(*ent.ModifierQuery)
@@ -32,13 +29,11 @@ func WithModifierOptions() ModifierQueryOptions {
 	}
 }
 
-// ModifierRepository soft-deletes modifiers, because past orders reference their
-// options. Every method treats a deleted modifier as if it didn't exist.
 type ModifierRepository interface {
-	Create(ctx context.Context, req *dto.CreateModifierRequest) (*dto.Modifier, error)
+	Create(ctx context.Context, req *dto.CreateModifierRequest) (uuid.UUID, error)
 	List(ctx context.Context, restaurantID uuid.UUID) ([]*dto.Modifier, error)
 	GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.Modifier, error)
-	Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierRequest) (*dto.Modifier, error)
+	Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierRequest) error
 	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error
 	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
 }
@@ -53,8 +48,8 @@ func NewEntModifierRepository(client *ent.Client) ModifierRepository {
 	}
 }
 
-func (r *modifierRepository) Create(ctx context.Context, req *dto.CreateModifierRequest) (*dto.Modifier, error) {
-	create, err := r.client.Modifier.Create().
+func (r *modifierRepository) Create(ctx context.Context, req *dto.CreateModifierRequest) (uuid.UUID, error) {
+	created, err := clientFromContext(ctx, r.client).Modifier.Create().
 		SetName(req.Name).
 		SetMinSelect(req.MinSelect).
 		SetNillableMaxSelect(req.MaxSelect).
@@ -62,15 +57,15 @@ func (r *modifierRepository) Create(ctx context.Context, req *dto.CreateModifier
 		Save(ctx)
 	if err != nil {
 		if sqlgraph.IsCheckConstraintError(err) {
-			return nil, errSelectRange
+			return uuid.Nil, errSelectRange
 		}
-		return nil, fmt.Errorf("failed to create modifier: %w", err)
+		return uuid.Nil, fmt.Errorf("failed to create modifier: %w", err)
 	}
-	return mapToModifier(create), nil
+	return created.ID, nil
 }
 
 func (r *modifierRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.Modifier, error) {
-	query := r.client.Modifier.Query().
+	query := clientFromContext(ctx, r.client).Modifier.Query().
 		Where(modifier.IDEQ(id), modifier.RestaurantIDEQ(restaurantID), modifier.DeletedAtIsNil())
 	WithModifierOptions()(query)
 
@@ -84,8 +79,8 @@ func (r *modifierRepository) GetByID(ctx context.Context, restaurantID uuid.UUID
 	return mapToModifier(m), nil
 }
 
-func (r *modifierRepository) Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierRequest) (*dto.Modifier, error) {
-	update := r.client.Modifier.UpdateOneID(id).
+func (r *modifierRepository) Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierRequest) error {
+	update := clientFromContext(ctx, r.client).Modifier.UpdateOneID(id).
 		Where(modifier.RestaurantIDEQ(restaurantID), modifier.DeletedAtIsNil())
 	if req.Name != nil {
 		update.SetName(*req.Name)
@@ -98,18 +93,16 @@ func (r *modifierRepository) Update(ctx context.Context, restaurantID uuid.UUID,
 	}
 	if err := update.Exec(ctx); err != nil {
 		if ent.IsNotFound(err) {
-			return nil, apperr.NotFound("modifier %s", id)
+			return apperr.NotFound("modifier %s", id)
 		}
 		if sqlgraph.IsCheckConstraintError(err) {
-			return nil, errSelectRange
+			return errSelectRange
 		}
-		return nil, fmt.Errorf("failed to update modifier: %w", err)
+		return fmt.Errorf("failed to update modifier: %w", err)
 	}
-	return r.GetByID(ctx, restaurantID, id)
+	return nil
 }
 
-// Delete soft-deletes the modifier and takes it off every menu item. Its options
-// are deleted separately, by ModifierOptionRepository.DeleteByModifier.
 func (r *modifierRepository) Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error {
 	err := clientFromContext(ctx, r.client).Modifier.
 		UpdateOneID(id).

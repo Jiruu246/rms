@@ -182,10 +182,6 @@ func (s *Server) routes() {
 			modifiers.GET(":id", modifierHandler.GetModifier)
 			modifiers.PATCH(":id", modifierHandler.UpdateModifier)
 			modifiers.DELETE(":id", modifierHandler.DeleteModifier)
-
-			modifiers.POST("/:id/options", modifierHandler.CreateModifierOption)
-			modifiers.PATCH("/:id/options/:option_id", modifierHandler.UpdateModifierOption)
-			modifiers.DELETE("/:id/options/:option_id", modifierHandler.DeleteModifierOption)
 		}
 
 		orders := api.Group("/orders")

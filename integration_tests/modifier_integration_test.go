@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/dto"
@@ -117,10 +118,9 @@ func (s *ModifierTestSuite) TestGetModifier() {
 		s.Require().NoError(err)
 		deleted, err := CreateModifierOptionForModifier(s.client, s.T().Context(), withOptions)
 		s.Require().NoError(err)
-		w := s.request(restaurant.OwnerID, http.MethodDelete, modifierOptionURL(withOptions.ID, deleted.ID), nil)
-		s.Require().Equal(http.StatusNoContent, w.Code)
+		s.Require().NoError(deleted.Update().SetDeletedAt(time.Now()).Exec(s.T().Context()))
 
-		w = s.request(restaurant.OwnerID, http.MethodGet, modifierURL(withOptions.ID), nil)
+		w := s.request(restaurant.OwnerID, http.MethodGet, modifierURL(withOptions.ID), nil)
 		s.Require().Equal(http.StatusOK, w.Code)
 		got := decodeData[dto.Modifier](s, w)
 		s.Require().Len(got.Options, 1)
@@ -215,7 +215,7 @@ func (s *ModifierTestSuite) TestUpdateModifier() {
 // repo can show what happens when it is gone or out of scope.
 func (s *ModifierTestSuite) TestUpdateModifier_RepoNotFound() {
 	repo := repos.NewEntModifierRepository(s.client)
-	_, err := repo.Update(s.T().Context(), s.setupRestaurant().ID, uuid.New(), &dto.UpdateModifierRequest{Name: ptr("Updated")})
+	err := repo.Update(s.T().Context(), s.setupRestaurant().ID, uuid.New(), &dto.UpdateModifierRequest{Name: ptr("Updated")})
 	s.ErrorIs(err, apperr.ErrNotFound)
 }
 
@@ -300,11 +300,6 @@ func (s *ModifierTestSuite) TestDeleteModifier_WithOrderedOption() {
 		w := s.request(restaurant.OwnerID, http.MethodGet, "/api/orders/"+placed.ID.String(), nil)
 		s.Require().Equal(http.StatusOK, w.Code)
 		s.Equal(placed.OrderItems, decodeData[dto.Order](s, w).OrderItems)
-	})
-
-	s.Run("CannotAddOptions_NotFound", func() {
-		w := s.request(restaurant.OwnerID, http.MethodPost, modifierOptionsURL(modifier.ID), `{"name": "Late"}`)
-		s.Equal(http.StatusNotFound, w.Code)
 	})
 }
 

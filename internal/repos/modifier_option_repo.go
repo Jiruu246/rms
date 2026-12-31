@@ -15,14 +15,9 @@ import (
 	"github.com/google/uuid"
 )
 
-// ModifierOptionRepository soft-deletes options, because past orders reference
-// them. Every method treats a deleted option, or an option of a deleted
-// modifier, as if it didn't exist.
 type ModifierOptionRepository interface {
-	Create(ctx context.Context, modifierID uuid.UUID, req *dto.CreateModifierOptionRequest) (*dto.ModifierOption, error)
 	GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID]) (map[uuid.UUID]*dto.ModifierOption, error)
-	Update(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierOptionRequest) (*dto.ModifierOption, error)
-	Delete(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID, id uuid.UUID) error
+	ReplaceByModifier(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID, options []dto.ModifierOptionInput) error
 	DeleteByModifier(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID) error
 }
 
@@ -43,21 +38,6 @@ func liveOptionOf(restaurantID uuid.UUID, modifierID uuid.UUID) predicate.Modifi
 		modifieroption.DeletedAtIsNil(),
 		modifieroption.HasModifierWith(modifier.RestaurantIDEQ(restaurantID), modifier.DeletedAtIsNil()),
 	)
-}
-
-func (r *modifierOptionRepository) Create(ctx context.Context, modifierID uuid.UUID, req *dto.CreateModifierOptionRequest) (*dto.ModifierOption, error) {
-	create := r.client.ModifierOption.Create().
-		SetName(req.Name).
-		SetPrice(req.Price).
-		SetNillableAvailable(req.Available).
-		SetPreSelect(req.PreSelect).
-		SetNillableMaxQuantity(req.MaxQuantity).
-		SetModifierID(modifierID)
-	m, err := create.Save(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create modifier option: %w", err)
-	}
-	return mapToModifierOptionResponse(m), nil
 }
 
 func (r *modifierOptionRepository) GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID]) (map[uuid.UUID]*dto.ModifierOption, error) {
@@ -81,51 +61,74 @@ func (r *modifierOptionRepository) GetByIDsStrict(ctx context.Context, ids ds.Se
 	return responses, nil
 }
 
-func (r *modifierOptionRepository) Update(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID, id uuid.UUID, req *dto.UpdateModifierOptionRequest) (*dto.ModifierOption, error) {
-	update := r.client.ModifierOption.UpdateOneID(id).
-		Where(liveOptionOf(restaurantID, modifierID))
-	if req.Name != nil {
-		update.SetName(*req.Name)
-	}
-	if req.Price != nil {
-		update.SetPrice(*req.Price)
-	}
-	if req.Available != nil {
-		update.SetAvailable(*req.Available)
-	}
-	if req.PreSelect != nil {
-		update.SetPreSelect(*req.PreSelect)
-	}
-	if req.MaxQuantity != nil {
-		update.SetMaxQuantity(*req.MaxQuantity)
-	}
-	m, err := update.Save(ctx)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, apperr.NotFound("modifier option %s", id)
-		}
-		return nil, fmt.Errorf("failed to update modifier option: %w", err)
-	}
-	return mapToModifierOptionResponse(m), nil
-}
+// ReplaceByModifier makes options the modifier's full list: it updates the ones
+// with an ID, creates the ones without, and soft-deletes the rest. IDs are kept
+// because orders reference them. Call it in a transaction.
+//
+// It relies on callers knowing every option, so reading a modifier must always
+// return all of them, never a page.
+func (r *modifierOptionRepository) ReplaceByModifier(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID, options []dto.ModifierOptionInput) error {
+	client := clientFromContext(ctx, r.client).ModifierOption
 
-func (r *modifierOptionRepository) Delete(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID, id uuid.UUID) error {
-	err := r.client.ModifierOption.
-		UpdateOneID(id).
-		Where(liveOptionOf(restaurantID, modifierID)).
+	keep := ds.NewSet[uuid.UUID]()
+	for _, option := range options {
+		if option.ID == nil {
+			continue
+		}
+		if keep.Contains(*option.ID) {
+			return apperr.Invalid("modifier option %s is listed twice", *option.ID)
+		}
+		keep.Add(*option.ID)
+	}
+	err := client.Update().
+		Where(liveOptionOf(restaurantID, modifierID), modifieroption.IDNotIn(keep.Items()...)).
 		SetDeletedAt(time.Now()).
 		Exec(ctx)
 	if err != nil {
-		if ent.IsNotFound(err) {
-			return apperr.NotFound("modifier option %s", id)
+		return fmt.Errorf("failed to delete modifier options: %w", err)
+	}
+
+	var creates []*ent.ModifierOptionCreate
+	for _, option := range options {
+		available, maxQuantity := modifieroption.DefaultAvailable, modifieroption.DefaultMaxQuantity
+		if option.Available != nil {
+			available = *option.Available
 		}
-		return fmt.Errorf("failed to delete modifier option: %w", err)
+		if option.MaxQuantity != nil {
+			maxQuantity = *option.MaxQuantity
+		}
+
+		if option.ID == nil {
+			creates = append(creates, client.Create().
+				SetName(option.Name).
+				SetPrice(option.Price).
+				SetAvailable(available).
+				SetPreSelect(option.PreSelect).
+				SetMaxQuantity(maxQuantity).
+				SetModifierID(modifierID))
+			continue
+		}
+		err := client.UpdateOneID(*option.ID).
+			Where(liveOptionOf(restaurantID, modifierID)).
+			SetName(option.Name).
+			SetPrice(option.Price).
+			SetAvailable(available).
+			SetPreSelect(option.PreSelect).
+			SetMaxQuantity(maxQuantity).
+			Exec(ctx)
+		if err != nil {
+			if ent.IsNotFound(err) {
+				return apperr.Invalid("modifier has no option %s", *option.ID)
+			}
+			return fmt.Errorf("failed to update modifier option: %w", err)
+		}
+	}
+	if err := client.CreateBulk(creates...).Exec(ctx); err != nil {
+		return fmt.Errorf("failed to create modifier options: %w", err)
 	}
 	return nil
 }
 
-// DeleteByModifier soft-deletes all of a modifier's options. Call it before
-// deleting the modifier itself, which hides its options from this repo.
 func (r *modifierOptionRepository) DeleteByModifier(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID) error {
 	err := clientFromContext(ctx, r.client).ModifierOption.
 		Update().

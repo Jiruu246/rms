@@ -15,9 +15,6 @@ type ModifierService interface {
 	GetByID(ctx context.Context, actor authz.Actor, id uuid.UUID) (*dto.Modifier, error)
 	Update(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.UpdateModifierRequest) (*dto.Modifier, error)
 	Delete(ctx context.Context, actor authz.Actor, id uuid.UUID) error
-	CreateOption(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.CreateModifierOptionRequest) (*dto.ModifierOption, error)
-	UpdateOption(ctx context.Context, actor authz.Actor, id uuid.UUID, optionID uuid.UUID, req *dto.UpdateModifierOptionRequest) (*dto.ModifierOption, error)
-	DeleteOption(ctx context.Context, actor authz.Actor, id uuid.UUID, optionID uuid.UUID) error
 }
 
 type modifierService struct {
@@ -41,7 +38,16 @@ func (s *modifierService) Create(ctx context.Context, actor authz.Actor, req *dt
 		return nil, err
 	}
 
-	return s.repo.Create(ctx, req)
+	return repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*dto.Modifier, error) {
+		modifierId, err := s.repo.Create(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.optionRepo.ReplaceByModifier(ctx, req.RestaurantID, modifierId, req.Options); err != nil {
+			return nil, err
+		}
+		return s.repo.GetByID(ctx, req.RestaurantID, modifierId)
+	})
 }
 
 func (s *modifierService) List(ctx context.Context, actor authz.Actor, restaurantID uuid.UUID) ([]*dto.Modifier, error) {
@@ -67,7 +73,18 @@ func (s *modifierService) Update(ctx context.Context, actor authz.Actor, id uuid
 		return nil, err
 	}
 
-	return s.repo.Update(ctx, resource.RestaurantID, id, req)
+	return repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*dto.Modifier, error) {
+		// First, because it locks the modifier: two saves can't mix their options.
+		if err := s.repo.Update(ctx, resource.RestaurantID, id, req); err != nil {
+			return nil, err
+		}
+		if req.Options != nil {
+			if err := s.optionRepo.ReplaceByModifier(ctx, resource.RestaurantID, id, req.Options); err != nil {
+				return nil, err
+			}
+		}
+		return s.repo.GetByID(ctx, resource.RestaurantID, id)
+	})
 }
 
 func (s *modifierService) Delete(ctx context.Context, actor authz.Actor, id uuid.UUID) error {
@@ -82,32 +99,6 @@ func (s *modifierService) Delete(ctx context.Context, actor authz.Actor, id uuid
 		}
 		return s.repo.Delete(ctx, resource.RestaurantID, id)
 	})
-}
-
-func (s *modifierService) CreateOption(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.CreateModifierOptionRequest) (*dto.ModifierOption, error) {
-	if _, err := s.authorize(ctx, actor, id); err != nil {
-		return nil, err
-	}
-
-	return s.optionRepo.Create(ctx, id, req)
-}
-
-func (s *modifierService) UpdateOption(ctx context.Context, actor authz.Actor, id uuid.UUID, optionID uuid.UUID, req *dto.UpdateModifierOptionRequest) (*dto.ModifierOption, error) {
-	resource, err := s.authorize(ctx, actor, id)
-	if err != nil {
-		return nil, err
-	}
-
-	return s.optionRepo.Update(ctx, resource.RestaurantID, id, optionID, req)
-}
-
-func (s *modifierService) DeleteOption(ctx context.Context, actor authz.Actor, id uuid.UUID, optionID uuid.UUID) error {
-	resource, err := s.authorize(ctx, actor, id)
-	if err != nil {
-		return err
-	}
-
-	return s.optionRepo.Delete(ctx, resource.RestaurantID, id, optionID)
 }
 
 func (s *modifierService) authorize(ctx context.Context, actor authz.Actor, id uuid.UUID) (authz.Resource, error) {

@@ -43,8 +43,8 @@ when a role needs to do only some of them.
    - **The entity has a `restaurant_id`** (category, menu item, modifier,
      order): one hop, see `CategoryRepository.GetAuthorizationResource`.
    - **The entity is nested under one that does** (e.g. `ModifierOption` under
-     `Modifier`): it needs no method of its own. Its routes carry the parent's
-     ID, so authorize the parent, see `modifierService.UpdateOption`. Don't
+     `Modifier`): it needs no method of its own. It is only written through
+     its parent, so authorize the parent, see `modifierService.Update`. Don't
      copy `restaurant_id` onto the child: the two could disagree.
 
    Ent compiles the chained `Query...()` calls to one SQL

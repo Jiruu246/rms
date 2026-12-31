@@ -44,44 +44,30 @@ func (_c *ModifierCreate) SetName(v string) *ModifierCreate {
 	return _c
 }
 
-// SetRequired sets the "required" field.
-func (_c *ModifierCreate) SetRequired(v bool) *ModifierCreate {
-	_c.mutation.SetRequired(v)
+// SetMinSelect sets the "min_select" field.
+func (_c *ModifierCreate) SetMinSelect(v int) *ModifierCreate {
+	_c.mutation.SetMinSelect(v)
 	return _c
 }
 
-// SetNillableRequired sets the "required" field if the given value is not nil.
-func (_c *ModifierCreate) SetNillableRequired(v *bool) *ModifierCreate {
+// SetNillableMinSelect sets the "min_select" field if the given value is not nil.
+func (_c *ModifierCreate) SetNillableMinSelect(v *int) *ModifierCreate {
 	if v != nil {
-		_c.SetRequired(*v)
+		_c.SetMinSelect(*v)
 	}
 	return _c
 }
 
-// SetMultiSelect sets the "multi_select" field.
-func (_c *ModifierCreate) SetMultiSelect(v bool) *ModifierCreate {
-	_c.mutation.SetMultiSelect(v)
+// SetMaxSelect sets the "max_select" field.
+func (_c *ModifierCreate) SetMaxSelect(v int) *ModifierCreate {
+	_c.mutation.SetMaxSelect(v)
 	return _c
 }
 
-// SetNillableMultiSelect sets the "multi_select" field if the given value is not nil.
-func (_c *ModifierCreate) SetNillableMultiSelect(v *bool) *ModifierCreate {
+// SetNillableMaxSelect sets the "max_select" field if the given value is not nil.
+func (_c *ModifierCreate) SetNillableMaxSelect(v *int) *ModifierCreate {
 	if v != nil {
-		_c.SetMultiSelect(*v)
-	}
-	return _c
-}
-
-// SetMax sets the "max" field.
-func (_c *ModifierCreate) SetMax(v int) *ModifierCreate {
-	_c.mutation.SetMax(v)
-	return _c
-}
-
-// SetNillableMax sets the "max" field if the given value is not nil.
-func (_c *ModifierCreate) SetNillableMax(v *int) *ModifierCreate {
-	if v != nil {
-		_c.SetMax(*v)
+		_c.SetMaxSelect(*v)
 	}
 	return _c
 }
@@ -89,6 +75,20 @@ func (_c *ModifierCreate) SetNillableMax(v *int) *ModifierCreate {
 // SetRestaurantID sets the "restaurant_id" field.
 func (_c *ModifierCreate) SetRestaurantID(v uuid.UUID) *ModifierCreate {
 	_c.mutation.SetRestaurantID(v)
+	return _c
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *ModifierCreate) SetDeletedAt(v time.Time) *ModifierCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *ModifierCreate) SetNillableDeletedAt(v *time.Time) *ModifierCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
 	return _c
 }
 
@@ -180,17 +180,13 @@ func (_c *ModifierCreate) defaults() {
 		v := modifier.DefaultUpdateTime()
 		_c.mutation.SetUpdateTime(v)
 	}
-	if _, ok := _c.mutation.Required(); !ok {
-		v := modifier.DefaultRequired
-		_c.mutation.SetRequired(v)
+	if _, ok := _c.mutation.MinSelect(); !ok {
+		v := modifier.DefaultMinSelect
+		_c.mutation.SetMinSelect(v)
 	}
-	if _, ok := _c.mutation.MultiSelect(); !ok {
-		v := modifier.DefaultMultiSelect
-		_c.mutation.SetMultiSelect(v)
-	}
-	if _, ok := _c.mutation.Max(); !ok {
-		v := modifier.DefaultMax
-		_c.mutation.SetMax(v)
+	if _, ok := _c.mutation.MaxSelect(); !ok {
+		v := modifier.DefaultMaxSelect
+		_c.mutation.SetMaxSelect(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
 		v := modifier.DefaultID()
@@ -211,18 +207,20 @@ func (_c *ModifierCreate) check() error {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Modifier.name": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.Required(); !ok {
-		return &ValidationError{Name: "required", err: errors.New(`ent: missing required field "Modifier.required"`)}
+	if _, ok := _c.mutation.MinSelect(); !ok {
+		return &ValidationError{Name: "min_select", err: errors.New(`ent: missing required field "Modifier.min_select"`)}
 	}
-	if _, ok := _c.mutation.MultiSelect(); !ok {
-		return &ValidationError{Name: "multi_select", err: errors.New(`ent: missing required field "Modifier.multi_select"`)}
+	if v, ok := _c.mutation.MinSelect(); ok {
+		if err := modifier.MinSelectValidator(v); err != nil {
+			return &ValidationError{Name: "min_select", err: fmt.Errorf(`ent: validator failed for field "Modifier.min_select": %w`, err)}
+		}
 	}
-	if _, ok := _c.mutation.Max(); !ok {
-		return &ValidationError{Name: "max", err: errors.New(`ent: missing required field "Modifier.max"`)}
+	if _, ok := _c.mutation.MaxSelect(); !ok {
+		return &ValidationError{Name: "max_select", err: errors.New(`ent: missing required field "Modifier.max_select"`)}
 	}
-	if v, ok := _c.mutation.Max(); ok {
-		if err := modifier.MaxValidator(v); err != nil {
-			return &ValidationError{Name: "max", err: fmt.Errorf(`ent: validator failed for field "Modifier.max": %w`, err)}
+	if v, ok := _c.mutation.MaxSelect(); ok {
+		if err := modifier.MaxSelectValidator(v); err != nil {
+			return &ValidationError{Name: "max_select", err: fmt.Errorf(`ent: validator failed for field "Modifier.max_select": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.RestaurantID(); !ok {
@@ -274,17 +272,17 @@ func (_c *ModifierCreate) createSpec() (*Modifier, *sqlgraph.CreateSpec) {
 		_spec.SetField(modifier.FieldName, field.TypeString, value)
 		_node.Name = value
 	}
-	if value, ok := _c.mutation.Required(); ok {
-		_spec.SetField(modifier.FieldRequired, field.TypeBool, value)
-		_node.Required = value
+	if value, ok := _c.mutation.MinSelect(); ok {
+		_spec.SetField(modifier.FieldMinSelect, field.TypeInt, value)
+		_node.MinSelect = value
 	}
-	if value, ok := _c.mutation.MultiSelect(); ok {
-		_spec.SetField(modifier.FieldMultiSelect, field.TypeBool, value)
-		_node.MultiSelect = value
+	if value, ok := _c.mutation.MaxSelect(); ok {
+		_spec.SetField(modifier.FieldMaxSelect, field.TypeInt, value)
+		_node.MaxSelect = value
 	}
-	if value, ok := _c.mutation.Max(); ok {
-		_spec.SetField(modifier.FieldMax, field.TypeInt, value)
-		_node.Max = value
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(modifier.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
 	}
 	if nodes := _c.mutation.RestaurantIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -321,10 +319,10 @@ func (_c *ModifierCreate) createSpec() (*Modifier, *sqlgraph.CreateSpec) {
 	}
 	if nodes := _c.mutation.MenuItemsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
+			Rel:     sqlgraph.M2M,
+			Inverse: true,
 			Table:   modifier.MenuItemsTable,
-			Columns: []string{modifier.MenuItemsColumn},
+			Columns: modifier.MenuItemsPrimaryKey,
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(menuitem.FieldID, field.TypeUUID),

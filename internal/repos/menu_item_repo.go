@@ -6,12 +6,15 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/authz"
 	ds "github.com/Jiruu246/rms/internal/data_structures"
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent"
+	"github.com/Jiruu246/rms/internal/ent/category"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
+	"github.com/Jiruu246/rms/internal/ent/modifier"
 	"github.com/Jiruu246/rms/internal/ent/predicate"
 	"github.com/Jiruu246/rms/internal/ent/restaurant"
 	"github.com/Jiruu246/rms/pkg/pagination"
@@ -69,9 +72,15 @@ type ItemModifierPair struct {
 
 type MenuItemQueryOptions func(*ent.MenuItemQuery)
 
-func WithModifierOptions() MenuItemQueryOptions {
+func WithModifiers(opts ...ModifierQueryOptions) MenuItemQueryOptions {
 	return func(query *ent.MenuItemQuery) {
-		query.WithModifiers()
+		query.WithModifiers(func(mq *ent.ModifierQuery) {
+			mq.Where(modifier.DeletedAtIsNil()).
+				Order(ent.Asc(modifier.FieldName, modifier.FieldID))
+			for _, opt := range opts {
+				opt(mq)
+			}
+		})
 	}
 }
 
@@ -80,10 +89,12 @@ func WithModifierOptions() MenuItemQueryOptions {
 type MenuItemRepository interface {
 	Create(ctx context.Context, req *dto.CreateMenuItemRequest) (*dto.MenuItem, error)
 	List(ctx context.Context, restaurantID uuid.UUID, req pagination.PageRequest) (*pagination.PageResponse[*dto.MenuItemListItem], error)
-	GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.MenuItem, error)
+	GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, opts ...MenuItemQueryOptions) (*dto.MenuItem, error)
 	GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID], opts ...MenuItemQueryOptions) (map[uuid.UUID]*dto.MenuItem, error)
 	Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error)
 	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error
+	AttachModifier(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, modifierID uuid.UUID) error
+	DetachModifier(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, modifierID uuid.UUID) error
 	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
 	GetImageAssetID(ctx context.Context, id uuid.UUID, slot dto.MenuItemImageSlot) (*uuid.UUID, error)
 	SwapImage(ctx context.Context, id uuid.UUID, slot dto.MenuItemImageSlot, assetID *uuid.UUID) (previous *uuid.UUID, err error)
@@ -123,8 +134,16 @@ func (r *menuItemRepository) List(ctx context.Context, restaurantID uuid.UUID, r
 
 	q := r.client.MenuItem.Query().
 		Where(menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
-		WithCategory().
-		WithImageAsset()
+		WithCategory(func(cq *ent.CategoryQuery) {
+			cq.Select(category.FieldID, category.FieldName)
+		})
+	q.Select(
+		menuitem.FieldID,
+		menuitem.FieldName,
+		menuitem.FieldPrice,
+		menuitem.FieldIsAvailable,
+		menuitem.FieldCreateTime, // the page cursor is built from it
+	)
 
 	page, err := pagination.Run(ctx, newMenuItemQueryExecutor(q), req, menuItemSortFields, func(r *ent.MenuItem) string {
 		return r.ID.String()
@@ -135,7 +154,7 @@ func (r *menuItemRepository) List(ctx context.Context, restaurantID uuid.UUID, r
 
 	data := make([]*dto.MenuItemListItem, len(page.Data))
 	for i, item := range page.Data {
-		data[i] = r.mapToMenuItemListItem(item)
+		data[i] = mapToMenuItemListItem(item)
 	}
 
 	return &pagination.PageResponse[*dto.MenuItemListItem]{
@@ -160,13 +179,12 @@ func newMenuItemQueryExecutor(q *ent.MenuItemQuery) pagination.QueryExecutor[*en
 	}
 }
 
-func (r *menuItemRepository) mapToMenuItemListItem(item *ent.MenuItem) *dto.MenuItemListItem {
+func mapToMenuItemListItem(item *ent.MenuItem) *dto.MenuItemListItem {
 	listItem := &dto.MenuItemListItem{
 		ID:          item.ID,
 		Name:        item.Name,
 		Price:       item.Price,
 		IsAvailable: item.IsAvailable,
-		ImageURL:    buildAssetURL(r.mediaPublicBaseURL, item.Edges.ImageAsset),
 	}
 	if item.Edges.Category != nil {
 		listItem.Category = &dto.MenuItemCategory{
@@ -177,11 +195,15 @@ func (r *menuItemRepository) mapToMenuItemListItem(item *ent.MenuItem) *dto.Menu
 	return listItem
 }
 
-func (r *menuItemRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) (*dto.MenuItem, error) {
-	item, err := r.client.MenuItem.Query().
+func (r *menuItemRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, opts ...MenuItemQueryOptions) (*dto.MenuItem, error) {
+	query := r.client.MenuItem.Query().
 		Where(menuitem.IDEQ(id), menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
-		WithImageAsset().
-		Only(ctx)
+		WithImageAsset()
+	for _, opt := range opts {
+		opt(query)
+	}
+
+	item, err := query.Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
 			return nil, apperr.NotFound("menu item %s", id)
@@ -293,6 +315,42 @@ func (r *menuItemRepository) Delete(ctx context.Context, restaurantID uuid.UUID,
 			return apperr.NotFound("menu item %s", id)
 		}
 		return fmt.Errorf("failed to delete menu item: %w", err)
+	}
+	return nil
+}
+
+// AttachModifier does nothing if the modifier is already attached. The caller
+// must check that the modifier belongs to the same restaurant.
+func (r *menuItemRepository) AttachModifier(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, modifierID uuid.UUID) error {
+	err := r.client.MenuItem.
+		UpdateOneID(id).
+		Where(menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
+		AddModifierIDs(modifierID).
+		Exec(ctx)
+	if err != nil {
+		if sqlgraph.IsUniqueConstraintError(err) {
+			return nil
+		}
+		if ent.IsNotFound(err) {
+			return apperr.NotFound("menu item %s", id)
+		}
+		return fmt.Errorf("failed to attach modifier to menu item: %w", err)
+	}
+	return nil
+}
+
+// DetachModifier does nothing if the modifier isn't attached.
+func (r *menuItemRepository) DetachModifier(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, modifierID uuid.UUID) error {
+	err := r.client.MenuItem.
+		UpdateOneID(id).
+		Where(menuitem.RestaurantIDEQ(restaurantID), menuitem.DeletedAtIsNil()).
+		RemoveModifierIDs(modifierID).
+		Exec(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return apperr.NotFound("menu item %s", id)
+		}
+		return fmt.Errorf("failed to detach modifier from menu item: %w", err)
 	}
 	return nil
 }

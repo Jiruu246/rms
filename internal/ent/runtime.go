@@ -281,20 +281,18 @@ func init() {
 			return nil
 		}
 	}()
-	// modifierDescRequired is the schema descriptor for required field.
-	modifierDescRequired := modifierFields[2].Descriptor()
-	// modifier.DefaultRequired holds the default value on creation for the required field.
-	modifier.DefaultRequired = modifierDescRequired.Default.(bool)
-	// modifierDescMultiSelect is the schema descriptor for multi_select field.
-	modifierDescMultiSelect := modifierFields[3].Descriptor()
-	// modifier.DefaultMultiSelect holds the default value on creation for the multi_select field.
-	modifier.DefaultMultiSelect = modifierDescMultiSelect.Default.(bool)
-	// modifierDescMax is the schema descriptor for max field.
-	modifierDescMax := modifierFields[4].Descriptor()
-	// modifier.DefaultMax holds the default value on creation for the max field.
-	modifier.DefaultMax = modifierDescMax.Default.(int)
-	// modifier.MaxValidator is a validator for the "max" field. It is called by the builders before save.
-	modifier.MaxValidator = modifierDescMax.Validators[0].(func(int) error)
+	// modifierDescMinSelect is the schema descriptor for min_select field.
+	modifierDescMinSelect := modifierFields[2].Descriptor()
+	// modifier.DefaultMinSelect holds the default value on creation for the min_select field.
+	modifier.DefaultMinSelect = modifierDescMinSelect.Default.(int)
+	// modifier.MinSelectValidator is a validator for the "min_select" field. It is called by the builders before save.
+	modifier.MinSelectValidator = modifierDescMinSelect.Validators[0].(func(int) error)
+	// modifierDescMaxSelect is the schema descriptor for max_select field.
+	modifierDescMaxSelect := modifierFields[3].Descriptor()
+	// modifier.DefaultMaxSelect holds the default value on creation for the max_select field.
+	modifier.DefaultMaxSelect = modifierDescMaxSelect.Default.(int)
+	// modifier.MaxSelectValidator is a validator for the "max_select" field. It is called by the builders before save.
+	modifier.MaxSelectValidator = modifierDescMaxSelect.Validators[0].(func(int) error)
 	// modifierDescID is the schema descriptor for id field.
 	modifierDescID := modifierFields[0].Descriptor()
 	// modifier.DefaultID holds the default value on creation for the id field.
@@ -333,13 +331,23 @@ func init() {
 	// modifieroption.DefaultPrice holds the default value on creation for the price field.
 	modifieroption.DefaultPrice = modifieroptionDescPrice.Default.(float64)
 	// modifieroptionDescAvailable is the schema descriptor for available field.
-	modifieroptionDescAvailable := modifieroptionFields[4].Descriptor()
+	modifieroptionDescAvailable := modifieroptionFields[3].Descriptor()
 	// modifieroption.DefaultAvailable holds the default value on creation for the available field.
 	modifieroption.DefaultAvailable = modifieroptionDescAvailable.Default.(bool)
 	// modifieroptionDescPreSelect is the schema descriptor for pre_select field.
-	modifieroptionDescPreSelect := modifieroptionFields[5].Descriptor()
+	modifieroptionDescPreSelect := modifieroptionFields[4].Descriptor()
 	// modifieroption.DefaultPreSelect holds the default value on creation for the pre_select field.
 	modifieroption.DefaultPreSelect = modifieroptionDescPreSelect.Default.(bool)
+	// modifieroptionDescMaxQuantity is the schema descriptor for max_quantity field.
+	modifieroptionDescMaxQuantity := modifieroptionFields[5].Descriptor()
+	// modifieroption.DefaultMaxQuantity holds the default value on creation for the max_quantity field.
+	modifieroption.DefaultMaxQuantity = modifieroptionDescMaxQuantity.Default.(int)
+	// modifieroption.MaxQuantityValidator is a validator for the "max_quantity" field. It is called by the builders before save.
+	modifieroption.MaxQuantityValidator = modifieroptionDescMaxQuantity.Validators[0].(func(int) error)
+	// modifieroptionDescPosition is the schema descriptor for position field.
+	modifieroptionDescPosition := modifieroptionFields[6].Descriptor()
+	// modifieroption.DefaultPosition holds the default value on creation for the position field.
+	modifieroption.DefaultPosition = modifieroptionDescPosition.Default.(int)
 	// modifieroptionDescID is the schema descriptor for id field.
 	modifieroptionDescID := modifieroptionFields[0].Descriptor()
 	// modifieroption.DefaultID holds the default value on creation for the id field.

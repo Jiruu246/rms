@@ -3601,10 +3601,11 @@ type ModifierMutation struct {
 	id                      *uuid.UUID
 	update_time             *time.Time
 	name                    *string
-	required                *bool
-	multi_select            *bool
-	max                     *int
-	addmax                  *int
+	min_select              *int
+	addmin_select           *int
+	max_select              *int
+	addmax_select           *int
+	deleted_at              *time.Time
 	clearedFields           map[string]struct{}
 	restaurant              *uuid.UUID
 	clearedrestaurant       bool
@@ -3795,132 +3796,116 @@ func (m *ModifierMutation) ResetName() {
 	m.name = nil
 }
 
-// SetRequired sets the "required" field.
-func (m *ModifierMutation) SetRequired(b bool) {
-	m.required = &b
+// SetMinSelect sets the "min_select" field.
+func (m *ModifierMutation) SetMinSelect(i int) {
+	m.min_select = &i
+	m.addmin_select = nil
 }
 
-// Required returns the value of the "required" field in the mutation.
-func (m *ModifierMutation) Required() (r bool, exists bool) {
-	v := m.required
+// MinSelect returns the value of the "min_select" field in the mutation.
+func (m *ModifierMutation) MinSelect() (r int, exists bool) {
+	v := m.min_select
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldRequired returns the old "required" field's value of the Modifier entity.
+// OldMinSelect returns the old "min_select" field's value of the Modifier entity.
 // If the Modifier object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ModifierMutation) OldRequired(ctx context.Context) (v bool, err error) {
+func (m *ModifierMutation) OldMinSelect(ctx context.Context) (v int, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldRequired is only allowed on UpdateOne operations")
+		return v, errors.New("OldMinSelect is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldRequired requires an ID field in the mutation")
+		return v, errors.New("OldMinSelect requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldRequired: %w", err)
+		return v, fmt.Errorf("querying old value for OldMinSelect: %w", err)
 	}
-	return oldValue.Required, nil
+	return oldValue.MinSelect, nil
 }
 
-// ResetRequired resets all changes to the "required" field.
-func (m *ModifierMutation) ResetRequired() {
-	m.required = nil
-}
-
-// SetMultiSelect sets the "multi_select" field.
-func (m *ModifierMutation) SetMultiSelect(b bool) {
-	m.multi_select = &b
-}
-
-// MultiSelect returns the value of the "multi_select" field in the mutation.
-func (m *ModifierMutation) MultiSelect() (r bool, exists bool) {
-	v := m.multi_select
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldMultiSelect returns the old "multi_select" field's value of the Modifier entity.
-// If the Modifier object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ModifierMutation) OldMultiSelect(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldMultiSelect is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldMultiSelect requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldMultiSelect: %w", err)
-	}
-	return oldValue.MultiSelect, nil
-}
-
-// ResetMultiSelect resets all changes to the "multi_select" field.
-func (m *ModifierMutation) ResetMultiSelect() {
-	m.multi_select = nil
-}
-
-// SetMax sets the "max" field.
-func (m *ModifierMutation) SetMax(i int) {
-	m.max = &i
-	m.addmax = nil
-}
-
-// Max returns the value of the "max" field in the mutation.
-func (m *ModifierMutation) Max() (r int, exists bool) {
-	v := m.max
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldMax returns the old "max" field's value of the Modifier entity.
-// If the Modifier object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ModifierMutation) OldMax(ctx context.Context) (v int, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldMax is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldMax requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldMax: %w", err)
-	}
-	return oldValue.Max, nil
-}
-
-// AddMax adds i to the "max" field.
-func (m *ModifierMutation) AddMax(i int) {
-	if m.addmax != nil {
-		*m.addmax += i
+// AddMinSelect adds i to the "min_select" field.
+func (m *ModifierMutation) AddMinSelect(i int) {
+	if m.addmin_select != nil {
+		*m.addmin_select += i
 	} else {
-		m.addmax = &i
+		m.addmin_select = &i
 	}
 }
 
-// AddedMax returns the value that was added to the "max" field in this mutation.
-func (m *ModifierMutation) AddedMax() (r int, exists bool) {
-	v := m.addmax
+// AddedMinSelect returns the value that was added to the "min_select" field in this mutation.
+func (m *ModifierMutation) AddedMinSelect() (r int, exists bool) {
+	v := m.addmin_select
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// ResetMax resets all changes to the "max" field.
-func (m *ModifierMutation) ResetMax() {
-	m.max = nil
-	m.addmax = nil
+// ResetMinSelect resets all changes to the "min_select" field.
+func (m *ModifierMutation) ResetMinSelect() {
+	m.min_select = nil
+	m.addmin_select = nil
+}
+
+// SetMaxSelect sets the "max_select" field.
+func (m *ModifierMutation) SetMaxSelect(i int) {
+	m.max_select = &i
+	m.addmax_select = nil
+}
+
+// MaxSelect returns the value of the "max_select" field in the mutation.
+func (m *ModifierMutation) MaxSelect() (r int, exists bool) {
+	v := m.max_select
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaxSelect returns the old "max_select" field's value of the Modifier entity.
+// If the Modifier object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModifierMutation) OldMaxSelect(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaxSelect is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaxSelect requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaxSelect: %w", err)
+	}
+	return oldValue.MaxSelect, nil
+}
+
+// AddMaxSelect adds i to the "max_select" field.
+func (m *ModifierMutation) AddMaxSelect(i int) {
+	if m.addmax_select != nil {
+		*m.addmax_select += i
+	} else {
+		m.addmax_select = &i
+	}
+}
+
+// AddedMaxSelect returns the value that was added to the "max_select" field in this mutation.
+func (m *ModifierMutation) AddedMaxSelect() (r int, exists bool) {
+	v := m.addmax_select
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMaxSelect resets all changes to the "max_select" field.
+func (m *ModifierMutation) ResetMaxSelect() {
+	m.max_select = nil
+	m.addmax_select = nil
 }
 
 // SetRestaurantID sets the "restaurant_id" field.
@@ -3957,6 +3942,55 @@ func (m *ModifierMutation) OldRestaurantID(ctx context.Context) (v uuid.UUID, er
 // ResetRestaurantID resets all changes to the "restaurant_id" field.
 func (m *ModifierMutation) ResetRestaurantID() {
 	m.restaurant = nil
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *ModifierMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *ModifierMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the Modifier entity.
+// If the Modifier object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModifierMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *ModifierMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[modifier.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *ModifierMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[modifier.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *ModifierMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, modifier.FieldDeletedAt)
 }
 
 // ClearRestaurant clears the "restaurant" edge to the Restaurant entity.
@@ -4135,17 +4169,17 @@ func (m *ModifierMutation) Fields() []string {
 	if m.name != nil {
 		fields = append(fields, modifier.FieldName)
 	}
-	if m.required != nil {
-		fields = append(fields, modifier.FieldRequired)
+	if m.min_select != nil {
+		fields = append(fields, modifier.FieldMinSelect)
 	}
-	if m.multi_select != nil {
-		fields = append(fields, modifier.FieldMultiSelect)
-	}
-	if m.max != nil {
-		fields = append(fields, modifier.FieldMax)
+	if m.max_select != nil {
+		fields = append(fields, modifier.FieldMaxSelect)
 	}
 	if m.restaurant != nil {
 		fields = append(fields, modifier.FieldRestaurantID)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, modifier.FieldDeletedAt)
 	}
 	return fields
 }
@@ -4159,14 +4193,14 @@ func (m *ModifierMutation) Field(name string) (ent.Value, bool) {
 		return m.UpdateTime()
 	case modifier.FieldName:
 		return m.Name()
-	case modifier.FieldRequired:
-		return m.Required()
-	case modifier.FieldMultiSelect:
-		return m.MultiSelect()
-	case modifier.FieldMax:
-		return m.Max()
+	case modifier.FieldMinSelect:
+		return m.MinSelect()
+	case modifier.FieldMaxSelect:
+		return m.MaxSelect()
 	case modifier.FieldRestaurantID:
 		return m.RestaurantID()
+	case modifier.FieldDeletedAt:
+		return m.DeletedAt()
 	}
 	return nil, false
 }
@@ -4180,14 +4214,14 @@ func (m *ModifierMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldUpdateTime(ctx)
 	case modifier.FieldName:
 		return m.OldName(ctx)
-	case modifier.FieldRequired:
-		return m.OldRequired(ctx)
-	case modifier.FieldMultiSelect:
-		return m.OldMultiSelect(ctx)
-	case modifier.FieldMax:
-		return m.OldMax(ctx)
+	case modifier.FieldMinSelect:
+		return m.OldMinSelect(ctx)
+	case modifier.FieldMaxSelect:
+		return m.OldMaxSelect(ctx)
 	case modifier.FieldRestaurantID:
 		return m.OldRestaurantID(ctx)
+	case modifier.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown Modifier field %s", name)
 }
@@ -4211,26 +4245,19 @@ func (m *ModifierMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetName(v)
 		return nil
-	case modifier.FieldRequired:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetRequired(v)
-		return nil
-	case modifier.FieldMultiSelect:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetMultiSelect(v)
-		return nil
-	case modifier.FieldMax:
+	case modifier.FieldMinSelect:
 		v, ok := value.(int)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetMax(v)
+		m.SetMinSelect(v)
+		return nil
+	case modifier.FieldMaxSelect:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaxSelect(v)
 		return nil
 	case modifier.FieldRestaurantID:
 		v, ok := value.(uuid.UUID)
@@ -4238,6 +4265,13 @@ func (m *ModifierMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRestaurantID(v)
+		return nil
+	case modifier.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Modifier field %s", name)
@@ -4247,8 +4281,11 @@ func (m *ModifierMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *ModifierMutation) AddedFields() []string {
 	var fields []string
-	if m.addmax != nil {
-		fields = append(fields, modifier.FieldMax)
+	if m.addmin_select != nil {
+		fields = append(fields, modifier.FieldMinSelect)
+	}
+	if m.addmax_select != nil {
+		fields = append(fields, modifier.FieldMaxSelect)
 	}
 	return fields
 }
@@ -4258,8 +4295,10 @@ func (m *ModifierMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *ModifierMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
-	case modifier.FieldMax:
-		return m.AddedMax()
+	case modifier.FieldMinSelect:
+		return m.AddedMinSelect()
+	case modifier.FieldMaxSelect:
+		return m.AddedMaxSelect()
 	}
 	return nil, false
 }
@@ -4269,12 +4308,19 @@ func (m *ModifierMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *ModifierMutation) AddField(name string, value ent.Value) error {
 	switch name {
-	case modifier.FieldMax:
+	case modifier.FieldMinSelect:
 		v, ok := value.(int)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.AddMax(v)
+		m.AddMinSelect(v)
+		return nil
+	case modifier.FieldMaxSelect:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMaxSelect(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Modifier numeric field %s", name)
@@ -4283,7 +4329,11 @@ func (m *ModifierMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *ModifierMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(modifier.FieldDeletedAt) {
+		fields = append(fields, modifier.FieldDeletedAt)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -4296,6 +4346,11 @@ func (m *ModifierMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *ModifierMutation) ClearField(name string) error {
+	switch name {
+	case modifier.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
+	}
 	return fmt.Errorf("unknown Modifier nullable field %s", name)
 }
 
@@ -4309,17 +4364,17 @@ func (m *ModifierMutation) ResetField(name string) error {
 	case modifier.FieldName:
 		m.ResetName()
 		return nil
-	case modifier.FieldRequired:
-		m.ResetRequired()
+	case modifier.FieldMinSelect:
+		m.ResetMinSelect()
 		return nil
-	case modifier.FieldMultiSelect:
-		m.ResetMultiSelect()
-		return nil
-	case modifier.FieldMax:
-		m.ResetMax()
+	case modifier.FieldMaxSelect:
+		m.ResetMaxSelect()
 		return nil
 	case modifier.FieldRestaurantID:
 		m.ResetRestaurantID()
+		return nil
+	case modifier.FieldDeletedAt:
+		m.ResetDeletedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Modifier field %s", name)
@@ -4463,9 +4518,13 @@ type ModifierOptionMutation struct {
 	name                               *string
 	price                              *float64
 	addprice                           *float64
-	image_url                          *string
 	available                          *bool
 	pre_select                         *bool
+	max_quantity                       *int
+	addmax_quantity                    *int
+	position                           *int
+	addposition                        *int
+	deleted_at                         *time.Time
 	clearedFields                      map[string]struct{}
 	modifier                           *uuid.UUID
 	clearedmodifier                    bool
@@ -4709,55 +4768,6 @@ func (m *ModifierOptionMutation) ResetPrice() {
 	m.addprice = nil
 }
 
-// SetImageURL sets the "image_url" field.
-func (m *ModifierOptionMutation) SetImageURL(s string) {
-	m.image_url = &s
-}
-
-// ImageURL returns the value of the "image_url" field in the mutation.
-func (m *ModifierOptionMutation) ImageURL() (r string, exists bool) {
-	v := m.image_url
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldImageURL returns the old "image_url" field's value of the ModifierOption entity.
-// If the ModifierOption object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ModifierOptionMutation) OldImageURL(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldImageURL is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldImageURL requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldImageURL: %w", err)
-	}
-	return oldValue.ImageURL, nil
-}
-
-// ClearImageURL clears the value of the "image_url" field.
-func (m *ModifierOptionMutation) ClearImageURL() {
-	m.image_url = nil
-	m.clearedFields[modifieroption.FieldImageURL] = struct{}{}
-}
-
-// ImageURLCleared returns if the "image_url" field was cleared in this mutation.
-func (m *ModifierOptionMutation) ImageURLCleared() bool {
-	_, ok := m.clearedFields[modifieroption.FieldImageURL]
-	return ok
-}
-
-// ResetImageURL resets all changes to the "image_url" field.
-func (m *ModifierOptionMutation) ResetImageURL() {
-	m.image_url = nil
-	delete(m.clearedFields, modifieroption.FieldImageURL)
-}
-
 // SetAvailable sets the "available" field.
 func (m *ModifierOptionMutation) SetAvailable(b bool) {
 	m.available = &b
@@ -4830,6 +4840,118 @@ func (m *ModifierOptionMutation) ResetPreSelect() {
 	m.pre_select = nil
 }
 
+// SetMaxQuantity sets the "max_quantity" field.
+func (m *ModifierOptionMutation) SetMaxQuantity(i int) {
+	m.max_quantity = &i
+	m.addmax_quantity = nil
+}
+
+// MaxQuantity returns the value of the "max_quantity" field in the mutation.
+func (m *ModifierOptionMutation) MaxQuantity() (r int, exists bool) {
+	v := m.max_quantity
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaxQuantity returns the old "max_quantity" field's value of the ModifierOption entity.
+// If the ModifierOption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModifierOptionMutation) OldMaxQuantity(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaxQuantity is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaxQuantity requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaxQuantity: %w", err)
+	}
+	return oldValue.MaxQuantity, nil
+}
+
+// AddMaxQuantity adds i to the "max_quantity" field.
+func (m *ModifierOptionMutation) AddMaxQuantity(i int) {
+	if m.addmax_quantity != nil {
+		*m.addmax_quantity += i
+	} else {
+		m.addmax_quantity = &i
+	}
+}
+
+// AddedMaxQuantity returns the value that was added to the "max_quantity" field in this mutation.
+func (m *ModifierOptionMutation) AddedMaxQuantity() (r int, exists bool) {
+	v := m.addmax_quantity
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMaxQuantity resets all changes to the "max_quantity" field.
+func (m *ModifierOptionMutation) ResetMaxQuantity() {
+	m.max_quantity = nil
+	m.addmax_quantity = nil
+}
+
+// SetPosition sets the "position" field.
+func (m *ModifierOptionMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *ModifierOptionMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the ModifierOption entity.
+// If the ModifierOption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModifierOptionMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *ModifierOptionMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *ModifierOptionMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *ModifierOptionMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
 // SetModifierID sets the "modifier_id" field.
 func (m *ModifierOptionMutation) SetModifierID(u uuid.UUID) {
 	m.modifier = &u
@@ -4864,6 +4986,55 @@ func (m *ModifierOptionMutation) OldModifierID(ctx context.Context) (v uuid.UUID
 // ResetModifierID resets all changes to the "modifier_id" field.
 func (m *ModifierOptionMutation) ResetModifierID() {
 	m.modifier = nil
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *ModifierOptionMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *ModifierOptionMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the ModifierOption entity.
+// If the ModifierOption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModifierOptionMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *ModifierOptionMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[modifieroption.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *ModifierOptionMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[modifieroption.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *ModifierOptionMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, modifieroption.FieldDeletedAt)
 }
 
 // ClearModifier clears the "modifier" edge to the Modifier entity.
@@ -4981,7 +5152,7 @@ func (m *ModifierOptionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ModifierOptionMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 9)
 	if m.update_time != nil {
 		fields = append(fields, modifieroption.FieldUpdateTime)
 	}
@@ -4991,17 +5162,23 @@ func (m *ModifierOptionMutation) Fields() []string {
 	if m.price != nil {
 		fields = append(fields, modifieroption.FieldPrice)
 	}
-	if m.image_url != nil {
-		fields = append(fields, modifieroption.FieldImageURL)
-	}
 	if m.available != nil {
 		fields = append(fields, modifieroption.FieldAvailable)
 	}
 	if m.pre_select != nil {
 		fields = append(fields, modifieroption.FieldPreSelect)
 	}
+	if m.max_quantity != nil {
+		fields = append(fields, modifieroption.FieldMaxQuantity)
+	}
+	if m.position != nil {
+		fields = append(fields, modifieroption.FieldPosition)
+	}
 	if m.modifier != nil {
 		fields = append(fields, modifieroption.FieldModifierID)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, modifieroption.FieldDeletedAt)
 	}
 	return fields
 }
@@ -5017,14 +5194,18 @@ func (m *ModifierOptionMutation) Field(name string) (ent.Value, bool) {
 		return m.Name()
 	case modifieroption.FieldPrice:
 		return m.Price()
-	case modifieroption.FieldImageURL:
-		return m.ImageURL()
 	case modifieroption.FieldAvailable:
 		return m.Available()
 	case modifieroption.FieldPreSelect:
 		return m.PreSelect()
+	case modifieroption.FieldMaxQuantity:
+		return m.MaxQuantity()
+	case modifieroption.FieldPosition:
+		return m.Position()
 	case modifieroption.FieldModifierID:
 		return m.ModifierID()
+	case modifieroption.FieldDeletedAt:
+		return m.DeletedAt()
 	}
 	return nil, false
 }
@@ -5040,14 +5221,18 @@ func (m *ModifierOptionMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldName(ctx)
 	case modifieroption.FieldPrice:
 		return m.OldPrice(ctx)
-	case modifieroption.FieldImageURL:
-		return m.OldImageURL(ctx)
 	case modifieroption.FieldAvailable:
 		return m.OldAvailable(ctx)
 	case modifieroption.FieldPreSelect:
 		return m.OldPreSelect(ctx)
+	case modifieroption.FieldMaxQuantity:
+		return m.OldMaxQuantity(ctx)
+	case modifieroption.FieldPosition:
+		return m.OldPosition(ctx)
 	case modifieroption.FieldModifierID:
 		return m.OldModifierID(ctx)
+	case modifieroption.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown ModifierOption field %s", name)
 }
@@ -5078,13 +5263,6 @@ func (m *ModifierOptionMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetPrice(v)
 		return nil
-	case modifieroption.FieldImageURL:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetImageURL(v)
-		return nil
 	case modifieroption.FieldAvailable:
 		v, ok := value.(bool)
 		if !ok {
@@ -5099,12 +5277,33 @@ func (m *ModifierOptionMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetPreSelect(v)
 		return nil
+	case modifieroption.FieldMaxQuantity:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaxQuantity(v)
+		return nil
+	case modifieroption.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
 	case modifieroption.FieldModifierID:
 		v, ok := value.(uuid.UUID)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetModifierID(v)
+		return nil
+	case modifieroption.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown ModifierOption field %s", name)
@@ -5117,6 +5316,12 @@ func (m *ModifierOptionMutation) AddedFields() []string {
 	if m.addprice != nil {
 		fields = append(fields, modifieroption.FieldPrice)
 	}
+	if m.addmax_quantity != nil {
+		fields = append(fields, modifieroption.FieldMaxQuantity)
+	}
+	if m.addposition != nil {
+		fields = append(fields, modifieroption.FieldPosition)
+	}
 	return fields
 }
 
@@ -5127,6 +5332,10 @@ func (m *ModifierOptionMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case modifieroption.FieldPrice:
 		return m.AddedPrice()
+	case modifieroption.FieldMaxQuantity:
+		return m.AddedMaxQuantity()
+	case modifieroption.FieldPosition:
+		return m.AddedPosition()
 	}
 	return nil, false
 }
@@ -5143,6 +5352,20 @@ func (m *ModifierOptionMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddPrice(v)
 		return nil
+	case modifieroption.FieldMaxQuantity:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMaxQuantity(v)
+		return nil
+	case modifieroption.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
 	}
 	return fmt.Errorf("unknown ModifierOption numeric field %s", name)
 }
@@ -5151,8 +5374,8 @@ func (m *ModifierOptionMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *ModifierOptionMutation) ClearedFields() []string {
 	var fields []string
-	if m.FieldCleared(modifieroption.FieldImageURL) {
-		fields = append(fields, modifieroption.FieldImageURL)
+	if m.FieldCleared(modifieroption.FieldDeletedAt) {
+		fields = append(fields, modifieroption.FieldDeletedAt)
 	}
 	return fields
 }
@@ -5168,8 +5391,8 @@ func (m *ModifierOptionMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *ModifierOptionMutation) ClearField(name string) error {
 	switch name {
-	case modifieroption.FieldImageURL:
-		m.ClearImageURL()
+	case modifieroption.FieldDeletedAt:
+		m.ClearDeletedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown ModifierOption nullable field %s", name)
@@ -5188,17 +5411,23 @@ func (m *ModifierOptionMutation) ResetField(name string) error {
 	case modifieroption.FieldPrice:
 		m.ResetPrice()
 		return nil
-	case modifieroption.FieldImageURL:
-		m.ResetImageURL()
-		return nil
 	case modifieroption.FieldAvailable:
 		m.ResetAvailable()
 		return nil
 	case modifieroption.FieldPreSelect:
 		m.ResetPreSelect()
 		return nil
+	case modifieroption.FieldMaxQuantity:
+		m.ResetMaxQuantity()
+		return nil
+	case modifieroption.FieldPosition:
+		m.ResetPosition()
+		return nil
 	case modifieroption.FieldModifierID:
 		m.ResetModifierID()
+		return nil
+	case modifieroption.FieldDeletedAt:
+		m.ResetDeletedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown ModifierOption field %s", name)

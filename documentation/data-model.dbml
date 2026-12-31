@@ -1,0 +1,271 @@
+Project rms {
+  database_type: 'PostgreSQL'
+}
+
+// ---------- Menu ----------
+
+Table categories {
+  id uuid [pk]
+  restaurant_id uuid [not null, ref: > restaurants.id]
+  name varchar(255) [not null]
+  description varchar(1000) [not null, default: '']
+  display_order bigint [not null, default: 0]
+  is_active boolean [not null, default: true]
+  create_time timestamptz [not null]
+  update_time timestamptz [not null]
+
+  indexes {
+    (restaurant_id, create_time, id) [note: 'create_time DESC']
+  }
+}
+
+Table menu_items {
+  id uuid [pk]
+  restaurant_id uuid [not null, ref: > restaurants.id]
+  category_id uuid [ref: > categories.id]
+  image_media_asset_id uuid [ref: > media_assets.id]
+  name varchar(255) [not null]
+  description varchar(1000) [not null, default: '']
+  price double [not null]
+  is_available boolean [not null, default: true]
+  deleted_at timestamptz [note: 'Soft delete: null while the item is on the menu']
+  create_time timestamptz [not null]
+  update_time timestamptz [not null]
+
+  indexes {
+    (restaurant_id, create_time, id) [note: 'create_time DESC, only where deleted_at IS NULL']
+  }
+}
+
+Table menu_item_modifiers {
+  menu_item_id uuid [not null, ref: > menu_items.id]
+  modifier_id uuid [not null, ref: > modifiers.id]
+
+  indexes {
+    (menu_item_id, modifier_id) [pk]
+  }
+
+  Note: 'Join table: items and modifiers are many-to-many. Ent generates it from the MenuItem.modifiers edge, so it has no schema file.'
+}
+
+Table modifiers {
+  id uuid [pk]
+  restaurant_id uuid [not null, ref: > restaurants.id]
+  name varchar(255) [not null, note: 'e.g. Choose size']
+  min_select bigint [not null, default: 0, note: 'Different options that must be chosen; 0 = optional. Check: >= 0']
+  max_select bigint [not null, default: 1, note: 'Different options that can be chosen. Check: >= 1 and >= min_select']
+  deleted_at timestamptz [note: 'Soft delete: null while in use']
+  update_time timestamptz [not null]
+
+  indexes {
+    restaurant_id [note: 'only where deleted_at IS NULL']
+  }
+}
+
+Table modifier_options {
+  id uuid [pk]
+  modifier_id uuid [not null, ref: > modifiers.id]
+  name varchar(255) [not null, note: 'e.g. Large']
+  price double [not null, default: 0]
+  available boolean [not null, default: true]
+  pre_select boolean [not null, default: false]
+  max_quantity bigint [not null, default: 1, note: 'e.g. 2 = up to two extra eggs per item. Check: >= 1']
+  position bigint [not null, default: 0, note: 'Place in the list, starting at 0']
+  deleted_at timestamptz [note: 'Soft delete: null while in use']
+  update_time timestamptz [not null]
+
+  indexes {
+    modifier_id [note: 'only where deleted_at IS NULL']
+  }
+}
+
+// ---------- Orders ----------
+
+Enum order_type {
+  DINE_IN
+  TAKEOUT
+  DELIVERY
+}
+
+Enum order_status {
+  OPEN
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+Enum payment_status {
+  UNPAID
+  PENDING
+  PAID
+  REFUNDED
+}
+
+Table orders {
+  id uuid [pk]
+  restaurant_id uuid [not null, ref: > restaurants.id]
+  order_type order_type [not null]
+  order_status order_status [not null, default: 'OPEN']
+  payment_status payment_status [not null, default: 'UNPAID']
+  update_time timestamptz [not null]
+}
+
+Table order_items {
+  id uuid [pk]
+  order_id uuid [not null, ref: > orders.id]
+  menu_item_id uuid [not null, ref: > menu_items.id]
+  quantity bigint [not null, default: 1]
+  special_instructions varchar
+  item_name varchar [not null, note: 'Copied when the order is placed']
+  item_price double [not null, note: 'Copied when the order is placed']
+}
+
+Table order_item_modifier_options {
+  id bigint [pk, increment]
+  order_item_id uuid [not null, ref: > order_items.id]
+  modifier_option_id uuid [not null, ref: > modifier_options.id]
+  quantity bigint [not null, default: 1]
+  option_name varchar [not null, note: 'Copied when the order is placed']
+  option_price double [not null, note: 'Copied when the order is placed']
+
+  indexes {
+    (order_item_id, modifier_option_id) [unique]
+  }
+}
+
+// ---------- Restaurants and users ----------
+
+Enum restaurant_status {
+  active
+  inactive
+  closed
+}
+
+Table restaurants {
+  id uuid [pk]
+  owner_id uuid [not null, ref: > users.id]
+  logo_media_asset_id uuid [ref: > media_assets.id]
+  cover_image_media_asset_id uuid [ref: > media_assets.id]
+  name varchar [not null]
+  description text
+  phone varchar
+  email varchar
+  address varchar
+  city varchar
+  state varchar
+  zip_code varchar
+  country varchar
+  status restaurant_status [not null, default: 'active']
+  operating_hours jsonb
+  currency varchar
+  update_time timestamptz [not null]
+}
+
+Table users {
+  id uuid [pk]
+  name varchar(255) [not null]
+  email varchar [unique]
+  email_verified boolean [not null, default: false]
+  phone_number varchar [not null, default: '']
+  is_active boolean [not null, default: true]
+  password_hash varchar
+  update_time timestamptz [not null]
+}
+
+Table user_auth_providers {
+  id bigint [pk, increment]
+  user_id uuid [not null, ref: > users.id]
+  provider varchar(100) [not null]
+  provider_user_id varchar(255) [not null]
+  update_time timestamptz [not null]
+}
+
+Table refresh_tokens {
+  id uuid [pk]
+  user_id uuid [not null, ref: > users.id]
+  token varchar [not null, unique]
+  expires_at timestamptz [not null]
+  revoked boolean [not null, default: false]
+  revoked_at timestamptz
+  replaced_by uuid [unique, ref: - refresh_tokens.id, note: 'Token that replaced this one during rotation']
+  last_used_at timestamptz
+  update_time timestamptz [not null]
+
+  indexes {
+    user_id
+    (revoked, expires_at)
+    expires_at
+  }
+}
+
+// ---------- Media ----------
+
+Enum media_upload_purpose {
+  menu_item_image
+  restaurant_logo
+  restaurant_cover_image
+}
+
+Enum media_asset_status {
+  active
+  deleted
+}
+
+Table media_uploads {
+  id uuid [pk]
+  owner_id uuid [not null, ref: > users.id]
+  purpose media_upload_purpose [not null]
+  object_key varchar(1024) [not null, unique]
+  final_key varchar(1024) [not null, unique]
+  expires_at timestamptz [not null]
+  create_time timestamptz [not null]
+  update_time timestamptz [not null]
+
+  indexes {
+    owner_id
+    expires_at
+  }
+
+  Note: 'A row exists only while its upload is pending; consuming it deletes the row.'
+}
+
+Table media_assets {
+  id uuid [pk]
+  uploaded_by_user_id uuid [not null, ref: > users.id]
+  storage_key varchar(1024) [not null, unique]
+  content_type varchar(255) [not null]
+  size_bytes bigint [not null]
+  status media_asset_status [not null, default: 'active']
+  create_time timestamptz [not null]
+  update_time timestamptz [not null]
+
+  indexes {
+    uploaded_by_user_id
+  }
+}
+
+TableGroup menu {
+  categories
+  menu_items
+  menu_item_modifiers
+  modifiers
+  modifier_options
+}
+
+TableGroup ordering {
+  orders
+  order_items
+  order_item_modifier_options
+}
+
+TableGroup accounts {
+  restaurants
+  users
+  user_auth_providers
+  refresh_tokens
+}
+
+TableGroup media {
+  media_uploads
+  media_assets
+}

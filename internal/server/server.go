@@ -91,10 +91,9 @@ func (s *Server) routes() {
 	categoryService := services.NewCategoryService(categoryRepo, restaurantService)
 	authService := services.NewAuthService(s.cfg.Auth, userRepo, refreshTokenRepo)
 	userService := services.NewUserService(userRepo)
-	menuItemService := services.NewMenuItemService(menuitemRepo, categoryRepo, restaurantService, mediaService)
-	modifierService := services.NewModifierService(modifierRepo)
-	modifierOptionService := services.NewModifierOptionService(modifierOptionRepo)
-	orderService := services.NewOrderService(orderRepo, menuitemRepo, modifierOptionRepo)
+	menuItemService := services.NewMenuItemService(menuitemRepo, categoryRepo, modifierRepo, restaurantService, mediaService)
+	modifierService := services.NewModifierService(transactor, modifierRepo, modifierOptionRepo, restaurantService)
+	orderService := services.NewOrderService(transactor, orderRepo, menuitemRepo, modifierOptionRepo)
 
 	// initialize handlers
 	categoryHandler := handler.NewCategoryHandler(categoryService)
@@ -103,7 +102,6 @@ func (s *Server) routes() {
 	restaurantHandler := handler.NewRestaurantHandler(restaurantService)
 	menuItemHandler := handler.NewMenuItemHandler(menuItemService)
 	modifierHandler := handler.NewModifierHandler(modifierService)
-	modifierOptionHandler := handler.NewModifierOptionHandler(modifierOptionService)
 	orderHandler := handler.NewOrderHandler(orderService)
 
 	JwtMiddleware := s.middlewares.JWTMiddleware(s.cfg.Auth.JwtSecret)
@@ -170,6 +168,8 @@ func (s *Server) routes() {
 			menuItems.POST("/:id/images/:slot/uploads", menuItemHandler.CreateMenuItemImageUpload)
 			menuItems.PUT("/:id/images/:slot", menuItemHandler.UpdateMenuItemImage)
 			menuItems.DELETE("/:id/images/:slot", menuItemHandler.DeleteMenuItemImage)
+			menuItems.PUT("/:id/modifiers/:modifier_id", menuItemHandler.AttachMenuItemModifier)
+			menuItems.DELETE("/:id/modifiers/:modifier_id", menuItemHandler.DetachMenuItemModifier)
 		}
 
 		modifiers := api.Group("/modifiers")
@@ -182,16 +182,6 @@ func (s *Server) routes() {
 			modifiers.GET(":id", modifierHandler.GetModifier)
 			modifiers.PATCH(":id", modifierHandler.UpdateModifier)
 			modifiers.DELETE(":id", modifierHandler.DeleteModifier)
-
-			// Modifier options endpoints
-			options := modifiers.Group("/options")
-			{
-				options.POST("", modifierOptionHandler.CreateModifierOption)
-				options.GET("", modifierOptionHandler.GetAllModifierOptions)
-				options.GET(":id", modifierOptionHandler.GetModifierOption)
-				options.PATCH(":id", modifierOptionHandler.UpdateModifierOption)
-				options.DELETE(":id", modifierOptionHandler.DeleteModifierOption)
-			}
 		}
 
 		orders := api.Group("/orders")

@@ -917,7 +917,7 @@ func (c *MenuItemClient) QueryModifiers(_m *MenuItem) *ModifierQuery {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(menuitem.Table, menuitem.FieldID, id),
 			sqlgraph.To(modifier.Table, modifier.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, menuitem.ModifiersTable, menuitem.ModifiersColumn),
+			sqlgraph.Edge(sqlgraph.M2M, false, menuitem.ModifiersTable, menuitem.ModifiersPrimaryKey...),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1130,7 +1130,7 @@ func (c *ModifierClient) QueryMenuItems(_m *Modifier) *MenuItemQuery {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(modifier.Table, modifier.FieldID, id),
 			sqlgraph.To(menuitem.Table, menuitem.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, modifier.MenuItemsTable, modifier.MenuItemsColumn),
+			sqlgraph.Edge(sqlgraph.M2M, true, modifier.MenuItemsTable, modifier.MenuItemsPrimaryKey...),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil

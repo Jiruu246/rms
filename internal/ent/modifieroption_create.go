@@ -57,20 +57,6 @@ func (_c *ModifierOptionCreate) SetNillablePrice(v *float64) *ModifierOptionCrea
 	return _c
 }
 
-// SetImageURL sets the "image_url" field.
-func (_c *ModifierOptionCreate) SetImageURL(v string) *ModifierOptionCreate {
-	_c.mutation.SetImageURL(v)
-	return _c
-}
-
-// SetNillableImageURL sets the "image_url" field if the given value is not nil.
-func (_c *ModifierOptionCreate) SetNillableImageURL(v *string) *ModifierOptionCreate {
-	if v != nil {
-		_c.SetImageURL(*v)
-	}
-	return _c
-}
-
 // SetAvailable sets the "available" field.
 func (_c *ModifierOptionCreate) SetAvailable(v bool) *ModifierOptionCreate {
 	_c.mutation.SetAvailable(v)
@@ -99,9 +85,51 @@ func (_c *ModifierOptionCreate) SetNillablePreSelect(v *bool) *ModifierOptionCre
 	return _c
 }
 
+// SetMaxQuantity sets the "max_quantity" field.
+func (_c *ModifierOptionCreate) SetMaxQuantity(v int) *ModifierOptionCreate {
+	_c.mutation.SetMaxQuantity(v)
+	return _c
+}
+
+// SetNillableMaxQuantity sets the "max_quantity" field if the given value is not nil.
+func (_c *ModifierOptionCreate) SetNillableMaxQuantity(v *int) *ModifierOptionCreate {
+	if v != nil {
+		_c.SetMaxQuantity(*v)
+	}
+	return _c
+}
+
+// SetPosition sets the "position" field.
+func (_c *ModifierOptionCreate) SetPosition(v int) *ModifierOptionCreate {
+	_c.mutation.SetPosition(v)
+	return _c
+}
+
+// SetNillablePosition sets the "position" field if the given value is not nil.
+func (_c *ModifierOptionCreate) SetNillablePosition(v *int) *ModifierOptionCreate {
+	if v != nil {
+		_c.SetPosition(*v)
+	}
+	return _c
+}
+
 // SetModifierID sets the "modifier_id" field.
 func (_c *ModifierOptionCreate) SetModifierID(v uuid.UUID) *ModifierOptionCreate {
 	_c.mutation.SetModifierID(v)
+	return _c
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *ModifierOptionCreate) SetDeletedAt(v time.Time) *ModifierOptionCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *ModifierOptionCreate) SetNillableDeletedAt(v *time.Time) *ModifierOptionCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
 	return _c
 }
 
@@ -190,6 +218,14 @@ func (_c *ModifierOptionCreate) defaults() {
 		v := modifieroption.DefaultPreSelect
 		_c.mutation.SetPreSelect(v)
 	}
+	if _, ok := _c.mutation.MaxQuantity(); !ok {
+		v := modifieroption.DefaultMaxQuantity
+		_c.mutation.SetMaxQuantity(v)
+	}
+	if _, ok := _c.mutation.Position(); !ok {
+		v := modifieroption.DefaultPosition
+		_c.mutation.SetPosition(v)
+	}
 	if _, ok := _c.mutation.ID(); !ok {
 		v := modifieroption.DefaultID()
 		_c.mutation.SetID(v)
@@ -217,6 +253,17 @@ func (_c *ModifierOptionCreate) check() error {
 	}
 	if _, ok := _c.mutation.PreSelect(); !ok {
 		return &ValidationError{Name: "pre_select", err: errors.New(`ent: missing required field "ModifierOption.pre_select"`)}
+	}
+	if _, ok := _c.mutation.MaxQuantity(); !ok {
+		return &ValidationError{Name: "max_quantity", err: errors.New(`ent: missing required field "ModifierOption.max_quantity"`)}
+	}
+	if v, ok := _c.mutation.MaxQuantity(); ok {
+		if err := modifieroption.MaxQuantityValidator(v); err != nil {
+			return &ValidationError{Name: "max_quantity", err: fmt.Errorf(`ent: validator failed for field "ModifierOption.max_quantity": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Position(); !ok {
+		return &ValidationError{Name: "position", err: errors.New(`ent: missing required field "ModifierOption.position"`)}
 	}
 	if _, ok := _c.mutation.ModifierID(); !ok {
 		return &ValidationError{Name: "modifier_id", err: errors.New(`ent: missing required field "ModifierOption.modifier_id"`)}
@@ -271,10 +318,6 @@ func (_c *ModifierOptionCreate) createSpec() (*ModifierOption, *sqlgraph.CreateS
 		_spec.SetField(modifieroption.FieldPrice, field.TypeFloat64, value)
 		_node.Price = value
 	}
-	if value, ok := _c.mutation.ImageURL(); ok {
-		_spec.SetField(modifieroption.FieldImageURL, field.TypeString, value)
-		_node.ImageURL = value
-	}
 	if value, ok := _c.mutation.Available(); ok {
 		_spec.SetField(modifieroption.FieldAvailable, field.TypeBool, value)
 		_node.Available = value
@@ -282,6 +325,18 @@ func (_c *ModifierOptionCreate) createSpec() (*ModifierOption, *sqlgraph.CreateS
 	if value, ok := _c.mutation.PreSelect(); ok {
 		_spec.SetField(modifieroption.FieldPreSelect, field.TypeBool, value)
 		_node.PreSelect = value
+	}
+	if value, ok := _c.mutation.MaxQuantity(); ok {
+		_spec.SetField(modifieroption.FieldMaxQuantity, field.TypeInt, value)
+		_node.MaxQuantity = value
+	}
+	if value, ok := _c.mutation.Position(); ok {
+		_spec.SetField(modifieroption.FieldPosition, field.TypeInt, value)
+		_node.Position = value
+	}
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(modifieroption.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
 	}
 	if nodes := _c.mutation.ModifierIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

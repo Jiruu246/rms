@@ -30,7 +30,6 @@ type ModifierQuery struct {
 	withRestaurant      *RestaurantQuery
 	withModifierOptions *ModifierOptionQuery
 	withMenuItems       *MenuItemQuery
-	withFKs             bool
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -125,7 +124,7 @@ func (_q *ModifierQuery) QueryMenuItems() *MenuItemQuery {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(modifier.Table, modifier.FieldID, selector),
 			sqlgraph.To(menuitem.Table, menuitem.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, modifier.MenuItemsTable, modifier.MenuItemsColumn),
+			sqlgraph.Edge(sqlgraph.M2M, true, modifier.MenuItemsTable, modifier.MenuItemsPrimaryKey...),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -444,7 +443,6 @@ func (_q *ModifierQuery) prepareQuery(ctx context.Context) error {
 func (_q *ModifierQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Modifier, error) {
 	var (
 		nodes       = []*Modifier{}
-		withFKs     = _q.withFKs
 		_spec       = _q.querySpec()
 		loadedTypes = [3]bool{
 			_q.withRestaurant != nil,
@@ -452,9 +450,6 @@ func (_q *ModifierQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Mod
 			_q.withMenuItems != nil,
 		}
 	)
-	if withFKs {
-		_spec.Node.Columns = append(_spec.Node.Columns, modifier.ForeignKeys...)
-	}
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*Modifier).scanValues(nil, columns)
 	}
@@ -556,33 +551,63 @@ func (_q *ModifierQuery) loadModifierOptions(ctx context.Context, query *Modifie
 	return nil
 }
 func (_q *ModifierQuery) loadMenuItems(ctx context.Context, query *MenuItemQuery, nodes []*Modifier, init func(*Modifier), assign func(*Modifier, *MenuItem)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[uuid.UUID]*Modifier)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
+	edgeIDs := make([]driver.Value, len(nodes))
+	byID := make(map[uuid.UUID]*Modifier)
+	nids := make(map[uuid.UUID]map[*Modifier]struct{})
+	for i, node := range nodes {
+		edgeIDs[i] = node.ID
+		byID[node.ID] = node
 		if init != nil {
-			init(nodes[i])
+			init(node)
 		}
 	}
-	query.withFKs = true
-	query.Where(predicate.MenuItem(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(modifier.MenuItemsColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
+	query.Where(func(s *sql.Selector) {
+		joinT := sql.Table(modifier.MenuItemsTable)
+		s.Join(joinT).On(s.C(menuitem.FieldID), joinT.C(modifier.MenuItemsPrimaryKey[0]))
+		s.Where(sql.InValues(joinT.C(modifier.MenuItemsPrimaryKey[1]), edgeIDs...))
+		columns := s.SelectedColumns()
+		s.Select(joinT.C(modifier.MenuItemsPrimaryKey[1]))
+		s.AppendSelect(columns...)
+		s.SetDistinct(false)
+	})
+	if err := query.prepareQuery(ctx); err != nil {
+		return err
+	}
+	qr := QuerierFunc(func(ctx context.Context, q Query) (Value, error) {
+		return query.sqlAll(ctx, func(_ context.Context, spec *sqlgraph.QuerySpec) {
+			assign := spec.Assign
+			values := spec.ScanValues
+			spec.ScanValues = func(columns []string) ([]any, error) {
+				values, err := values(columns[1:])
+				if err != nil {
+					return nil, err
+				}
+				return append([]any{new(uuid.UUID)}, values...), nil
+			}
+			spec.Assign = func(columns []string, values []any) error {
+				outValue := *values[0].(*uuid.UUID)
+				inValue := *values[1].(*uuid.UUID)
+				if nids[inValue] == nil {
+					nids[inValue] = map[*Modifier]struct{}{byID[outValue]: {}}
+					return assign(columns[1:], values[1:])
+				}
+				nids[inValue][byID[outValue]] = struct{}{}
+				return nil
+			}
+		})
+	})
+	neighbors, err := withInterceptors[[]*MenuItem](ctx, query, qr, query.inters)
 	if err != nil {
 		return err
 	}
 	for _, n := range neighbors {
-		fk := n.modifier_menu_items
-		if fk == nil {
-			return fmt.Errorf(`foreign-key "modifier_menu_items" is nil for node %v`, n.ID)
-		}
-		node, ok := nodeids[*fk]
+		nodes, ok := nids[n.ID]
 		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "modifier_menu_items" returned %v for node %v`, *fk, n.ID)
+			return fmt.Errorf(`unexpected "menu_items" node returned %v`, n.ID)
 		}
-		assign(node, n)
+		for kn := range nodes {
+			assign(kn, n)
+		}
 	}
 	return nil
 }

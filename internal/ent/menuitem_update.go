@@ -456,10 +456,10 @@ func (_u *MenuItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.ModifiersCleared() {
 		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
+			Rel:     sqlgraph.M2M,
 			Inverse: false,
 			Table:   menuitem.ModifiersTable,
-			Columns: []string{menuitem.ModifiersColumn},
+			Columns: menuitem.ModifiersPrimaryKey,
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(modifier.FieldID, field.TypeUUID),
@@ -469,10 +469,10 @@ func (_u *MenuItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if nodes := _u.mutation.RemovedModifiersIDs(); len(nodes) > 0 && !_u.mutation.ModifiersCleared() {
 		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
+			Rel:     sqlgraph.M2M,
 			Inverse: false,
 			Table:   menuitem.ModifiersTable,
-			Columns: []string{menuitem.ModifiersColumn},
+			Columns: menuitem.ModifiersPrimaryKey,
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(modifier.FieldID, field.TypeUUID),
@@ -485,10 +485,10 @@ func (_u *MenuItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if nodes := _u.mutation.ModifiersIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
+			Rel:     sqlgraph.M2M,
 			Inverse: false,
 			Table:   menuitem.ModifiersTable,
-			Columns: []string{menuitem.ModifiersColumn},
+			Columns: menuitem.ModifiersPrimaryKey,
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(modifier.FieldID, field.TypeUUID),
@@ -1045,10 +1045,10 @@ func (_u *MenuItemUpdateOne) sqlSave(ctx context.Context) (_node *MenuItem, err 
 	}
 	if _u.mutation.ModifiersCleared() {
 		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
+			Rel:     sqlgraph.M2M,
 			Inverse: false,
 			Table:   menuitem.ModifiersTable,
-			Columns: []string{menuitem.ModifiersColumn},
+			Columns: menuitem.ModifiersPrimaryKey,
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(modifier.FieldID, field.TypeUUID),
@@ -1058,10 +1058,10 @@ func (_u *MenuItemUpdateOne) sqlSave(ctx context.Context) (_node *MenuItem, err 
 	}
 	if nodes := _u.mutation.RemovedModifiersIDs(); len(nodes) > 0 && !_u.mutation.ModifiersCleared() {
 		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
+			Rel:     sqlgraph.M2M,
 			Inverse: false,
 			Table:   menuitem.ModifiersTable,
-			Columns: []string{menuitem.ModifiersColumn},
+			Columns: menuitem.ModifiersPrimaryKey,
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(modifier.FieldID, field.TypeUUID),
@@ -1074,10 +1074,10 @@ func (_u *MenuItemUpdateOne) sqlSave(ctx context.Context) (_node *MenuItem, err 
 	}
 	if nodes := _u.mutation.ModifiersIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
+			Rel:     sqlgraph.M2M,
 			Inverse: false,
 			Table:   menuitem.ModifiersTable,
-			Columns: []string{menuitem.ModifiersColumn},
+			Columns: menuitem.ModifiersPrimaryKey,
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(modifier.FieldID, field.TypeUUID),

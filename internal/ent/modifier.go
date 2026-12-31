@@ -23,19 +23,18 @@ type Modifier struct {
 	UpdateTime time.Time `json:"update_time,omitempty"`
 	// Modifier name
 	Name string `json:"name,omitempty"`
-	// Whether the modifier is required
-	Required bool `json:"required,omitempty"`
-	// Whether multiple selections are allowed
-	MultiSelect bool `json:"multi_select,omitempty"`
-	// Maximum number of selections allowed
-	Max int `json:"max,omitempty"`
+	// How many different options must be chosen; 0 makes the modifier optional
+	MinSelect int `json:"min_select,omitempty"`
+	// How many different options can be chosen
+	MaxSelect int `json:"max_select,omitempty"`
 	// ID of the restaurant this modifier belongs to
 	RestaurantID uuid.UUID `json:"restaurant_id,omitempty"`
+	// When the modifier was deleted; null while it is in use
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ModifierQuery when eager-loading is set.
-	Edges               ModifierEdges `json:"edges"`
-	menu_item_modifiers *uuid.UUID
-	selectValues        sql.SelectValues
+	Edges        ModifierEdges `json:"edges"`
+	selectValues sql.SelectValues
 }
 
 // ModifierEdges holds the relations/edges for other nodes in the graph.
@@ -85,18 +84,14 @@ func (*Modifier) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case modifier.FieldRequired, modifier.FieldMultiSelect:
-			values[i] = new(sql.NullBool)
-		case modifier.FieldMax:
+		case modifier.FieldMinSelect, modifier.FieldMaxSelect:
 			values[i] = new(sql.NullInt64)
 		case modifier.FieldName:
 			values[i] = new(sql.NullString)
-		case modifier.FieldUpdateTime:
+		case modifier.FieldUpdateTime, modifier.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
 		case modifier.FieldID, modifier.FieldRestaurantID:
 			values[i] = new(uuid.UUID)
-		case modifier.ForeignKeys[0]: // menu_item_modifiers
-			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
 		default:
 			values[i] = new(sql.UnknownType)
 		}
@@ -130,23 +125,17 @@ func (_m *Modifier) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Name = value.String
 			}
-		case modifier.FieldRequired:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field required", values[i])
-			} else if value.Valid {
-				_m.Required = value.Bool
-			}
-		case modifier.FieldMultiSelect:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field multi_select", values[i])
-			} else if value.Valid {
-				_m.MultiSelect = value.Bool
-			}
-		case modifier.FieldMax:
+		case modifier.FieldMinSelect:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field max", values[i])
+				return fmt.Errorf("unexpected type %T for field min_select", values[i])
 			} else if value.Valid {
-				_m.Max = int(value.Int64)
+				_m.MinSelect = int(value.Int64)
+			}
+		case modifier.FieldMaxSelect:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field max_select", values[i])
+			} else if value.Valid {
+				_m.MaxSelect = int(value.Int64)
 			}
 		case modifier.FieldRestaurantID:
 			if value, ok := values[i].(*uuid.UUID); !ok {
@@ -154,12 +143,12 @@ func (_m *Modifier) assignValues(columns []string, values []any) error {
 			} else if value != nil {
 				_m.RestaurantID = *value
 			}
-		case modifier.ForeignKeys[0]:
-			if value, ok := values[i].(*sql.NullScanner); !ok {
-				return fmt.Errorf("unexpected type %T for field menu_item_modifiers", values[i])
+		case modifier.FieldDeletedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
 			} else if value.Valid {
-				_m.menu_item_modifiers = new(uuid.UUID)
-				*_m.menu_item_modifiers = *value.S.(*uuid.UUID)
+				_m.DeletedAt = new(time.Time)
+				*_m.DeletedAt = value.Time
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -218,17 +207,19 @@ func (_m *Modifier) String() string {
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
 	builder.WriteString(", ")
-	builder.WriteString("required=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Required))
+	builder.WriteString("min_select=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MinSelect))
 	builder.WriteString(", ")
-	builder.WriteString("multi_select=")
-	builder.WriteString(fmt.Sprintf("%v", _m.MultiSelect))
-	builder.WriteString(", ")
-	builder.WriteString("max=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Max))
+	builder.WriteString("max_select=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MaxSelect))
 	builder.WriteString(", ")
 	builder.WriteString("restaurant_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RestaurantID))
+	builder.WriteString(", ")
+	if v := _m.DeletedAt; v != nil {
+		builder.WriteString("deleted_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

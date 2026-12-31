@@ -26,19 +26,23 @@ type MenuItemService interface {
 	CreateImageUpload(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.MenuItemImageSlot, req *dto.CreateUploadRequest) (*dto.CreateUploadResult, error)
 	UpdateImage(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.MenuItemImageSlot, uploadID uuid.UUID) (*dto.MenuItem, error)
 	ClearImage(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.MenuItemImageSlot) (*dto.MenuItem, error)
+	AttachModifier(ctx context.Context, actor authz.Actor, id uuid.UUID, modifierID uuid.UUID) error
+	DetachModifier(ctx context.Context, actor authz.Actor, id uuid.UUID, modifierID uuid.UUID) error
 }
 
 type menuItemService struct {
 	repo              repos.MenuItemRepository
 	categoryRepo      repos.CategoryRepository
+	modifierRepo      repos.ModifierRepository
 	restaurantService RestaurantService
 	images            mediaSlots[dto.MenuItemImageSlot, *dto.MenuItem]
 }
 
-func NewMenuItemService(repo repos.MenuItemRepository, categoryRepo repos.CategoryRepository, restaurantService RestaurantService, mediaService MediaService) MenuItemService {
+func NewMenuItemService(repo repos.MenuItemRepository, categoryRepo repos.CategoryRepository, modifierRepo repos.ModifierRepository, restaurantService RestaurantService, mediaService MediaService) MenuItemService {
 	s := &menuItemService{
 		repo:              repo,
 		categoryRepo:      categoryRepo,
+		modifierRepo:      modifierRepo,
 		restaurantService: restaurantService,
 	}
 	s.images = mediaSlots[dto.MenuItemImageSlot, *dto.MenuItem]{
@@ -103,7 +107,7 @@ func (s *menuItemService) GetByID(ctx context.Context, actor authz.Actor, id uui
 		return nil, err
 	}
 
-	return s.repo.GetByID(ctx, resource.RestaurantID, id)
+	return s.repo.GetByID(ctx, resource.RestaurantID, id, repos.WithModifiers(repos.WithModifierOptions()))
 }
 
 func (s *menuItemService) Update(ctx context.Context, actor authz.Actor, id uuid.UUID, req *dto.UpdateMenuItemRequest) (*dto.MenuItem, error) {
@@ -143,6 +147,30 @@ func (s *menuItemService) UpdateImage(ctx context.Context, actor authz.Actor, id
 
 func (s *menuItemService) ClearImage(ctx context.Context, actor authz.Actor, id uuid.UUID, slot dto.MenuItemImageSlot) (*dto.MenuItem, error) {
 	return s.images.Clear(ctx, actor, id, slot)
+}
+
+// AttachModifier looks the modifier up in the item's own restaurant, so another
+// restaurant's modifier is not found.
+func (s *menuItemService) AttachModifier(ctx context.Context, actor authz.Actor, id uuid.UUID, modifierID uuid.UUID) error {
+	resource, err := s.authorize(ctx, actor, id)
+	if err != nil {
+		return err
+	}
+
+	if _, err := s.modifierRepo.GetByID(ctx, resource.RestaurantID, modifierID); err != nil {
+		return err
+	}
+
+	return s.repo.AttachModifier(ctx, resource.RestaurantID, id, modifierID)
+}
+
+func (s *menuItemService) DetachModifier(ctx context.Context, actor authz.Actor, id uuid.UUID, modifierID uuid.UUID) error {
+	resource, err := s.authorize(ctx, actor, id)
+	if err != nil {
+		return err
+	}
+
+	return s.repo.DetachModifier(ctx, resource.RestaurantID, id, modifierID)
 }
 
 func (s *menuItemService) authorize(ctx context.Context, actor authz.Actor, id uuid.UUID) (authz.Resource, error) {

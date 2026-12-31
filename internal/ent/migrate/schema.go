@@ -127,7 +127,6 @@ var (
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "category_id", Type: field.TypeUUID, Nullable: true},
 		{Name: "image_media_asset_id", Type: field.TypeUUID, Nullable: true},
-		{Name: "modifier_menu_items", Type: field.TypeUUID, Nullable: true},
 		{Name: "restaurant_id", Type: field.TypeUUID},
 	}
 	// MenuItemsTable holds the schema information for the "menu_items" table.
@@ -149,14 +148,8 @@ var (
 				OnDelete:   schema.SetNull,
 			},
 			{
-				Symbol:     "menu_items_modifiers_menu_items",
-				Columns:    []*schema.Column{MenuItemsColumns[10]},
-				RefColumns: []*schema.Column{ModifiersColumns[0]},
-				OnDelete:   schema.SetNull,
-			},
-			{
 				Symbol:     "menu_items_restaurants_menu_items",
-				Columns:    []*schema.Column{MenuItemsColumns[11]},
+				Columns:    []*schema.Column{MenuItemsColumns[10]},
 				RefColumns: []*schema.Column{RestaurantsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -165,7 +158,7 @@ var (
 			{
 				Name:    "menuitem_restaurant_id_create_time_id",
 				Unique:  false,
-				Columns: []*schema.Column{MenuItemsColumns[11], MenuItemsColumns[2], MenuItemsColumns[0]},
+				Columns: []*schema.Column{MenuItemsColumns[10], MenuItemsColumns[2], MenuItemsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						MenuItemsColumns[2].Name: true,
@@ -180,10 +173,9 @@ var (
 		{Name: "id", Type: field.TypeUUID},
 		{Name: "update_time", Type: field.TypeTime},
 		{Name: "name", Type: field.TypeString, Size: 255},
-		{Name: "required", Type: field.TypeBool, Default: false},
-		{Name: "multi_select", Type: field.TypeBool, Default: false},
-		{Name: "max", Type: field.TypeInt, Default: 1},
-		{Name: "menu_item_modifiers", Type: field.TypeUUID, Nullable: true},
+		{Name: "min_select", Type: field.TypeInt, Default: 0},
+		{Name: "max_select", Type: field.TypeInt, Default: 1},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "restaurant_id", Type: field.TypeUUID},
 	}
 	// ModifiersTable holds the schema information for the "modifiers" table.
@@ -193,16 +185,20 @@ var (
 		PrimaryKey: []*schema.Column{ModifiersColumns[0]},
 		ForeignKeys: []*schema.ForeignKey{
 			{
-				Symbol:     "modifiers_menu_items_modifiers",
-				Columns:    []*schema.Column{ModifiersColumns[6]},
-				RefColumns: []*schema.Column{MenuItemsColumns[0]},
-				OnDelete:   schema.SetNull,
-			},
-			{
 				Symbol:     "modifiers_restaurants_modifiers",
-				Columns:    []*schema.Column{ModifiersColumns[7]},
+				Columns:    []*schema.Column{ModifiersColumns[6]},
 				RefColumns: []*schema.Column{RestaurantsColumns[0]},
 				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "modifier_restaurant_id",
+				Unique:  false,
+				Columns: []*schema.Column{ModifiersColumns[6]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "deleted_at IS NULL",
+				},
 			},
 		},
 	}
@@ -212,9 +208,11 @@ var (
 		{Name: "update_time", Type: field.TypeTime},
 		{Name: "name", Type: field.TypeString, Size: 255},
 		{Name: "price", Type: field.TypeFloat64, Default: 0},
-		{Name: "image_url", Type: field.TypeString, Nullable: true},
 		{Name: "available", Type: field.TypeBool, Default: true},
 		{Name: "pre_select", Type: field.TypeBool, Default: false},
+		{Name: "max_quantity", Type: field.TypeInt, Default: 1},
+		{Name: "position", Type: field.TypeInt, Default: 0},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "modifier_id", Type: field.TypeUUID},
 	}
 	// ModifierOptionsTable holds the schema information for the "modifier_options" table.
@@ -225,9 +223,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "modifier_options_modifiers_modifier_options",
-				Columns:    []*schema.Column{ModifierOptionsColumns[7]},
+				Columns:    []*schema.Column{ModifierOptionsColumns[9]},
 				RefColumns: []*schema.Column{ModifiersColumns[0]},
 				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "modifieroption_modifier_id",
+				Unique:  false,
+				Columns: []*schema.Column{ModifierOptionsColumns[9]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "deleted_at IS NULL",
+				},
 			},
 		},
 	}
@@ -454,6 +462,31 @@ var (
 			},
 		},
 	}
+	// MenuItemModifiersColumns holds the columns for the "menu_item_modifiers" table.
+	MenuItemModifiersColumns = []*schema.Column{
+		{Name: "menu_item_id", Type: field.TypeUUID},
+		{Name: "modifier_id", Type: field.TypeUUID},
+	}
+	// MenuItemModifiersTable holds the schema information for the "menu_item_modifiers" table.
+	MenuItemModifiersTable = &schema.Table{
+		Name:       "menu_item_modifiers",
+		Columns:    MenuItemModifiersColumns,
+		PrimaryKey: []*schema.Column{MenuItemModifiersColumns[0], MenuItemModifiersColumns[1]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "menu_item_modifiers_menu_item_id",
+				Columns:    []*schema.Column{MenuItemModifiersColumns[0]},
+				RefColumns: []*schema.Column{MenuItemsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "menu_item_modifiers_modifier_id",
+				Columns:    []*schema.Column{MenuItemModifiersColumns[1]},
+				RefColumns: []*schema.Column{ModifiersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		CategoriesTable,
@@ -469,6 +502,7 @@ var (
 		RestaurantsTable,
 		UsersTable,
 		UserAuthProvidersTable,
+		MenuItemModifiersTable,
 	}
 )
 
@@ -478,11 +512,18 @@ func init() {
 	MediaUploadsTable.ForeignKeys[0].RefTable = UsersTable
 	MenuItemsTable.ForeignKeys[0].RefTable = CategoriesTable
 	MenuItemsTable.ForeignKeys[1].RefTable = MediaAssetsTable
-	MenuItemsTable.ForeignKeys[2].RefTable = ModifiersTable
-	MenuItemsTable.ForeignKeys[3].RefTable = RestaurantsTable
-	ModifiersTable.ForeignKeys[0].RefTable = MenuItemsTable
-	ModifiersTable.ForeignKeys[1].RefTable = RestaurantsTable
+	MenuItemsTable.ForeignKeys[2].RefTable = RestaurantsTable
+	ModifiersTable.ForeignKeys[0].RefTable = RestaurantsTable
+	ModifiersTable.Annotation = &entsql.Annotation{}
+	ModifiersTable.Annotation.Checks = map[string]string{
+		"modifiers_max_select": "max_select >= 1 AND max_select >= min_select",
+		"modifiers_min_select": "min_select >= 0",
+	}
 	ModifierOptionsTable.ForeignKeys[0].RefTable = ModifiersTable
+	ModifierOptionsTable.Annotation = &entsql.Annotation{}
+	ModifierOptionsTable.Annotation.Checks = map[string]string{
+		"modifier_options_max_quantity": "max_quantity >= 1",
+	}
 	OrdersTable.ForeignKeys[0].RefTable = RestaurantsTable
 	OrderItemsTable.ForeignKeys[0].RefTable = MenuItemsTable
 	OrderItemsTable.ForeignKeys[1].RefTable = OrdersTable
@@ -494,4 +535,6 @@ func init() {
 	RestaurantsTable.ForeignKeys[1].RefTable = MediaAssetsTable
 	RestaurantsTable.ForeignKeys[2].RefTable = UsersTable
 	UserAuthProvidersTable.ForeignKeys[0].RefTable = UsersTable
+	MenuItemModifiersTable.ForeignKeys[0].RefTable = MenuItemsTable
+	MenuItemModifiersTable.ForeignKeys[1].RefTable = ModifiersTable
 }

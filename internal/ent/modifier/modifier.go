@@ -19,14 +19,14 @@ const (
 	FieldUpdateTime = "update_time"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
-	// FieldRequired holds the string denoting the required field in the database.
-	FieldRequired = "required"
-	// FieldMultiSelect holds the string denoting the multi_select field in the database.
-	FieldMultiSelect = "multi_select"
-	// FieldMax holds the string denoting the max field in the database.
-	FieldMax = "max"
+	// FieldMinSelect holds the string denoting the min_select field in the database.
+	FieldMinSelect = "min_select"
+	// FieldMaxSelect holds the string denoting the max_select field in the database.
+	FieldMaxSelect = "max_select"
 	// FieldRestaurantID holds the string denoting the restaurant_id field in the database.
 	FieldRestaurantID = "restaurant_id"
+	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
+	FieldDeletedAt = "deleted_at"
 	// EdgeRestaurant holds the string denoting the restaurant edge name in mutations.
 	EdgeRestaurant = "restaurant"
 	// EdgeModifierOptions holds the string denoting the modifier_options edge name in mutations.
@@ -49,13 +49,11 @@ const (
 	ModifierOptionsInverseTable = "modifier_options"
 	// ModifierOptionsColumn is the table column denoting the modifier_options relation/edge.
 	ModifierOptionsColumn = "modifier_id"
-	// MenuItemsTable is the table that holds the menu_items relation/edge.
-	MenuItemsTable = "menu_items"
+	// MenuItemsTable is the table that holds the menu_items relation/edge. The primary key declared below.
+	MenuItemsTable = "menu_item_modifiers"
 	// MenuItemsInverseTable is the table name for the MenuItem entity.
 	// It exists in this package in order to avoid circular dependency with the "menuitem" package.
 	MenuItemsInverseTable = "menu_items"
-	// MenuItemsColumn is the table column denoting the menu_items relation/edge.
-	MenuItemsColumn = "modifier_menu_items"
 )
 
 // Columns holds all SQL columns for modifier fields.
@@ -63,27 +61,22 @@ var Columns = []string{
 	FieldID,
 	FieldUpdateTime,
 	FieldName,
-	FieldRequired,
-	FieldMultiSelect,
-	FieldMax,
+	FieldMinSelect,
+	FieldMaxSelect,
 	FieldRestaurantID,
+	FieldDeletedAt,
 }
 
-// ForeignKeys holds the SQL foreign-keys that are owned by the "modifiers"
-// table and are not defined as standalone fields in the schema.
-var ForeignKeys = []string{
-	"menu_item_modifiers",
-}
+var (
+	// MenuItemsPrimaryKey and MenuItemsColumn2 are the table columns denoting the
+	// primary key for the menu_items relation (M2M).
+	MenuItemsPrimaryKey = []string{"menu_item_id", "modifier_id"}
+)
 
 // ValidColumn reports if the column name is valid (part of the table columns).
 func ValidColumn(column string) bool {
 	for i := range Columns {
 		if column == Columns[i] {
-			return true
-		}
-	}
-	for i := range ForeignKeys {
-		if column == ForeignKeys[i] {
 			return true
 		}
 	}
@@ -97,14 +90,14 @@ var (
 	UpdateDefaultUpdateTime func() time.Time
 	// NameValidator is a validator for the "name" field. It is called by the builders before save.
 	NameValidator func(string) error
-	// DefaultRequired holds the default value on creation for the "required" field.
-	DefaultRequired bool
-	// DefaultMultiSelect holds the default value on creation for the "multi_select" field.
-	DefaultMultiSelect bool
-	// DefaultMax holds the default value on creation for the "max" field.
-	DefaultMax int
-	// MaxValidator is a validator for the "max" field. It is called by the builders before save.
-	MaxValidator func(int) error
+	// DefaultMinSelect holds the default value on creation for the "min_select" field.
+	DefaultMinSelect int
+	// MinSelectValidator is a validator for the "min_select" field. It is called by the builders before save.
+	MinSelectValidator func(int) error
+	// DefaultMaxSelect holds the default value on creation for the "max_select" field.
+	DefaultMaxSelect int
+	// MaxSelectValidator is a validator for the "max_select" field. It is called by the builders before save.
+	MaxSelectValidator func(int) error
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
@@ -127,24 +120,24 @@ func ByName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldName, opts...).ToFunc()
 }
 
-// ByRequired orders the results by the required field.
-func ByRequired(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldRequired, opts...).ToFunc()
+// ByMinSelect orders the results by the min_select field.
+func ByMinSelect(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMinSelect, opts...).ToFunc()
 }
 
-// ByMultiSelect orders the results by the multi_select field.
-func ByMultiSelect(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMultiSelect, opts...).ToFunc()
-}
-
-// ByMax orders the results by the max field.
-func ByMax(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMax, opts...).ToFunc()
+// ByMaxSelect orders the results by the max_select field.
+func ByMaxSelect(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMaxSelect, opts...).ToFunc()
 }
 
 // ByRestaurantID orders the results by the restaurant_id field.
 func ByRestaurantID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRestaurantID, opts...).ToFunc()
+}
+
+// ByDeletedAt orders the results by the deleted_at field.
+func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
 }
 
 // ByRestaurantField orders the results by restaurant field.
@@ -199,6 +192,6 @@ func newMenuItemsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(MenuItemsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, MenuItemsTable, MenuItemsColumn),
+		sqlgraph.Edge(sqlgraph.M2M, true, MenuItemsTable, MenuItemsPrimaryKey...),
 	)
 }

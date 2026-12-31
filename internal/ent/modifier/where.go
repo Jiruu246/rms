@@ -66,24 +66,24 @@ func Name(v string) predicate.Modifier {
 	return predicate.Modifier(sql.FieldEQ(FieldName, v))
 }
 
-// Required applies equality check predicate on the "required" field. It's identical to RequiredEQ.
-func Required(v bool) predicate.Modifier {
-	return predicate.Modifier(sql.FieldEQ(FieldRequired, v))
+// MinSelect applies equality check predicate on the "min_select" field. It's identical to MinSelectEQ.
+func MinSelect(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldEQ(FieldMinSelect, v))
 }
 
-// MultiSelect applies equality check predicate on the "multi_select" field. It's identical to MultiSelectEQ.
-func MultiSelect(v bool) predicate.Modifier {
-	return predicate.Modifier(sql.FieldEQ(FieldMultiSelect, v))
-}
-
-// Max applies equality check predicate on the "max" field. It's identical to MaxEQ.
-func Max(v int) predicate.Modifier {
-	return predicate.Modifier(sql.FieldEQ(FieldMax, v))
+// MaxSelect applies equality check predicate on the "max_select" field. It's identical to MaxSelectEQ.
+func MaxSelect(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldEQ(FieldMaxSelect, v))
 }
 
 // RestaurantID applies equality check predicate on the "restaurant_id" field. It's identical to RestaurantIDEQ.
 func RestaurantID(v uuid.UUID) predicate.Modifier {
 	return predicate.Modifier(sql.FieldEQ(FieldRestaurantID, v))
+}
+
+// DeletedAt applies equality check predicate on the "deleted_at" field. It's identical to DeletedAtEQ.
+func DeletedAt(v time.Time) predicate.Modifier {
+	return predicate.Modifier(sql.FieldEQ(FieldDeletedAt, v))
 }
 
 // UpdateTimeEQ applies the EQ predicate on the "update_time" field.
@@ -191,64 +191,84 @@ func NameContainsFold(v string) predicate.Modifier {
 	return predicate.Modifier(sql.FieldContainsFold(FieldName, v))
 }
 
-// RequiredEQ applies the EQ predicate on the "required" field.
-func RequiredEQ(v bool) predicate.Modifier {
-	return predicate.Modifier(sql.FieldEQ(FieldRequired, v))
+// MinSelectEQ applies the EQ predicate on the "min_select" field.
+func MinSelectEQ(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldEQ(FieldMinSelect, v))
 }
 
-// RequiredNEQ applies the NEQ predicate on the "required" field.
-func RequiredNEQ(v bool) predicate.Modifier {
-	return predicate.Modifier(sql.FieldNEQ(FieldRequired, v))
+// MinSelectNEQ applies the NEQ predicate on the "min_select" field.
+func MinSelectNEQ(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldNEQ(FieldMinSelect, v))
 }
 
-// MultiSelectEQ applies the EQ predicate on the "multi_select" field.
-func MultiSelectEQ(v bool) predicate.Modifier {
-	return predicate.Modifier(sql.FieldEQ(FieldMultiSelect, v))
+// MinSelectIn applies the In predicate on the "min_select" field.
+func MinSelectIn(vs ...int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldIn(FieldMinSelect, vs...))
 }
 
-// MultiSelectNEQ applies the NEQ predicate on the "multi_select" field.
-func MultiSelectNEQ(v bool) predicate.Modifier {
-	return predicate.Modifier(sql.FieldNEQ(FieldMultiSelect, v))
+// MinSelectNotIn applies the NotIn predicate on the "min_select" field.
+func MinSelectNotIn(vs ...int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldNotIn(FieldMinSelect, vs...))
 }
 
-// MaxEQ applies the EQ predicate on the "max" field.
-func MaxEQ(v int) predicate.Modifier {
-	return predicate.Modifier(sql.FieldEQ(FieldMax, v))
+// MinSelectGT applies the GT predicate on the "min_select" field.
+func MinSelectGT(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldGT(FieldMinSelect, v))
 }
 
-// MaxNEQ applies the NEQ predicate on the "max" field.
-func MaxNEQ(v int) predicate.Modifier {
-	return predicate.Modifier(sql.FieldNEQ(FieldMax, v))
+// MinSelectGTE applies the GTE predicate on the "min_select" field.
+func MinSelectGTE(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldGTE(FieldMinSelect, v))
 }
 
-// MaxIn applies the In predicate on the "max" field.
-func MaxIn(vs ...int) predicate.Modifier {
-	return predicate.Modifier(sql.FieldIn(FieldMax, vs...))
+// MinSelectLT applies the LT predicate on the "min_select" field.
+func MinSelectLT(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldLT(FieldMinSelect, v))
 }
 
-// MaxNotIn applies the NotIn predicate on the "max" field.
-func MaxNotIn(vs ...int) predicate.Modifier {
-	return predicate.Modifier(sql.FieldNotIn(FieldMax, vs...))
+// MinSelectLTE applies the LTE predicate on the "min_select" field.
+func MinSelectLTE(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldLTE(FieldMinSelect, v))
 }
 
-// MaxGT applies the GT predicate on the "max" field.
-func MaxGT(v int) predicate.Modifier {
-	return predicate.Modifier(sql.FieldGT(FieldMax, v))
+// MaxSelectEQ applies the EQ predicate on the "max_select" field.
+func MaxSelectEQ(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldEQ(FieldMaxSelect, v))
 }
 
-// MaxGTE applies the GTE predicate on the "max" field.
-func MaxGTE(v int) predicate.Modifier {
-	return predicate.Modifier(sql.FieldGTE(FieldMax, v))
+// MaxSelectNEQ applies the NEQ predicate on the "max_select" field.
+func MaxSelectNEQ(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldNEQ(FieldMaxSelect, v))
 }
 
-// MaxLT applies the LT predicate on the "max" field.
-func MaxLT(v int) predicate.Modifier {
-	return predicate.Modifier(sql.FieldLT(FieldMax, v))
+// MaxSelectIn applies the In predicate on the "max_select" field.
+func MaxSelectIn(vs ...int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldIn(FieldMaxSelect, vs...))
 }
 
-// MaxLTE applies the LTE predicate on the "max" field.
-func MaxLTE(v int) predicate.Modifier {
-	return predicate.Modifier(sql.FieldLTE(FieldMax, v))
+// MaxSelectNotIn applies the NotIn predicate on the "max_select" field.
+func MaxSelectNotIn(vs ...int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldNotIn(FieldMaxSelect, vs...))
+}
+
+// MaxSelectGT applies the GT predicate on the "max_select" field.
+func MaxSelectGT(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldGT(FieldMaxSelect, v))
+}
+
+// MaxSelectGTE applies the GTE predicate on the "max_select" field.
+func MaxSelectGTE(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldGTE(FieldMaxSelect, v))
+}
+
+// MaxSelectLT applies the LT predicate on the "max_select" field.
+func MaxSelectLT(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldLT(FieldMaxSelect, v))
+}
+
+// MaxSelectLTE applies the LTE predicate on the "max_select" field.
+func MaxSelectLTE(v int) predicate.Modifier {
+	return predicate.Modifier(sql.FieldLTE(FieldMaxSelect, v))
 }
 
 // RestaurantIDEQ applies the EQ predicate on the "restaurant_id" field.
@@ -269,6 +289,56 @@ func RestaurantIDIn(vs ...uuid.UUID) predicate.Modifier {
 // RestaurantIDNotIn applies the NotIn predicate on the "restaurant_id" field.
 func RestaurantIDNotIn(vs ...uuid.UUID) predicate.Modifier {
 	return predicate.Modifier(sql.FieldNotIn(FieldRestaurantID, vs...))
+}
+
+// DeletedAtEQ applies the EQ predicate on the "deleted_at" field.
+func DeletedAtEQ(v time.Time) predicate.Modifier {
+	return predicate.Modifier(sql.FieldEQ(FieldDeletedAt, v))
+}
+
+// DeletedAtNEQ applies the NEQ predicate on the "deleted_at" field.
+func DeletedAtNEQ(v time.Time) predicate.Modifier {
+	return predicate.Modifier(sql.FieldNEQ(FieldDeletedAt, v))
+}
+
+// DeletedAtIn applies the In predicate on the "deleted_at" field.
+func DeletedAtIn(vs ...time.Time) predicate.Modifier {
+	return predicate.Modifier(sql.FieldIn(FieldDeletedAt, vs...))
+}
+
+// DeletedAtNotIn applies the NotIn predicate on the "deleted_at" field.
+func DeletedAtNotIn(vs ...time.Time) predicate.Modifier {
+	return predicate.Modifier(sql.FieldNotIn(FieldDeletedAt, vs...))
+}
+
+// DeletedAtGT applies the GT predicate on the "deleted_at" field.
+func DeletedAtGT(v time.Time) predicate.Modifier {
+	return predicate.Modifier(sql.FieldGT(FieldDeletedAt, v))
+}
+
+// DeletedAtGTE applies the GTE predicate on the "deleted_at" field.
+func DeletedAtGTE(v time.Time) predicate.Modifier {
+	return predicate.Modifier(sql.FieldGTE(FieldDeletedAt, v))
+}
+
+// DeletedAtLT applies the LT predicate on the "deleted_at" field.
+func DeletedAtLT(v time.Time) predicate.Modifier {
+	return predicate.Modifier(sql.FieldLT(FieldDeletedAt, v))
+}
+
+// DeletedAtLTE applies the LTE predicate on the "deleted_at" field.
+func DeletedAtLTE(v time.Time) predicate.Modifier {
+	return predicate.Modifier(sql.FieldLTE(FieldDeletedAt, v))
+}
+
+// DeletedAtIsNil applies the IsNil predicate on the "deleted_at" field.
+func DeletedAtIsNil() predicate.Modifier {
+	return predicate.Modifier(sql.FieldIsNull(FieldDeletedAt))
+}
+
+// DeletedAtNotNil applies the NotNil predicate on the "deleted_at" field.
+func DeletedAtNotNil() predicate.Modifier {
+	return predicate.Modifier(sql.FieldNotNull(FieldDeletedAt))
 }
 
 // HasRestaurant applies the HasEdge predicate on the "restaurant" edge.
@@ -322,7 +392,7 @@ func HasMenuItems() predicate.Modifier {
 	return predicate.Modifier(func(s *sql.Selector) {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, MenuItemsTable, MenuItemsColumn),
+			sqlgraph.Edge(sqlgraph.M2M, true, MenuItemsTable, MenuItemsPrimaryKey...),
 		)
 		sqlgraph.HasNeighbors(s, step)
 	})

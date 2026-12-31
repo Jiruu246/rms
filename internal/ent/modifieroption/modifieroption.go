@@ -21,14 +21,18 @@ const (
 	FieldName = "name"
 	// FieldPrice holds the string denoting the price field in the database.
 	FieldPrice = "price"
-	// FieldImageURL holds the string denoting the image_url field in the database.
-	FieldImageURL = "image_url"
 	// FieldAvailable holds the string denoting the available field in the database.
 	FieldAvailable = "available"
 	// FieldPreSelect holds the string denoting the pre_select field in the database.
 	FieldPreSelect = "pre_select"
+	// FieldMaxQuantity holds the string denoting the max_quantity field in the database.
+	FieldMaxQuantity = "max_quantity"
+	// FieldPosition holds the string denoting the position field in the database.
+	FieldPosition = "position"
 	// FieldModifierID holds the string denoting the modifier_id field in the database.
 	FieldModifierID = "modifier_id"
+	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
+	FieldDeletedAt = "deleted_at"
 	// EdgeModifier holds the string denoting the modifier edge name in mutations.
 	EdgeModifier = "modifier"
 	// EdgeOrderItemModifierOptions holds the string denoting the order_item_modifier_options edge name in mutations.
@@ -57,10 +61,12 @@ var Columns = []string{
 	FieldUpdateTime,
 	FieldName,
 	FieldPrice,
-	FieldImageURL,
 	FieldAvailable,
 	FieldPreSelect,
+	FieldMaxQuantity,
+	FieldPosition,
 	FieldModifierID,
+	FieldDeletedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -86,6 +92,12 @@ var (
 	DefaultAvailable bool
 	// DefaultPreSelect holds the default value on creation for the "pre_select" field.
 	DefaultPreSelect bool
+	// DefaultMaxQuantity holds the default value on creation for the "max_quantity" field.
+	DefaultMaxQuantity int
+	// MaxQuantityValidator is a validator for the "max_quantity" field. It is called by the builders before save.
+	MaxQuantityValidator func(int) error
+	// DefaultPosition holds the default value on creation for the "position" field.
+	DefaultPosition int
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
@@ -113,11 +125,6 @@ func ByPrice(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPrice, opts...).ToFunc()
 }
 
-// ByImageURL orders the results by the image_url field.
-func ByImageURL(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldImageURL, opts...).ToFunc()
-}
-
 // ByAvailable orders the results by the available field.
 func ByAvailable(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAvailable, opts...).ToFunc()
@@ -128,9 +135,24 @@ func ByPreSelect(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPreSelect, opts...).ToFunc()
 }
 
+// ByMaxQuantity orders the results by the max_quantity field.
+func ByMaxQuantity(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMaxQuantity, opts...).ToFunc()
+}
+
+// ByPosition orders the results by the position field.
+func ByPosition(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPosition, opts...).ToFunc()
+}
+
 // ByModifierID orders the results by the modifier_id field.
 func ByModifierID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldModifierID, opts...).ToFunc()
+}
+
+// ByDeletedAt orders the results by the deleted_at field.
+func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
 }
 
 // ByModifierField orders the results by modifier field.

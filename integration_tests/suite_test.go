@@ -1,10 +1,13 @@
 package integration_tests
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"time"
@@ -13,10 +16,13 @@ import (
 	"github.com/Jiruu246/rms/internal/ent"
 	"github.com/Jiruu246/rms/internal/server"
 	"github.com/Jiruu246/rms/pkg/database"
+	"github.com/Jiruu246/rms/pkg/utils"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/joho/godotenv"
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -202,4 +208,36 @@ func (s *IntegrationTestSuite) cleanupTestData() {
 	if err != nil {
 		log.Printf("Warning: failed to delete media uploads: %v", err)
 	}
+}
+
+// request calls the API as userID. A string body is sent as raw JSON.
+func (s *IntegrationTestSuite) request(userID uuid.UUID, method, url string, body any) *httptest.ResponseRecorder {
+	var payload []byte
+	switch b := body.(type) {
+	case nil:
+	case string:
+		payload = []byte(b)
+	default:
+		var err error
+		payload, err = json.Marshal(b)
+		s.Require().NoError(err)
+	}
+
+	req := httptest.NewRequest(method, url, bytes.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.CreateServerWithMiddleware(middlewareForUser(userID)).Engine().ServeHTTP(w, req)
+	return w
+}
+
+func decodeData[T any](s interface{ Require() *require.Assertions }, w *httptest.ResponseRecorder) T {
+	var response utils.APIResponse[T]
+	s.Require().NoError(json.Unmarshal(w.Body.Bytes(), &response), w.Body.String())
+	return response.Data
+}
+
+func (s *IntegrationTestSuite) setupRestaurant() *ent.Restaurant {
+	restaurant, err := SetupRestaurant(s.client, s.T().Context())
+	s.Require().NoError(err)
+	return restaurant
 }

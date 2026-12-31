@@ -547,7 +547,7 @@ func HasModifiers() predicate.MenuItem {
 	return predicate.MenuItem(func(s *sql.Selector) {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, ModifiersTable, ModifiersColumn),
+			sqlgraph.Edge(sqlgraph.M2M, false, ModifiersTable, ModifiersPrimaryKey...),
 		)
 		sqlgraph.HasNeighbors(s, step)
 	})

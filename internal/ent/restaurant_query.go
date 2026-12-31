@@ -703,7 +703,6 @@ func (_q *RestaurantQuery) loadMenuItems(ctx context.Context, query *MenuItemQue
 			init(nodes[i])
 		}
 	}
-	query.withFKs = true
 	if len(query.ctx.Fields) > 0 {
 		query.ctx.AppendFieldOnce(menuitem.FieldRestaurantID)
 	}
@@ -764,7 +763,6 @@ func (_q *RestaurantQuery) loadModifiers(ctx context.Context, query *ModifierQue
 			init(nodes[i])
 		}
 	}
-	query.withFKs = true
 	if len(query.ctx.Fields) > 0 {
 		query.ctx.AppendFieldOnce(modifier.FieldRestaurantID)
 	}

@@ -36,21 +36,19 @@ when a role needs to do only some of them.
 
 ## Applying to a resource (per entity)
 
-1. Make sure the entity's schema carries a denormalized `restaurant_id`
-   column + edge straight to `Restaurant` — even for resources nested more
-   than one level deep (e.g. `ModifierOption` under `Modifier`, `OrderItem`
-   and `OrderItemModifierOption` under `Order`). Populate it from the
-   parent's `restaurant_id` at creation time, rather than only storing the
-   immediate parent's ID. Then add a repo method that resolves a
-   `authz.Resource` for a given ID — for restaurant this is trivial
-   (`Resource{RestaurantID: id, OwnerUserID: row.UserID}`); for every other
-   entity it's a single join to `Restaurant` on that denormalized
-   `restaurant_id` (see `CategoryRepository.GetAuthorizationResource` — ent
-   compiles `QueryRestaurant()` to one SQL statement when the FK is present
-   directly on the entity, not a walk up the parent chain). `OwnerUserID`
-   only lives on `Restaurant`, so this join can't be skipped entirely — the
-   denormalized column just keeps it a single hop instead of N, regardless
-   of how deep the entity is nested.
+1. Add a repo method that resolves an `authz.Resource` for a given ID. For
+   restaurant this is trivial (`Resource{RestaurantID: id, OwnerUserID:
+   row.OwnerID}`). Every other entity joins up to its `Restaurant`, because
+   `OwnerUserID` only lives there:
+   - **The entity has a `restaurant_id`** (category, menu item, modifier,
+     order): one hop, see `CategoryRepository.GetAuthorizationResource`.
+   - **The entity is nested under one that does** (e.g. `ModifierOption` under
+     `Modifier`): it needs no method of its own. It is only written through
+     its parent, so authorize the parent, see `modifierService.Update`. Don't
+     copy `restaurant_id` onto the child: the two could disagree.
+
+   Ent compiles the chained `Query...()` calls to one SQL
+   statement, joined on primary keys.
 2. The actual check takes one of two shapes, depending on what's being
    authorized:
    - **Against the entity's own resource** (read/update/delete an existing
@@ -73,15 +71,8 @@ when a role needs to do only some of them.
    fallback)` already renders `apperr.ErrForbidden` as a 404 (see "403 vs
    404" below).
 
-Menu item, modifier, and order already carry `restaurant_id` directly (see
-their ent schemas), so for those step 1 is just the repo method. For
-resources nested under *those* (`ModifierOption`, `OrderItem`,
-`OrderItemModifierOption`, ...), adding the denormalized `restaurant_id`
-column is the main new work — don't rely on walking
-`child -> parent -> restaurant` through ent edges for something that will
-run on every authorized request. `Resource.OwnerUserID` should still
-resolve to the *restaurant's* owner, since none of these entities have
-their own owner field.
+A nested entity's scoped repo queries filter by the parent's ID and its
+restaurant, see `liveOptionOf` in `internal/repos/modifier_option_repo.go`.
 
 ## Decisions deferred to when we apply this
 

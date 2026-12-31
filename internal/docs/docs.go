@@ -946,223 +946,32 @@ const docTemplate = `{
                 }
             }
         },
-        "/modifiers": {
-            "get": {
+        "/menu-items/{id}/modifiers/{modifier_id}": {
+            "put": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "produces": [
-                    "application/json"
-                ],
+                "description": "Idempotent. The modifier must belong to the same restaurant as the item; one modifier can be attached to many items.",
                 "tags": [
-                    "modifiers"
+                    "menu-items"
                 ],
-                "summary": "List modifiers",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_Modifier"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "modifiers"
-                ],
-                "summary": "Create a modifier",
-                "parameters": [
-                    {
-                        "description": "Modifier details",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.CreateModifierRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_Modifier"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
-                        }
-                    }
-                }
-            }
-        },
-        "/modifiers/options": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "modifier-options"
-                ],
-                "summary": "List modifier options",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_ModifierOption"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "modifier-options"
-                ],
-                "summary": "Create a modifier option",
-                "parameters": [
-                    {
-                        "description": "Modifier option details",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.CreateModifierOptionRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_ModifierOption"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
-                        }
-                    }
-                }
-            }
-        },
-        "/modifiers/options/{id}": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "modifier-options"
-                ],
-                "summary": "Get a modifier option by ID",
+                "summary": "Attach a modifier to a menu item",
                 "parameters": [
                     {
                         "type": "string",
                         "format": "uuid",
-                        "description": "Modifier option ID",
+                        "description": "Menu item ID",
                         "name": "id",
                         "in": "path",
                         "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_ModifierOption"
-                        }
                     },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "tags": [
-                    "modifier-options"
-                ],
-                "summary": "Delete a modifier option",
-                "parameters": [
                     {
                         "type": "string",
                         "format": "uuid",
-                        "description": "Modifier option ID",
-                        "name": "id",
+                        "description": "Modifier ID",
+                        "name": "modifier_id",
                         "in": "path",
                         "required": true
                     }
@@ -1191,7 +1000,112 @@ const docTemplate = `{
                     }
                 }
             },
-            "patch": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Idempotent. The modifier itself, and its other items, are unaffected.",
+                "tags": [
+                    "menu-items"
+                ],
+                "summary": "Detach a modifier from a menu item",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Menu item ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Modifier ID",
+                        "name": "modifier_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/modifiers": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "modifiers"
+                ],
+                "summary": "List modifiers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Restaurant ID",
+                        "name": "restaurant_id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_Modifier"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any"
+                        }
+                    }
+                }
+            },
+            "post": {
                 "security": [
                     {
                         "BearerAuth": []
@@ -1204,33 +1118,25 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "modifier-options"
+                    "modifiers"
                 ],
-                "summary": "Update a modifier option",
+                "summary": "Create a modifier with its options",
                 "parameters": [
                     {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "Modifier option ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Fields to update",
+                        "description": "Modifier details",
                         "name": "request",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.UpdateModifierOptionRequest"
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.CreateModifierRequest"
                         }
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "OK",
+                    "201": {
+                        "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_ModifierOption"
+                            "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_Modifier"
                         }
                     },
                     "400": {
@@ -1349,6 +1255,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "` + "`" + `options` + "`" + ` is the full list: ones without an ` + "`" + `id` + "`" + ` are created and ones missing from it are deleted. Leave it out to keep them as they are.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1358,7 +1265,7 @@ const docTemplate = `{
                 "tags": [
                     "modifiers"
                 ],
-                "summary": "Update a modifier",
+                "summary": "Update a modifier and its options",
                 "parameters": [
                     {
                         "type": "string",
@@ -2299,36 +2206,6 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_Jiruu246_rms_internal_dto.CreateModifierOptionRequest": {
-            "type": "object",
-            "required": [
-                "modifier_id",
-                "name"
-            ],
-            "properties": {
-                "available": {
-                    "type": "boolean"
-                },
-                "image_url": {
-                    "type": "string"
-                },
-                "modifier_id": {
-                    "type": "string"
-                },
-                "name": {
-                    "type": "string",
-                    "maxLength": 255,
-                    "minLength": 1
-                },
-                "pre_select": {
-                    "type": "boolean"
-                },
-                "price": {
-                    "type": "number",
-                    "minimum": 0
-                }
-            }
-        },
         "github_com_Jiruu246_rms_internal_dto.CreateModifierRequest": {
             "type": "object",
             "required": [
@@ -2336,20 +2213,27 @@ const docTemplate = `{
                 "restaurant_id"
             ],
             "properties": {
-                "max": {
+                "max_select": {
                     "type": "integer",
-                    "minimum": 0
+                    "default": 1,
+                    "minimum": 1
                 },
-                "multi_select": {
-                    "type": "boolean"
+                "min_select": {
+                    "type": "integer",
+                    "default": 0,
+                    "minimum": 0
                 },
                 "name": {
                     "type": "string",
                     "maxLength": 255,
                     "minLength": 1
                 },
-                "required": {
-                    "type": "boolean"
+                "options": {
+                    "description": "saved in this order",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOptionInput"
+                    }
                 },
                 "restaurant_id": {
                     "type": "string"
@@ -2511,9 +2395,6 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
-                "image_url": {
-                    "type": "string"
-                },
                 "is_available": {
                     "type": "boolean"
                 },
@@ -2531,17 +2412,20 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
-                "max": {
+                "max_select": {
                     "type": "integer"
                 },
-                "multi_select": {
-                    "type": "boolean"
+                "min_select": {
+                    "type": "integer"
                 },
                 "name": {
                     "type": "string"
                 },
-                "required": {
-                    "type": "boolean"
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOption"
+                    }
                 },
                 "restaurant_id": {
                     "type": "string"
@@ -2557,8 +2441,8 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
-                "image_url": {
-                    "type": "string"
+                "max_quantity": {
+                    "type": "integer"
                 },
                 "modifier_id": {
                     "type": "string"
@@ -2571,9 +2455,39 @@ const docTemplate = `{
                 },
                 "price": {
                     "type": "number"
+                }
+            }
+        },
+        "github_com_Jiruu246_rms_internal_dto.ModifierOptionInput": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "available": {
+                    "type": "boolean",
+                    "default": true
                 },
-                "quantity": {
-                    "type": "integer"
+                "id": {
+                    "description": "left out for a new option",
+                    "type": "string"
+                },
+                "max_quantity": {
+                    "type": "integer",
+                    "default": 1,
+                    "minimum": 1
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "minLength": 1
+                },
+                "pre_select": {
+                    "type": "boolean"
+                },
+                "price": {
+                    "description": "negative for a discount, e.g. \"no cheese\"",
+                    "type": "number"
                 }
             }
         },
@@ -2792,51 +2706,28 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_Jiruu246_rms_internal_dto.UpdateModifierOptionRequest": {
-            "type": "object",
-            "properties": {
-                "available": {
-                    "type": "boolean"
-                },
-                "image_url": {
-                    "type": "string"
-                },
-                "modifier_id": {
-                    "type": "string"
-                },
-                "name": {
-                    "type": "string",
-                    "maxLength": 255,
-                    "minLength": 1
-                },
-                "pre_select": {
-                    "type": "boolean"
-                },
-                "price": {
-                    "type": "number"
-                }
-            }
-        },
         "github_com_Jiruu246_rms_internal_dto.UpdateModifierRequest": {
             "type": "object",
             "properties": {
-                "max": {
+                "max_select": {
                     "type": "integer",
                     "minimum": 1
                 },
-                "multi_select": {
-                    "type": "boolean"
+                "min_select": {
+                    "type": "integer",
+                    "minimum": 0
                 },
                 "name": {
                     "type": "string",
                     "maxLength": 255,
                     "minLength": 1
                 },
-                "required": {
-                    "type": "boolean"
-                },
-                "restaurant_id": {
-                    "type": "string"
+                "options": {
+                    "description": "saved in this order",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOptionInput"
+                    }
                 }
             }
         },
@@ -3064,26 +2955,6 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_ModifierOption": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOption"
-                    }
-                },
-                "error": {
-                    "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError"
-                },
-                "success": {
-                    "type": "boolean"
-                },
-                "timestamp": {
-                    "type": "string"
-                }
-            }
-        },
         "github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_Order": {
             "type": "object",
             "properties": {
@@ -3197,23 +3068,6 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.Modifier"
-                },
-                "error": {
-                    "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError"
-                },
-                "success": {
-                    "type": "boolean"
-                },
-                "timestamp": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_ModifierOption": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOption"
                 },
                 "error": {
                     "$ref": "#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError"

@@ -12,7 +12,6 @@ import (
 	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/mediaupload"
 	"github.com/Jiruu246/rms/internal/server"
-	"github.com/Jiruu246/rms/pkg/pagination"
 	"github.com/Jiruu246/rms/pkg/storage"
 	"github.com/google/uuid"
 )
@@ -98,14 +97,9 @@ func (s *MenuItemTestSuite) TestAttachMenuItemImage() {
 	firstURL := testMediaBaseURL + "/" + first.StorageKey
 	s.Equal(firstURL, attached.ImageURL)
 
-	s.Run("ShownOnEveryRead", func() {
+	s.Run("ShownOnItemResponses", func() {
 		w := api.request(owner, http.MethodGet, menuItemURL(item.ID), nil)
 		s.Equal(firstURL, decodeData[dto.MenuItem](s, w).ImageURL)
-
-		w = api.request(owner, http.MethodGet, menuItemAPIBase+"?restaurant_id="+restaurant.ID.String(), nil)
-		page := decodeData[pagination.PageResponse[dto.MenuItemListItem]](s, w)
-		s.Require().Len(page.Data, 1)
-		s.Equal(firstURL, page.Data[0].ImageURL)
 
 		w = api.request(owner, http.MethodPatch, menuItemURL(item.ID), map[string]any{"name": "Renamed"})
 		s.Equal(firstURL, decodeData[dto.MenuItem](s, w).ImageURL)

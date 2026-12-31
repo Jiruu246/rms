@@ -73,40 +73,25 @@ definitions:
     - price
     - restaurant_id
     type: object
-  github_com_Jiruu246_rms_internal_dto.CreateModifierOptionRequest:
-    properties:
-      available:
-        type: boolean
-      image_url:
-        type: string
-      modifier_id:
-        type: string
-      name:
-        maxLength: 255
-        minLength: 1
-        type: string
-      pre_select:
-        type: boolean
-      price:
-        minimum: 0
-        type: number
-    required:
-    - modifier_id
-    - name
-    type: object
   github_com_Jiruu246_rms_internal_dto.CreateModifierRequest:
     properties:
-      max:
+      max_select:
+        default: 1
+        minimum: 1
+        type: integer
+      min_select:
+        default: 0
         minimum: 0
         type: integer
-      multi_select:
-        type: boolean
       name:
         maxLength: 255
         minLength: 1
         type: string
-      required:
-        type: boolean
+      options:
+        description: saved in this order
+        items:
+          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOptionInput'
+        type: array
       restaurant_id:
         type: string
     required:
@@ -216,8 +201,6 @@ definitions:
         x-nullable: true
       id:
         type: string
-      image_url:
-        type: string
       is_available:
         type: boolean
       name:
@@ -229,14 +212,16 @@ definitions:
     properties:
       id:
         type: string
-      max:
+      max_select:
         type: integer
-      multi_select:
-        type: boolean
+      min_select:
+        type: integer
       name:
         type: string
-      required:
-        type: boolean
+      options:
+        items:
+          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOption'
+        type: array
       restaurant_id:
         type: string
     type: object
@@ -246,8 +231,8 @@ definitions:
         type: boolean
       id:
         type: string
-      image_url:
-        type: string
+      max_quantity:
+        type: integer
       modifier_id:
         type: string
       name:
@@ -256,8 +241,30 @@ definitions:
         type: boolean
       price:
         type: number
-      quantity:
+    type: object
+  github_com_Jiruu246_rms_internal_dto.ModifierOptionInput:
+    properties:
+      available:
+        default: true
+        type: boolean
+      id:
+        description: left out for a new option
+        type: string
+      max_quantity:
+        default: 1
+        minimum: 1
         type: integer
+      name:
+        maxLength: 255
+        minLength: 1
+        type: string
+      pre_select:
+        type: boolean
+      price:
+        description: negative for a discount, e.g. "no cheese"
+        type: number
+    required:
+    - name
     type: object
   github_com_Jiruu246_rms_internal_dto.Order:
     properties:
@@ -407,38 +414,23 @@ definitions:
         minimum: 0
         type: number
     type: object
-  github_com_Jiruu246_rms_internal_dto.UpdateModifierOptionRequest:
-    properties:
-      available:
-        type: boolean
-      image_url:
-        type: string
-      modifier_id:
-        type: string
-      name:
-        maxLength: 255
-        minLength: 1
-        type: string
-      pre_select:
-        type: boolean
-      price:
-        type: number
-    type: object
   github_com_Jiruu246_rms_internal_dto.UpdateModifierRequest:
     properties:
-      max:
+      max_select:
         minimum: 1
         type: integer
-      multi_select:
-        type: boolean
+      min_select:
+        minimum: 0
+        type: integer
       name:
         maxLength: 255
         minLength: 1
         type: string
-      required:
-        type: boolean
-      restaurant_id:
-        type: string
+      options:
+        description: saved in this order
+        items:
+          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOptionInput'
+        type: array
     type: object
   github_com_Jiruu246_rms_internal_dto.UpdateOrderRequest:
     properties:
@@ -588,19 +580,6 @@ definitions:
       timestamp:
         type: string
     type: object
-  github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_ModifierOption:
-    properties:
-      data:
-        items:
-          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOption'
-        type: array
-      error:
-        $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError'
-      success:
-        type: boolean
-      timestamp:
-        type: string
-    type: object
   github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_Order:
     properties:
       data:
@@ -675,17 +654,6 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.Modifier'
-      error:
-        $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError'
-      success:
-        type: boolean
-      timestamp:
-        type: string
-    type: object
-  github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_ModifierOption:
-    properties:
-      data:
-        $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.ModifierOption'
       error:
         $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIError'
       success:
@@ -1424,8 +1392,87 @@ paths:
       summary: Request an upload for a menu item image slot
       tags:
       - menu-items
+  /menu-items/{id}/modifiers/{modifier_id}:
+    delete:
+      description: Idempotent. The modifier itself, and its other items, are unaffected.
+      parameters:
+      - description: Menu item ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Modifier ID
+        format: uuid
+        in: path
+        name: modifier_id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Detach a modifier from a menu item
+      tags:
+      - menu-items
+    put:
+      description: Idempotent. The modifier must belong to the same restaurant as
+        the item; one modifier can be attached to many items.
+      parameters:
+      - description: Menu item ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Modifier ID
+        format: uuid
+        in: path
+        name: modifier_id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+      security:
+      - BearerAuth: []
+      summary: Attach a modifier to a menu item
+      tags:
+      - menu-items
   /modifiers:
     get:
+      parameters:
+      - description: Restaurant ID
+        format: uuid
+        in: query
+        name: restaurant_id
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -1433,6 +1480,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_Modifier'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
         "500":
           description: Internal Server Error
           schema:
@@ -1463,13 +1518,17 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
       security:
       - BearerAuth: []
-      summary: Create a modifier
+      summary: Create a modifier with its options
       tags:
       - modifiers
   /modifiers/{id}:
@@ -1532,6 +1591,8 @@ paths:
     patch:
       consumes:
       - application/json
+      description: '`options` is the full list: ones without an `id` are created and
+        ones missing from it are deleted. Leave it out to keep them as they are.'
       parameters:
       - description: Modifier ID
         format: uuid
@@ -1566,154 +1627,9 @@ paths:
             $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
       security:
       - BearerAuth: []
-      summary: Update a modifier
+      summary: Update a modifier and its options
       tags:
       - modifiers
-  /modifiers/options:
-    get:
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-array_github_com_Jiruu246_rms_internal_dto_ModifierOption'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-      security:
-      - BearerAuth: []
-      summary: List modifier options
-      tags:
-      - modifier-options
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: Modifier option details
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.CreateModifierOptionRequest'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_ModifierOption'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-      security:
-      - BearerAuth: []
-      summary: Create a modifier option
-      tags:
-      - modifier-options
-  /modifiers/options/{id}:
-    delete:
-      parameters:
-      - description: Modifier option ID
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      responses:
-        "204":
-          description: No Content
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-      security:
-      - BearerAuth: []
-      summary: Delete a modifier option
-      tags:
-      - modifier-options
-    get:
-      parameters:
-      - description: Modifier option ID
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_ModifierOption'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-      security:
-      - BearerAuth: []
-      summary: Get a modifier option by ID
-      tags:
-      - modifier-options
-    patch:
-      consumes:
-      - application/json
-      parameters:
-      - description: Modifier option ID
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Fields to update
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/github_com_Jiruu246_rms_internal_dto.UpdateModifierOptionRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-github_com_Jiruu246_rms_internal_dto_ModifierOption'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/github_com_Jiruu246_rms_pkg_utils.APIResponse-any'
-      security:
-      - BearerAuth: []
-      summary: Update a modifier option
-      tags:
-      - modifier-options
   /orders:
     get:
       parameters:

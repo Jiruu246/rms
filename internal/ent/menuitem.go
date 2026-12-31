@@ -43,9 +43,8 @@ type MenuItem struct {
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the MenuItemQuery when eager-loading is set.
-	Edges               MenuItemEdges `json:"edges"`
-	modifier_menu_items *uuid.UUID
-	selectValues        sql.SelectValues
+	Edges        MenuItemEdges `json:"edges"`
+	selectValues sql.SelectValues
 }
 
 // MenuItemEdges holds the relations/edges for other nodes in the graph.
@@ -133,8 +132,6 @@ func (*MenuItem) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullTime)
 		case menuitem.FieldID, menuitem.FieldRestaurantID, menuitem.FieldCategoryID:
 			values[i] = new(uuid.UUID)
-		case menuitem.ForeignKeys[0]: // modifier_menu_items
-			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
 		default:
 			values[i] = new(sql.UnknownType)
 		}
@@ -217,13 +214,6 @@ func (_m *MenuItem) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DeletedAt = new(time.Time)
 				*_m.DeletedAt = value.Time
-			}
-		case menuitem.ForeignKeys[0]:
-			if value, ok := values[i].(*sql.NullScanner); !ok {
-				return fmt.Errorf("unexpected type %T for field modifier_menu_items", values[i])
-			} else if value.Valid {
-				_m.modifier_menu_items = new(uuid.UUID)
-				*_m.modifier_menu_items = *value.S.(*uuid.UUID)
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])

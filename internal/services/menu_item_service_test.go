@@ -27,7 +27,7 @@ func (r *fakeMenuItemRepo) GetAuthorizationResource(context.Context, uuid.UUID) 
 	return r.resource, nil
 }
 
-func (r *fakeMenuItemRepo) GetByID(_ context.Context, _ uuid.UUID, id uuid.UUID) (*dto.MenuItem, error) {
+func (r *fakeMenuItemRepo) GetByID(_ context.Context, _ uuid.UUID, id uuid.UUID, _ ...repos.MenuItemQueryOptions) (*dto.MenuItem, error) {
 	return &dto.MenuItem{ID: id}, nil
 }
 
@@ -59,7 +59,7 @@ func TestMenuItemService_Delete(t *testing.T) {
 		}
 		media := new(MockMediaService)
 		media.On("DeleteAndDetachAsset", mock.Anything, mock.Anything).Return(clearErr)
-		return repo, NewMenuItemService(repo, nil, nil, media)
+		return repo, NewMenuItemService(repo, nil, nil, nil, media)
 	}
 
 	t.Run("item delete fails after image is cleared, retry succeeds", func(t *testing.T) {

@@ -71,11 +71,6 @@ func Price(v float64) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldEQ(FieldPrice, v))
 }
 
-// ImageURL applies equality check predicate on the "image_url" field. It's identical to ImageURLEQ.
-func ImageURL(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldEQ(FieldImageURL, v))
-}
-
 // Available applies equality check predicate on the "available" field. It's identical to AvailableEQ.
 func Available(v bool) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldEQ(FieldAvailable, v))
@@ -86,9 +81,24 @@ func PreSelect(v bool) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldEQ(FieldPreSelect, v))
 }
 
+// MaxQuantity applies equality check predicate on the "max_quantity" field. It's identical to MaxQuantityEQ.
+func MaxQuantity(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldEQ(FieldMaxQuantity, v))
+}
+
+// Position applies equality check predicate on the "position" field. It's identical to PositionEQ.
+func Position(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldEQ(FieldPosition, v))
+}
+
 // ModifierID applies equality check predicate on the "modifier_id" field. It's identical to ModifierIDEQ.
 func ModifierID(v uuid.UUID) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldEQ(FieldModifierID, v))
+}
+
+// DeletedAt applies equality check predicate on the "deleted_at" field. It's identical to DeletedAtEQ.
+func DeletedAt(v time.Time) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldEQ(FieldDeletedAt, v))
 }
 
 // UpdateTimeEQ applies the EQ predicate on the "update_time" field.
@@ -236,81 +246,6 @@ func PriceLTE(v float64) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldLTE(FieldPrice, v))
 }
 
-// ImageURLEQ applies the EQ predicate on the "image_url" field.
-func ImageURLEQ(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldEQ(FieldImageURL, v))
-}
-
-// ImageURLNEQ applies the NEQ predicate on the "image_url" field.
-func ImageURLNEQ(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldNEQ(FieldImageURL, v))
-}
-
-// ImageURLIn applies the In predicate on the "image_url" field.
-func ImageURLIn(vs ...string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldIn(FieldImageURL, vs...))
-}
-
-// ImageURLNotIn applies the NotIn predicate on the "image_url" field.
-func ImageURLNotIn(vs ...string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldNotIn(FieldImageURL, vs...))
-}
-
-// ImageURLGT applies the GT predicate on the "image_url" field.
-func ImageURLGT(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldGT(FieldImageURL, v))
-}
-
-// ImageURLGTE applies the GTE predicate on the "image_url" field.
-func ImageURLGTE(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldGTE(FieldImageURL, v))
-}
-
-// ImageURLLT applies the LT predicate on the "image_url" field.
-func ImageURLLT(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldLT(FieldImageURL, v))
-}
-
-// ImageURLLTE applies the LTE predicate on the "image_url" field.
-func ImageURLLTE(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldLTE(FieldImageURL, v))
-}
-
-// ImageURLContains applies the Contains predicate on the "image_url" field.
-func ImageURLContains(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldContains(FieldImageURL, v))
-}
-
-// ImageURLHasPrefix applies the HasPrefix predicate on the "image_url" field.
-func ImageURLHasPrefix(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldHasPrefix(FieldImageURL, v))
-}
-
-// ImageURLHasSuffix applies the HasSuffix predicate on the "image_url" field.
-func ImageURLHasSuffix(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldHasSuffix(FieldImageURL, v))
-}
-
-// ImageURLIsNil applies the IsNil predicate on the "image_url" field.
-func ImageURLIsNil() predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldIsNull(FieldImageURL))
-}
-
-// ImageURLNotNil applies the NotNil predicate on the "image_url" field.
-func ImageURLNotNil() predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldNotNull(FieldImageURL))
-}
-
-// ImageURLEqualFold applies the EqualFold predicate on the "image_url" field.
-func ImageURLEqualFold(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldEqualFold(FieldImageURL, v))
-}
-
-// ImageURLContainsFold applies the ContainsFold predicate on the "image_url" field.
-func ImageURLContainsFold(v string) predicate.ModifierOption {
-	return predicate.ModifierOption(sql.FieldContainsFold(FieldImageURL, v))
-}
-
 // AvailableEQ applies the EQ predicate on the "available" field.
 func AvailableEQ(v bool) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldEQ(FieldAvailable, v))
@@ -331,6 +266,86 @@ func PreSelectNEQ(v bool) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldNEQ(FieldPreSelect, v))
 }
 
+// MaxQuantityEQ applies the EQ predicate on the "max_quantity" field.
+func MaxQuantityEQ(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldEQ(FieldMaxQuantity, v))
+}
+
+// MaxQuantityNEQ applies the NEQ predicate on the "max_quantity" field.
+func MaxQuantityNEQ(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldNEQ(FieldMaxQuantity, v))
+}
+
+// MaxQuantityIn applies the In predicate on the "max_quantity" field.
+func MaxQuantityIn(vs ...int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldIn(FieldMaxQuantity, vs...))
+}
+
+// MaxQuantityNotIn applies the NotIn predicate on the "max_quantity" field.
+func MaxQuantityNotIn(vs ...int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldNotIn(FieldMaxQuantity, vs...))
+}
+
+// MaxQuantityGT applies the GT predicate on the "max_quantity" field.
+func MaxQuantityGT(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldGT(FieldMaxQuantity, v))
+}
+
+// MaxQuantityGTE applies the GTE predicate on the "max_quantity" field.
+func MaxQuantityGTE(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldGTE(FieldMaxQuantity, v))
+}
+
+// MaxQuantityLT applies the LT predicate on the "max_quantity" field.
+func MaxQuantityLT(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldLT(FieldMaxQuantity, v))
+}
+
+// MaxQuantityLTE applies the LTE predicate on the "max_quantity" field.
+func MaxQuantityLTE(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldLTE(FieldMaxQuantity, v))
+}
+
+// PositionEQ applies the EQ predicate on the "position" field.
+func PositionEQ(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldEQ(FieldPosition, v))
+}
+
+// PositionNEQ applies the NEQ predicate on the "position" field.
+func PositionNEQ(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldNEQ(FieldPosition, v))
+}
+
+// PositionIn applies the In predicate on the "position" field.
+func PositionIn(vs ...int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldIn(FieldPosition, vs...))
+}
+
+// PositionNotIn applies the NotIn predicate on the "position" field.
+func PositionNotIn(vs ...int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldNotIn(FieldPosition, vs...))
+}
+
+// PositionGT applies the GT predicate on the "position" field.
+func PositionGT(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldGT(FieldPosition, v))
+}
+
+// PositionGTE applies the GTE predicate on the "position" field.
+func PositionGTE(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldGTE(FieldPosition, v))
+}
+
+// PositionLT applies the LT predicate on the "position" field.
+func PositionLT(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldLT(FieldPosition, v))
+}
+
+// PositionLTE applies the LTE predicate on the "position" field.
+func PositionLTE(v int) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldLTE(FieldPosition, v))
+}
+
 // ModifierIDEQ applies the EQ predicate on the "modifier_id" field.
 func ModifierIDEQ(v uuid.UUID) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldEQ(FieldModifierID, v))
@@ -349,6 +364,56 @@ func ModifierIDIn(vs ...uuid.UUID) predicate.ModifierOption {
 // ModifierIDNotIn applies the NotIn predicate on the "modifier_id" field.
 func ModifierIDNotIn(vs ...uuid.UUID) predicate.ModifierOption {
 	return predicate.ModifierOption(sql.FieldNotIn(FieldModifierID, vs...))
+}
+
+// DeletedAtEQ applies the EQ predicate on the "deleted_at" field.
+func DeletedAtEQ(v time.Time) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldEQ(FieldDeletedAt, v))
+}
+
+// DeletedAtNEQ applies the NEQ predicate on the "deleted_at" field.
+func DeletedAtNEQ(v time.Time) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldNEQ(FieldDeletedAt, v))
+}
+
+// DeletedAtIn applies the In predicate on the "deleted_at" field.
+func DeletedAtIn(vs ...time.Time) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldIn(FieldDeletedAt, vs...))
+}
+
+// DeletedAtNotIn applies the NotIn predicate on the "deleted_at" field.
+func DeletedAtNotIn(vs ...time.Time) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldNotIn(FieldDeletedAt, vs...))
+}
+
+// DeletedAtGT applies the GT predicate on the "deleted_at" field.
+func DeletedAtGT(v time.Time) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldGT(FieldDeletedAt, v))
+}
+
+// DeletedAtGTE applies the GTE predicate on the "deleted_at" field.
+func DeletedAtGTE(v time.Time) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldGTE(FieldDeletedAt, v))
+}
+
+// DeletedAtLT applies the LT predicate on the "deleted_at" field.
+func DeletedAtLT(v time.Time) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldLT(FieldDeletedAt, v))
+}
+
+// DeletedAtLTE applies the LTE predicate on the "deleted_at" field.
+func DeletedAtLTE(v time.Time) predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldLTE(FieldDeletedAt, v))
+}
+
+// DeletedAtIsNil applies the IsNil predicate on the "deleted_at" field.
+func DeletedAtIsNil() predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldIsNull(FieldDeletedAt))
+}
+
+// DeletedAtNotNil applies the NotNil predicate on the "deleted_at" field.
+func DeletedAtNotNil() predicate.ModifierOption {
+	return predicate.ModifierOption(sql.FieldNotNull(FieldDeletedAt))
 }
 
 // HasModifier applies the HasEdge predicate on the "modifier" edge.

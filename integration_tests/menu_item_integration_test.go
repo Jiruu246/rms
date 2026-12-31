@@ -1,17 +1,13 @@
 package integration_tests
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent"
 	"github.com/Jiruu246/rms/pkg/pagination"
-	"github.com/Jiruu246/rms/pkg/utils"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/suite"
 )
@@ -26,40 +22,8 @@ func TestMenuItemTestSuite(t *testing.T) {
 	suite.Run(t, new(MenuItemTestSuite))
 }
 
-// request calls the API as userID. A string body is sent as raw JSON.
-func (s *MenuItemTestSuite) request(userID uuid.UUID, method, url string, body any) *httptest.ResponseRecorder {
-	var payload []byte
-	switch b := body.(type) {
-	case nil:
-	case string:
-		payload = []byte(b)
-	default:
-		var err error
-		payload, err = json.Marshal(b)
-		s.Require().NoError(err)
-	}
-
-	req := httptest.NewRequest(method, url, bytes.NewReader(payload))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	s.CreateServerWithMiddleware(middlewareForUser(userID)).Engine().ServeHTTP(w, req)
-	return w
-}
-
-func decodeData[T any](s *MenuItemTestSuite, w *httptest.ResponseRecorder) T {
-	var response utils.APIResponse[T]
-	s.Require().NoError(json.Unmarshal(w.Body.Bytes(), &response), w.Body.String())
-	return response.Data
-}
-
 func menuItemURL(id uuid.UUID) string {
 	return menuItemAPIBase + "/" + id.String()
-}
-
-func (s *MenuItemTestSuite) setupRestaurant() *ent.Restaurant {
-	restaurant, err := SetupRestaurant(s.client, s.T().Context())
-	s.Require().NoError(err)
-	return restaurant
 }
 
 func (s *MenuItemTestSuite) setupMenuItem(restaurant *ent.Restaurant) *ent.MenuItem {
@@ -130,6 +94,109 @@ func (s *MenuItemTestSuite) TestGetMenuItem() {
 	})
 }
 
+func (s *MenuItemTestSuite) TestGetMenuItemModifiers() {
+	ctx := s.T().Context()
+	restaurant := s.setupRestaurant()
+
+	s.Run("IncludesModifiersAndTheirOptions", func() {
+		item := s.setupMenuItem(restaurant)
+		size, err := CreateModifierForItem(s.client, ctx, item)
+		s.Require().NoError(err)
+		option, err := CreateModifierOptionForModifier(s.client, ctx, size)
+		s.Require().NoError(err)
+		empty, err := CreateModifierForItem(s.client, ctx, item)
+		s.Require().NoError(err)
+		_, err = CreateModifierForRestaurant(s.client, ctx, restaurant) // not on this item
+		s.Require().NoError(err)
+
+		w := s.request(restaurant.OwnerID, http.MethodGet, menuItemURL(item.ID), nil)
+		s.Require().Equal(http.StatusOK, w.Code, w.Body.String())
+
+		options := map[uuid.UUID][]dto.ModifierOption{}
+		for _, m := range decodeData[dto.MenuItem](s, w).Modifiers {
+			options[m.ID] = m.Options
+		}
+		s.Require().Len(options, 2)
+		s.Require().Len(options[size.ID], 1)
+		s.Equal(option.ID, options[size.ID][0].ID)
+		s.Equal(option.Price, options[size.ID][0].Price)
+		s.Equal([]dto.ModifierOption{}, options[empty.ID])
+	})
+
+	s.Run("NoModifiers_ReturnsEmptyArray", func() {
+		w := s.request(restaurant.OwnerID, http.MethodGet, menuItemURL(s.setupMenuItem(restaurant).ID), nil)
+		s.Require().Equal(http.StatusOK, w.Code)
+		s.Contains(w.Body.String(), `"modifiers":[]`)
+	})
+}
+
+func (s *MenuItemTestSuite) TestAttachAndDetachModifier() {
+	ctx := s.T().Context()
+	restaurant := s.setupRestaurant()
+	item, sibling := s.setupMenuItem(restaurant), s.setupMenuItem(restaurant)
+	modifier, err := CreateModifierForRestaurant(s.client, ctx, restaurant)
+	s.Require().NoError(err)
+	otherRestaurant := s.setupRestaurant()
+	foreign, err := CreateModifierForRestaurant(s.client, ctx, otherRestaurant)
+	s.Require().NoError(err)
+
+	linkURL := func(itemID, modifierID uuid.UUID) string {
+		return menuItemURL(itemID) + "/modifiers/" + modifierID.String()
+	}
+	attached := func(itemID uuid.UUID) []uuid.UUID {
+		w := s.request(restaurant.OwnerID, http.MethodGet, menuItemURL(itemID), nil)
+		s.Require().Equal(http.StatusOK, w.Code)
+		ids := []uuid.UUID{}
+		for _, m := range decodeData[dto.MenuItem](s, w).Modifiers {
+			ids = append(ids, m.ID)
+		}
+		return ids
+	}
+
+	s.Run("AttachToSeveralItems_Idempotent", func() {
+		for _, id := range []uuid.UUID{item.ID, item.ID, sibling.ID} {
+			w := s.request(restaurant.OwnerID, http.MethodPut, linkURL(id, modifier.ID), nil)
+			s.Require().Equal(http.StatusNoContent, w.Code, w.Body.String())
+		}
+		s.Equal([]uuid.UUID{modifier.ID}, attached(item.ID))
+		s.Equal([]uuid.UUID{modifier.ID}, attached(sibling.ID))
+	})
+
+	s.Run("Rejected", func() {
+		deleted, err := CreateModifierForRestaurant(s.client, ctx, restaurant)
+		s.Require().NoError(err)
+		w := s.request(restaurant.OwnerID, http.MethodDelete, modifierURL(deleted.ID), nil)
+		s.Require().Equal(http.StatusNoContent, w.Code)
+
+		cases := map[string]struct {
+			userID   uuid.UUID
+			method   string
+			url      string
+			expected int
+		}{
+			"OtherRestaurantsModifier": {restaurant.OwnerID, http.MethodPut, linkURL(item.ID, foreign.ID), http.StatusNotFound},
+			"DeletedModifier":          {restaurant.OwnerID, http.MethodPut, linkURL(item.ID, deleted.ID), http.StatusNotFound},
+			"UnknownItem":              {restaurant.OwnerID, http.MethodPut, linkURL(uuid.New(), modifier.ID), http.StatusNotFound},
+			"InvalidModifierID":        {restaurant.OwnerID, http.MethodPut, menuItemURL(item.ID) + "/modifiers/nope", http.StatusBadRequest},
+			"AttachToOthersItem":       {otherRestaurant.OwnerID, http.MethodPut, linkURL(item.ID, foreign.ID), http.StatusNotFound},
+			"DetachFromOthersItem":     {otherRestaurant.OwnerID, http.MethodDelete, linkURL(item.ID, modifier.ID), http.StatusNotFound},
+		}
+		for name, tt := range cases {
+			s.Equal(tt.expected, s.request(tt.userID, tt.method, tt.url, nil).Code, name)
+		}
+		s.Equal([]uuid.UUID{modifier.ID}, attached(item.ID))
+	})
+
+	s.Run("DetachFromOneItem_Idempotent", func() {
+		for range 2 {
+			w := s.request(restaurant.OwnerID, http.MethodDelete, linkURL(item.ID, modifier.ID), nil)
+			s.Require().Equal(http.StatusNoContent, w.Code, w.Body.String())
+		}
+		s.Empty(attached(item.ID))
+		s.Equal([]uuid.UUID{modifier.ID}, attached(sibling.ID))
+	})
+}
+
 func (s *MenuItemTestSuite) TestListMenuItems() {
 	restaurant := s.setupRestaurant()
 	category := s.setupCategory(restaurant)
@@ -149,6 +216,9 @@ func (s *MenuItemTestSuite) TestListMenuItems() {
 		s.Require().Len(page1.Data, 2)
 		s.Equal([]uuid.UUID{third.ID, second.ID}, []uuid.UUID{page1.Data[0].ID, page1.Data[1].ID})
 		s.Equal(&dto.MenuItemCategory{ID: category.ID, Name: "Drinks"}, page1.Data[0].Category)
+		s.Equal(third.Name, page1.Data[0].Name)
+		s.Equal(third.Price, page1.Data[0].Price)
+		s.Equal(third.IsAvailable, page1.Data[0].IsAvailable)
 		s.Nil(page1.Data[1].Category)
 		s.True(page1.HasMore)
 

@@ -3,22 +3,24 @@ package repos
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
+	"time"
 
 	"github.com/Jiruu246/rms/internal/apperr"
 	ds "github.com/Jiruu246/rms/internal/data_structures"
 	"github.com/Jiruu246/rms/internal/dto"
 	"github.com/Jiruu246/rms/internal/ent"
+	"github.com/Jiruu246/rms/internal/ent/modifier"
 	"github.com/Jiruu246/rms/internal/ent/modifieroption"
+	"github.com/Jiruu246/rms/internal/ent/predicate"
 	"github.com/google/uuid"
 )
 
 type ModifierOptionRepository interface {
-	Create(ctx context.Context, data *dto.CreateModifierOptionData) (*dto.ModifierOption, error)
-	GetByID(ctx context.Context, id uuid.UUID) (*dto.ModifierOption, error)
 	GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID]) (map[uuid.UUID]*dto.ModifierOption, error)
-	Update(ctx context.Context, data *dto.UpdateModifierOptionData) (*dto.ModifierOption, error)
-	Delete(ctx context.Context, id uuid.UUID) error
-	GetAll(ctx context.Context) ([]*dto.ModifierOption, error)
+	ReplaceByModifier(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID, options []dto.ModifierOptionInput) error
+	DeleteByModifier(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID) error
 }
 
 type modifierOptionRepository struct {
@@ -31,37 +33,22 @@ func NewEntModifierOptionRepository(client *ent.Client) ModifierOptionRepository
 	}
 }
 
-func (r *modifierOptionRepository) Create(ctx context.Context, data *dto.CreateModifierOptionData) (*dto.ModifierOption, error) {
-	create := r.client.ModifierOption.Create().
-		SetName(data.Request.Name).
-		SetPrice(data.Request.Price).
-		SetImageURL(data.Request.ImageURL).
-		SetAvailable(data.Request.Available).
-		SetPreSelect(data.Request.PreSelect).
-		SetModifierID(data.Request.ModifierID)
-	m, err := create.Save(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create modifier option: %w", err)
-	}
-	return mapToModifierOptionResponse(m), nil
-}
-
-func (r *modifierOptionRepository) GetByID(ctx context.Context, id uuid.UUID) (*dto.ModifierOption, error) {
-	m, err := r.client.ModifierOption.Query().
-		Where(modifieroption.IDEQ(id)).
-		Only(ctx)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, apperr.NotFound("modifier option %s", id)
-		}
-		return nil, fmt.Errorf("failed to get modifier option: %w", err)
-	}
-	return mapToModifierOptionResponse(m), nil
+// liveOptionOf matches a modifier's options, if the modifier belongs to the restaurant.
+func liveOptionOf(restaurantID uuid.UUID, modifierID uuid.UUID) predicate.ModifierOption {
+	return modifieroption.And(
+		modifieroption.ModifierIDEQ(modifierID),
+		modifieroption.DeletedAtIsNil(),
+		modifieroption.HasModifierWith(modifier.RestaurantIDEQ(restaurantID), modifier.DeletedAtIsNil()),
+	)
 }
 
 func (r *modifierOptionRepository) GetByIDsStrict(ctx context.Context, ids ds.Set[uuid.UUID]) (map[uuid.UUID]*dto.ModifierOption, error) {
 	modifierOptions, err := r.client.ModifierOption.Query().
-		Where(modifieroption.IDIn(ids.Items()...)).
+		Where(
+			modifieroption.IDIn(ids.Items()...),
+			modifieroption.DeletedAtIsNil(),
+			modifieroption.HasModifierWith(modifier.DeletedAtIsNil()),
+		).
 		All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get modifier options: %w", err)
@@ -76,64 +63,110 @@ func (r *modifierOptionRepository) GetByIDsStrict(ctx context.Context, ids ds.Se
 	return responses, nil
 }
 
-func (r *modifierOptionRepository) Update(ctx context.Context, data *dto.UpdateModifierOptionData) (*dto.ModifierOption, error) {
-	update := r.client.ModifierOption.UpdateOneID(data.ID)
-	if data.Request.Name != nil {
-		update.SetName(*data.Request.Name)
-	}
-	if data.Request.Price != nil {
-		update.SetPrice(*data.Request.Price)
-	}
-	if data.Request.ImageURL != nil {
-		update.SetImageURL(*data.Request.ImageURL)
-	}
-	if data.Request.Available != nil {
-		update.SetAvailable(*data.Request.Available)
-	}
-	if data.Request.PreSelect != nil {
-		update.SetPreSelect(*data.Request.PreSelect)
-	}
-	if data.Request.ModifierID != nil {
-		update.SetModifierID(*data.Request.ModifierID)
-	}
-	m, err := update.Save(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to update modifier option: %w", err)
-	}
-	return mapToModifierOptionResponse(m), nil
-}
+// ReplaceByModifier makes options the modifier's full list: it updates the ones
+// with an ID, creates the ones without, and soft-deletes the rest. The order of
+// options is saved as their position. Options that didn't change are not written.
+// IDs are kept because orders reference them. Call it in a transaction.
+//
+// It relies on callers knowing every option, so reading a modifier must always
+// return all of them, never a page.
+func (r *modifierOptionRepository) ReplaceByModifier(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID, options []dto.ModifierOptionInput) error {
+	client := clientFromContext(ctx, r.client).ModifierOption
 
-func (r *modifierOptionRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	err := r.client.ModifierOption.DeleteOneID(id).Exec(ctx)
+	stored, err := client.Query().Where(liveOptionOf(restaurantID, modifierID)).All(ctx)
 	if err != nil {
-		if ent.IsNotFound(err) {
-			return apperr.NotFound("modifier option %s", id)
+		return fmt.Errorf("failed to get modifier options: %w", err)
+	}
+	// Options are taken out as they are matched, which leaves the ones to delete.
+	unmatched := make(map[uuid.UUID]*ent.ModifierOption, len(stored))
+	for _, option := range stored {
+		unmatched[option.ID] = option
+	}
+
+	var creates []*ent.ModifierOptionCreate
+	for position, option := range options {
+		available, maxQuantity := modifieroption.DefaultAvailable, modifieroption.DefaultMaxQuantity
+		if option.Available != nil {
+			available = *option.Available
 		}
-		return fmt.Errorf("failed to delete modifier option: %w", err)
+		if option.MaxQuantity != nil {
+			maxQuantity = *option.MaxQuantity
+		}
+
+		if option.ID == nil {
+			creates = append(creates, client.Create().
+				SetName(option.Name).
+				SetPrice(option.Price).
+				SetAvailable(available).
+				SetPreSelect(option.PreSelect).
+				SetMaxQuantity(maxQuantity).
+				SetPosition(position).
+				SetModifierID(modifierID))
+			continue
+		}
+
+		current, ok := unmatched[*option.ID]
+		if !ok {
+			return apperr.Invalid("modifier option %s is listed twice or doesn't belong to this modifier", *option.ID)
+		}
+		delete(unmatched, current.ID)
+
+		if current.Name == option.Name &&
+			current.Price == option.Price &&
+			current.Available == available &&
+			current.PreSelect == option.PreSelect &&
+			current.MaxQuantity == maxQuantity &&
+			current.Position == position {
+			continue
+		}
+		err := client.UpdateOne(current).
+			SetName(option.Name).
+			SetPrice(option.Price).
+			SetAvailable(available).
+			SetPreSelect(option.PreSelect).
+			SetMaxQuantity(maxQuantity).
+			SetPosition(position).
+			Exec(ctx)
+		if err != nil {
+			return fmt.Errorf("failed to update modifier option: %w", err)
+		}
+	}
+
+	if len(unmatched) > 0 {
+		err := client.Update().
+			Where(modifieroption.IDIn(slices.Collect(maps.Keys(unmatched))...)).
+			SetDeletedAt(time.Now()).
+			Exec(ctx)
+		if err != nil {
+			return fmt.Errorf("failed to delete modifier options: %w", err)
+		}
+	}
+	if err := client.CreateBulk(creates...).Exec(ctx); err != nil {
+		return fmt.Errorf("failed to create modifier options: %w", err)
 	}
 	return nil
 }
 
-func (r *modifierOptionRepository) GetAll(ctx context.Context) ([]*dto.ModifierOption, error) {
-	options, err := r.client.ModifierOption.Query().All(ctx)
+func (r *modifierOptionRepository) DeleteByModifier(ctx context.Context, restaurantID uuid.UUID, modifierID uuid.UUID) error {
+	err := clientFromContext(ctx, r.client).ModifierOption.
+		Update().
+		Where(liveOptionOf(restaurantID, modifierID)).
+		SetDeletedAt(time.Now()).
+		Exec(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get modifier options: %w", err)
+		return fmt.Errorf("failed to delete modifier options: %w", err)
 	}
-	responses := make([]*dto.ModifierOption, 0, len(options))
-	for _, m := range options {
-		responses = append(responses, mapToModifierOptionResponse(m))
-	}
-	return responses, nil
+	return nil
 }
 
 func mapToModifierOptionResponse(m *ent.ModifierOption) *dto.ModifierOption {
 	return &dto.ModifierOption{
-		ID:         m.ID,
-		Name:       m.Name,
-		Price:      m.Price,
-		ImageURL:   m.ImageURL,
-		Available:  m.Available,
-		PreSelect:  m.PreSelect,
-		ModifierID: m.ModifierID,
+		ID:          m.ID,
+		Name:        m.Name,
+		Price:       m.Price,
+		Available:   m.Available,
+		PreSelect:   m.PreSelect,
+		MaxQuantity: m.MaxQuantity,
+		ModifierID:  m.ModifierID,
 	}
 }

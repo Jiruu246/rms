@@ -25,14 +25,18 @@ type ModifierOption struct {
 	Name string `json:"name,omitempty"`
 	// Price of the modifier option
 	Price float64 `json:"price,omitempty"`
-	// Image URL for the modifier option
-	ImageURL string `json:"image_url,omitempty"`
 	// Whether the modifier option is available
 	Available bool `json:"available,omitempty"`
 	// Whether the modifier option is pre-selected
 	PreSelect bool `json:"pre_select,omitempty"`
+	// How many of this option can be ordered per item, e.g. 2 for up to two extra eggs
+	MaxQuantity int `json:"max_quantity,omitempty"`
+	// Place in the modifier's list of options, starting at 0
+	Position int `json:"position,omitempty"`
 	// ID of the modifier this option belongs to
 	ModifierID uuid.UUID `json:"modifier_id,omitempty"`
+	// When the modifier option was deleted; null while it is in use
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ModifierOptionQuery when eager-loading is set.
 	Edges        ModifierOptionEdges `json:"edges"`
@@ -79,9 +83,11 @@ func (*ModifierOption) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case modifieroption.FieldPrice:
 			values[i] = new(sql.NullFloat64)
-		case modifieroption.FieldName, modifieroption.FieldImageURL:
+		case modifieroption.FieldMaxQuantity, modifieroption.FieldPosition:
+			values[i] = new(sql.NullInt64)
+		case modifieroption.FieldName:
 			values[i] = new(sql.NullString)
-		case modifieroption.FieldUpdateTime:
+		case modifieroption.FieldUpdateTime, modifieroption.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
 		case modifieroption.FieldID, modifieroption.FieldModifierID:
 			values[i] = new(uuid.UUID)
@@ -124,12 +130,6 @@ func (_m *ModifierOption) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Price = value.Float64
 			}
-		case modifieroption.FieldImageURL:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field image_url", values[i])
-			} else if value.Valid {
-				_m.ImageURL = value.String
-			}
 		case modifieroption.FieldAvailable:
 			if value, ok := values[i].(*sql.NullBool); !ok {
 				return fmt.Errorf("unexpected type %T for field available", values[i])
@@ -142,11 +142,30 @@ func (_m *ModifierOption) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.PreSelect = value.Bool
 			}
+		case modifieroption.FieldMaxQuantity:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field max_quantity", values[i])
+			} else if value.Valid {
+				_m.MaxQuantity = int(value.Int64)
+			}
+		case modifieroption.FieldPosition:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field position", values[i])
+			} else if value.Valid {
+				_m.Position = int(value.Int64)
+			}
 		case modifieroption.FieldModifierID:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field modifier_id", values[i])
 			} else if value != nil {
 				_m.ModifierID = *value
+			}
+		case modifieroption.FieldDeletedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
+			} else if value.Valid {
+				_m.DeletedAt = new(time.Time)
+				*_m.DeletedAt = value.Time
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -203,17 +222,25 @@ func (_m *ModifierOption) String() string {
 	builder.WriteString("price=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Price))
 	builder.WriteString(", ")
-	builder.WriteString("image_url=")
-	builder.WriteString(_m.ImageURL)
-	builder.WriteString(", ")
 	builder.WriteString("available=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Available))
 	builder.WriteString(", ")
 	builder.WriteString("pre_select=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PreSelect))
 	builder.WriteString(", ")
+	builder.WriteString("max_quantity=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MaxQuantity))
+	builder.WriteString(", ")
+	builder.WriteString("position=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Position))
+	builder.WriteString(", ")
 	builder.WriteString("modifier_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ModifierID))
+	builder.WriteString(", ")
+	if v := _m.DeletedAt; v != nil {
+		builder.WriteString("deleted_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

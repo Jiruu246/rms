@@ -50,7 +50,7 @@ type MenuItem struct {
 	RestaurantID uuid.UUID  `json:"restaurant_id"`
 	CategoryID   *uuid.UUID `json:"category_id" extensions:"x-nullable"`
 	ImageURL     string     `json:"image_url,omitempty"`
-	Modifiers    []Modifier `json:"modifiers,omitempty"`
+	Modifiers    []Modifier `json:"modifiers,omitzero"`
 }
 
 type MenuItemListItem struct {
@@ -58,7 +58,6 @@ type MenuItemListItem struct {
 	Name        string            `json:"name"`
 	Price       float64           `json:"price"`
 	IsAvailable bool              `json:"is_available"`
-	ImageURL    string            `json:"image_url,omitempty"`
 	Category    *MenuItemCategory `json:"category" extensions:"x-nullable"`
 }
 

@@ -41,8 +41,7 @@ func liveTableOf(restaurantID uuid.UUID) predicate.DiningTable {
 	)
 }
 
-// Create doesn't check the area. Call AreaRepository.LockForNewTable first, in
-// the same transaction.
+// Create doesn't check that the area exists; the caller must.
 func (r *tableRepository) Create(ctx context.Context, req *dto.CreateTableRequest) (*dto.Table, error) {
 	created, err := clientFromContext(ctx, r.client).DiningTable.Create().
 		SetName(req.Name).
@@ -89,8 +88,7 @@ func (r *tableRepository) GetByID(ctx context.Context, restaurantID uuid.UUID, i
 	return mapToTable(t), nil
 }
 
-// Update doesn't check a new area. Call AreaRepository.LockForNewTable first,
-// in the same transaction.
+// Update doesn't check that a new area exists in the restaurant; the caller must.
 func (r *tableRepository) Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateTableRequest) (*dto.Table, error) {
 	update := clientFromContext(ctx, r.client).DiningTable.UpdateOneID(id).
 		Where(liveTableOf(restaurantID)).

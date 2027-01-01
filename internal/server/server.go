@@ -96,8 +96,8 @@ func (s *Server) routes() {
 	menuItemService := services.NewMenuItemService(menuitemRepo, categoryRepo, modifierRepo, restaurantService, mediaService)
 	modifierService := services.NewModifierService(transactor, modifierRepo, modifierOptionRepo, restaurantService)
 	orderService := services.NewOrderService(transactor, orderRepo, menuitemRepo, modifierOptionRepo)
-	areaService := services.NewAreaService(transactor, areaRepo, restaurantService)
-	tableService := services.NewTableService(transactor, tableRepo, areaRepo, restaurantService)
+	areaService := services.NewAreaService(areaRepo, restaurantService)
+	tableService := services.NewTableService(tableRepo, areaRepo, restaurantService)
 
 	// initialize handlers
 	categoryHandler := handler.NewCategoryHandler(categoryService)

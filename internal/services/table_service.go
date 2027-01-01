@@ -19,15 +19,13 @@ type TableService interface {
 }
 
 type tableService struct {
-	transactor        repos.Transactor
 	repo              repos.TableRepository
 	areaRepo          repos.AreaRepository
 	restaurantService RestaurantService
 }
 
-func NewTableService(transactor repos.Transactor, repo repos.TableRepository, areaRepo repos.AreaRepository, restaurantService RestaurantService) TableService {
+func NewTableService(repo repos.TableRepository, areaRepo repos.AreaRepository, restaurantService RestaurantService) TableService {
 	return &tableService{
-		transactor:        transactor,
 		repo:              repo,
 		areaRepo:          areaRepo,
 		restaurantService: restaurantService,
@@ -44,12 +42,7 @@ func (s *tableService) Create(ctx context.Context, actor authz.Actor, req *dto.C
 		return nil, err
 	}
 
-	return repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*dto.Table, error) {
-		if err := s.areaRepo.LockForNewTable(ctx, resource.RestaurantID, req.AreaID); err != nil {
-			return nil, err
-		}
-		return s.repo.Create(ctx, req)
-	})
+	return s.repo.Create(ctx, req)
 }
 
 func (s *tableService) List(ctx context.Context, actor authz.Actor, restaurantID uuid.UUID, areaID *uuid.UUID) ([]*dto.Table, error) {
@@ -80,15 +73,13 @@ func (s *tableService) Update(ctx context.Context, actor authz.Actor, id uuid.UU
 		return nil, err
 	}
 
-	return repos.WithinTxResult(ctx, s.transactor, func(ctx context.Context) (*dto.Table, error) {
-		if req.AreaID != nil {
-			// Scoped to the table's restaurant, so it can't move to another one.
-			if err := s.areaRepo.LockForNewTable(ctx, resource.RestaurantID, *req.AreaID); err != nil {
-				return nil, err
-			}
+	if req.AreaID != nil {
+		// Scoped to the table's restaurant, so it can't move to another one.
+		if _, err := s.areaRepo.GetByID(ctx, resource.RestaurantID, *req.AreaID); err != nil {
+			return nil, err
 		}
-		return s.repo.Update(ctx, resource.RestaurantID, id, req)
-	})
+	}
+	return s.repo.Update(ctx, resource.RestaurantID, id, req)
 }
 
 func (s *tableService) Delete(ctx context.Context, actor authz.Actor, id uuid.UUID) error {

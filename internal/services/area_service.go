@@ -19,14 +19,12 @@ type AreaService interface {
 }
 
 type areaService struct {
-	transactor        repos.Transactor
 	repo              repos.AreaRepository
 	restaurantService RestaurantService
 }
 
-func NewAreaService(transactor repos.Transactor, repo repos.AreaRepository, restaurantService RestaurantService) AreaService {
+func NewAreaService(repo repos.AreaRepository, restaurantService RestaurantService) AreaService {
 	return &areaService{
-		transactor:        transactor,
 		repo:              repo,
 		restaurantService: restaurantService,
 	}
@@ -72,21 +70,14 @@ func (s *areaService) Delete(ctx context.Context, actor authz.Actor, id uuid.UUI
 		return err
 	}
 
-	return s.transactor.WithinTx(ctx, func(ctx context.Context) error {
-		// First, because it waits for tables being added (see
-		// AreaRepository.LockForNewTable), so the check below sees them.
-		if err := s.repo.Delete(ctx, resource.RestaurantID, id); err != nil {
-			return err
-		}
-		hasTables, err := s.repo.HasTables(ctx, id)
-		if err != nil {
-			return err
-		}
-		if hasTables {
-			return apperr.Conflict("area still has tables; move or delete them first")
-		}
-		return nil
-	})
+	hasTables, err := s.repo.HasTables(ctx, id)
+	if err != nil {
+		return err
+	}
+	if hasTables {
+		return apperr.Conflict("area still has tables; move or delete them first")
+	}
+	return s.repo.Delete(ctx, resource.RestaurantID, id)
 }
 
 func (s *areaService) authorize(ctx context.Context, actor authz.Actor, id uuid.UUID) (authz.Resource, error) {

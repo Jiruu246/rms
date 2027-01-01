@@ -1,14 +1,12 @@
 package integration_tests
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"testing"
 	"time"
 
 	"github.com/Jiruu246/rms/internal/dto"
-	"github.com/Jiruu246/rms/internal/repos"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/suite"
 )
@@ -190,30 +188,4 @@ func (s *TableTestSuite) TestDeleteTable() {
 	s.Equal(http.StatusNotFound, s.request(restaurant.OwnerID, http.MethodPatch, tableURL(table.ID), `{"name": "Back"}`).Code)
 	w := s.request(restaurant.OwnerID, http.MethodGet, tableAPIBase+"?restaurant_id="+restaurant.ID.String(), nil)
 	s.Empty(decodeData[[]dto.Table](s, w))
-}
-
-func (s *TableTestSuite) TestDeleteArea_WaitsForTableBeingAdded() {
-	restaurant := s.setupRestaurant()
-	area := s.setupArea(restaurant)
-	areaRepo := repos.NewEntAreaRepository(s.client)
-	tableRepo := repos.NewEntTableRepository(s.client)
-	deleted := make(chan int, 1)
-
-	err := repos.NewEntTransactor(s.client).WithinTx(s.T().Context(), func(ctx context.Context) error {
-		if err := areaRepo.LockForNewTable(ctx, restaurant.ID, area.ID); err != nil {
-			return err
-		}
-		go func() {
-			deleted <- s.request(restaurant.OwnerID, http.MethodDelete, areaURL(area.ID), nil).Code
-		}()
-		select {
-		case code := <-deleted:
-			return fmt.Errorf("delete didn't wait for the table: got %d", code)
-		case <-time.After(300 * time.Millisecond):
-		}
-		_, err := tableRepo.Create(ctx, &dto.CreateTableRequest{Name: "T1", AreaID: area.ID})
-		return err
-	})
-	s.Require().NoError(err)
-	s.Equal(http.StatusConflict, <-deleted)
 }

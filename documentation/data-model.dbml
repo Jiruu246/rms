@@ -79,6 +79,39 @@ Table modifier_options {
   }
 }
 
+// ---------- Floor ----------
+
+Table areas {
+  id uuid [pk]
+  restaurant_id uuid [not null, ref: > restaurants.id]
+  name varchar(255) [not null, note: 'e.g. Patio']
+  display_order bigint [not null, default: 0]
+  is_active boolean [not null, default: true, note: 'Tables keep their own is_active']
+  deleted_at timestamptz [note: 'Soft delete: null while it exists']
+  create_time timestamptz [not null]
+  update_time timestamptz [not null]
+
+  indexes {
+    restaurant_id [note: 'only where deleted_at IS NULL']
+  }
+}
+
+Table dining_tables {
+  id uuid [pk]
+  area_id uuid [not null, ref: > areas.id]
+  name varchar(255) [not null, note: 'e.g. T12']
+  capacity bigint [note: 'How many people it seats. Check: >= 1']
+  display_order bigint [not null, default: 0]
+  is_active boolean [not null, default: true]
+  deleted_at timestamptz [note: 'Soft delete: null while it exists']
+  create_time timestamptz [not null]
+  update_time timestamptz [not null]
+
+  indexes {
+    area_id [note: 'only where deleted_at IS NULL']
+  }
+}
+
 // ---------- Orders ----------
 
 Enum order_type {
@@ -250,6 +283,11 @@ TableGroup menu {
   menu_item_modifiers
   modifiers
   modifier_options
+}
+
+TableGroup floor {
+  areas
+  dining_tables
 }
 
 TableGroup ordering {

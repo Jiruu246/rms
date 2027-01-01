@@ -58,6 +58,7 @@ func (Restaurant) Edges() []ent.Edge {
 		edge.To("categories", Category.Type),
 		edge.To("modifiers", Modifier.Type),
 		edge.To("orders", Order.Type),
+		edge.To("areas", Area.Type),
 		edge.To("logo_asset", MediaAsset.Type).
 			Field("logo_media_asset_id").
 			Unique(),

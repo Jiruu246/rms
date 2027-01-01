@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/Jiruu246/rms/internal/ent/area"
 	"github.com/Jiruu246/rms/internal/ent/category"
 	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
@@ -312,6 +313,21 @@ func (_c *RestaurantCreate) AddOrders(v ...*Order) *RestaurantCreate {
 	return _c.AddOrderIDs(ids...)
 }
 
+// AddAreaIDs adds the "areas" edge to the Area entity by IDs.
+func (_c *RestaurantCreate) AddAreaIDs(ids ...uuid.UUID) *RestaurantCreate {
+	_c.mutation.AddAreaIDs(ids...)
+	return _c
+}
+
+// AddAreas adds the "areas" edges to the Area entity.
+func (_c *RestaurantCreate) AddAreas(v ...*Area) *RestaurantCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAreaIDs(ids...)
+}
+
 // SetLogoAssetID sets the "logo_asset" edge to the MediaAsset entity by ID.
 func (_c *RestaurantCreate) SetLogoAssetID(id uuid.UUID) *RestaurantCreate {
 	_c.mutation.SetLogoAssetID(id)
@@ -587,6 +603,22 @@ func (_c *RestaurantCreate) createSpec() (*Restaurant, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(order.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AreasIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   restaurant.AreasTable,
+			Columns: []string{restaurant.AreasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(area.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

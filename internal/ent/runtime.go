@@ -5,7 +5,9 @@ package ent
 import (
 	"time"
 
+	"github.com/Jiruu246/rms/internal/ent/area"
 	"github.com/Jiruu246/rms/internal/ent/category"
+	"github.com/Jiruu246/rms/internal/ent/diningtable"
 	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/mediaupload"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
@@ -26,6 +28,55 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	areaMixin := schema.Area{}.Mixin()
+	areaMixinFields0 := areaMixin[0].Fields()
+	_ = areaMixinFields0
+	areaMixinFields1 := areaMixin[1].Fields()
+	_ = areaMixinFields1
+	areaFields := schema.Area{}.Fields()
+	_ = areaFields
+	// areaDescUpdateTime is the schema descriptor for update_time field.
+	areaDescUpdateTime := areaMixinFields0[0].Descriptor()
+	// area.DefaultUpdateTime holds the default value on creation for the update_time field.
+	area.DefaultUpdateTime = areaDescUpdateTime.Default.(func() time.Time)
+	// area.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
+	area.UpdateDefaultUpdateTime = areaDescUpdateTime.UpdateDefault.(func() time.Time)
+	// areaDescCreateTime is the schema descriptor for create_time field.
+	areaDescCreateTime := areaMixinFields1[0].Descriptor()
+	// area.DefaultCreateTime holds the default value on creation for the create_time field.
+	area.DefaultCreateTime = areaDescCreateTime.Default.(func() time.Time)
+	// areaDescName is the schema descriptor for name field.
+	areaDescName := areaFields[1].Descriptor()
+	// area.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	area.NameValidator = func() func(string) error {
+		validators := areaDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// areaDescDisplayOrder is the schema descriptor for display_order field.
+	areaDescDisplayOrder := areaFields[2].Descriptor()
+	// area.DefaultDisplayOrder holds the default value on creation for the display_order field.
+	area.DefaultDisplayOrder = areaDescDisplayOrder.Default.(int)
+	// area.DisplayOrderValidator is a validator for the "display_order" field. It is called by the builders before save.
+	area.DisplayOrderValidator = areaDescDisplayOrder.Validators[0].(func(int) error)
+	// areaDescIsActive is the schema descriptor for is_active field.
+	areaDescIsActive := areaFields[3].Descriptor()
+	// area.DefaultIsActive holds the default value on creation for the is_active field.
+	area.DefaultIsActive = areaDescIsActive.Default.(bool)
+	// areaDescID is the schema descriptor for id field.
+	areaDescID := areaFields[0].Descriptor()
+	// area.DefaultID holds the default value on creation for the id field.
+	area.DefaultID = areaDescID.Default.(func() uuid.UUID)
 	categoryMixin := schema.Category{}.Mixin()
 	categoryMixinFields0 := categoryMixin[0].Fields()
 	_ = categoryMixinFields0
@@ -81,6 +132,59 @@ func init() {
 	categoryDescID := categoryFields[0].Descriptor()
 	// category.DefaultID holds the default value on creation for the id field.
 	category.DefaultID = categoryDescID.Default.(func() uuid.UUID)
+	diningtableMixin := schema.DiningTable{}.Mixin()
+	diningtableMixinFields0 := diningtableMixin[0].Fields()
+	_ = diningtableMixinFields0
+	diningtableMixinFields1 := diningtableMixin[1].Fields()
+	_ = diningtableMixinFields1
+	diningtableFields := schema.DiningTable{}.Fields()
+	_ = diningtableFields
+	// diningtableDescUpdateTime is the schema descriptor for update_time field.
+	diningtableDescUpdateTime := diningtableMixinFields0[0].Descriptor()
+	// diningtable.DefaultUpdateTime holds the default value on creation for the update_time field.
+	diningtable.DefaultUpdateTime = diningtableDescUpdateTime.Default.(func() time.Time)
+	// diningtable.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
+	diningtable.UpdateDefaultUpdateTime = diningtableDescUpdateTime.UpdateDefault.(func() time.Time)
+	// diningtableDescCreateTime is the schema descriptor for create_time field.
+	diningtableDescCreateTime := diningtableMixinFields1[0].Descriptor()
+	// diningtable.DefaultCreateTime holds the default value on creation for the create_time field.
+	diningtable.DefaultCreateTime = diningtableDescCreateTime.Default.(func() time.Time)
+	// diningtableDescName is the schema descriptor for name field.
+	diningtableDescName := diningtableFields[1].Descriptor()
+	// diningtable.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	diningtable.NameValidator = func() func(string) error {
+		validators := diningtableDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// diningtableDescCapacity is the schema descriptor for capacity field.
+	diningtableDescCapacity := diningtableFields[2].Descriptor()
+	// diningtable.CapacityValidator is a validator for the "capacity" field. It is called by the builders before save.
+	diningtable.CapacityValidator = diningtableDescCapacity.Validators[0].(func(int) error)
+	// diningtableDescDisplayOrder is the schema descriptor for display_order field.
+	diningtableDescDisplayOrder := diningtableFields[3].Descriptor()
+	// diningtable.DefaultDisplayOrder holds the default value on creation for the display_order field.
+	diningtable.DefaultDisplayOrder = diningtableDescDisplayOrder.Default.(int)
+	// diningtable.DisplayOrderValidator is a validator for the "display_order" field. It is called by the builders before save.
+	diningtable.DisplayOrderValidator = diningtableDescDisplayOrder.Validators[0].(func(int) error)
+	// diningtableDescIsActive is the schema descriptor for is_active field.
+	diningtableDescIsActive := diningtableFields[4].Descriptor()
+	// diningtable.DefaultIsActive holds the default value on creation for the is_active field.
+	diningtable.DefaultIsActive = diningtableDescIsActive.Default.(bool)
+	// diningtableDescID is the schema descriptor for id field.
+	diningtableDescID := diningtableFields[0].Descriptor()
+	// diningtable.DefaultID holds the default value on creation for the id field.
+	diningtable.DefaultID = diningtableDescID.Default.(func() uuid.UUID)
 	mediaassetMixin := schema.MediaAsset{}.Mixin()
 	mediaassetMixinFields0 := mediaassetMixin[0].Fields()
 	_ = mediaassetMixinFields0

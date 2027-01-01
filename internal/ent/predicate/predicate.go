@@ -6,8 +6,14 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// Area is the predicate function for area builders.
+type Area func(*sql.Selector)
+
 // Category is the predicate function for category builders.
 type Category func(*sql.Selector)
+
+// DiningTable is the predicate function for diningtable builders.
+type DiningTable func(*sql.Selector)
 
 // MediaAsset is the predicate function for mediaasset builders.
 type MediaAsset func(*sql.Selector)

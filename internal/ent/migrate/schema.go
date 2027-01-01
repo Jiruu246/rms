@@ -9,6 +9,41 @@ import (
 )
 
 var (
+	// AreasColumns holds the columns for the "areas" table.
+	AreasColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "update_time", Type: field.TypeTime},
+		{Name: "create_time", Type: field.TypeTime},
+		{Name: "name", Type: field.TypeString, Size: 255},
+		{Name: "display_order", Type: field.TypeInt, Default: 0},
+		{Name: "is_active", Type: field.TypeBool, Default: true},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
+		{Name: "restaurant_id", Type: field.TypeUUID},
+	}
+	// AreasTable holds the schema information for the "areas" table.
+	AreasTable = &schema.Table{
+		Name:       "areas",
+		Columns:    AreasColumns,
+		PrimaryKey: []*schema.Column{AreasColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "areas_restaurants_areas",
+				Columns:    []*schema.Column{AreasColumns[7]},
+				RefColumns: []*schema.Column{RestaurantsColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "area_restaurant_id",
+				Unique:  false,
+				Columns: []*schema.Column{AreasColumns[7]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "deleted_at IS NULL",
+				},
+			},
+		},
+	}
 	// CategoriesColumns holds the columns for the "categories" table.
 	CategoriesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -42,6 +77,42 @@ var (
 					DescColumns: map[string]bool{
 						CategoriesColumns[2].Name: true,
 					},
+				},
+			},
+		},
+	}
+	// DiningTablesColumns holds the columns for the "dining_tables" table.
+	DiningTablesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "update_time", Type: field.TypeTime},
+		{Name: "create_time", Type: field.TypeTime},
+		{Name: "name", Type: field.TypeString, Size: 255},
+		{Name: "capacity", Type: field.TypeInt, Nullable: true},
+		{Name: "display_order", Type: field.TypeInt, Default: 0},
+		{Name: "is_active", Type: field.TypeBool, Default: true},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
+		{Name: "area_id", Type: field.TypeUUID},
+	}
+	// DiningTablesTable holds the schema information for the "dining_tables" table.
+	DiningTablesTable = &schema.Table{
+		Name:       "dining_tables",
+		Columns:    DiningTablesColumns,
+		PrimaryKey: []*schema.Column{DiningTablesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "dining_tables_areas_dining_tables",
+				Columns:    []*schema.Column{DiningTablesColumns[8]},
+				RefColumns: []*schema.Column{AreasColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "diningtable_area_id",
+				Unique:  false,
+				Columns: []*schema.Column{DiningTablesColumns[8]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "deleted_at IS NULL",
 				},
 			},
 		},
@@ -489,7 +560,9 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		AreasTable,
 		CategoriesTable,
+		DiningTablesTable,
 		MediaAssetsTable,
 		MediaUploadsTable,
 		MenuItemsTable,
@@ -507,7 +580,13 @@ var (
 )
 
 func init() {
+	AreasTable.ForeignKeys[0].RefTable = RestaurantsTable
 	CategoriesTable.ForeignKeys[0].RefTable = RestaurantsTable
+	DiningTablesTable.ForeignKeys[0].RefTable = AreasTable
+	DiningTablesTable.Annotation = &entsql.Annotation{}
+	DiningTablesTable.Annotation.Checks = map[string]string{
+		"dining_tables_capacity": "capacity >= 1",
+	}
 	MediaAssetsTable.ForeignKeys[0].RefTable = UsersTable
 	MediaUploadsTable.ForeignKeys[0].RefTable = UsersTable
 	MenuItemsTable.ForeignKeys[0].RefTable = CategoriesTable

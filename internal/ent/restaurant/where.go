@@ -1131,6 +1131,29 @@ func HasOrdersWith(preds ...predicate.Order) predicate.Restaurant {
 	})
 }
 
+// HasAreas applies the HasEdge predicate on the "areas" edge.
+func HasAreas() predicate.Restaurant {
+	return predicate.Restaurant(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, AreasTable, AreasColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAreasWith applies the HasEdge predicate on the "areas" edge with a given conditions (other predicates).
+func HasAreasWith(preds ...predicate.Area) predicate.Restaurant {
+	return predicate.Restaurant(func(s *sql.Selector) {
+		step := newAreasStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasLogoAsset applies the HasEdge predicate on the "logo_asset" edge.
 func HasLogoAsset() predicate.Restaurant {
 	return predicate.Restaurant(func(s *sql.Selector) {

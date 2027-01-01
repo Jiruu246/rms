@@ -46,6 +46,10 @@ when a role needs to do only some of them.
      `Modifier`): it needs no method of its own. It is only written through
      its parent, so authorize the parent, see `modifierService.Update`. Don't
      copy `restaurant_id` onto the child: the two could disagree.
+   - **The entity is nested but has its own endpoints** (`DiningTable` under
+     `Area`): join through the parent, see
+     `TableRepository.GetAuthorizationResource`. Creating one authorizes the
+     parent.
 
    Ent compiles the chained `Query...()` calls to one SQL
    statement, joined on primary keys.

@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/Jiruu246/rms/internal/ent/area"
 	"github.com/Jiruu246/rms/internal/ent/category"
 	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
@@ -35,6 +36,7 @@ type RestaurantQuery struct {
 	withCategories      *CategoryQuery
 	withModifiers       *ModifierQuery
 	withOrders          *OrderQuery
+	withAreas           *AreaQuery
 	withLogoAsset       *MediaAssetQuery
 	withCoverImageAsset *MediaAssetQuery
 	// intermediate query (i.e. traversal path).
@@ -176,6 +178,28 @@ func (_q *RestaurantQuery) QueryOrders() *OrderQuery {
 			sqlgraph.From(restaurant.Table, restaurant.FieldID, selector),
 			sqlgraph.To(order.Table, order.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, restaurant.OrdersTable, restaurant.OrdersColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryAreas chains the current query on the "areas" edge.
+func (_q *RestaurantQuery) QueryAreas() *AreaQuery {
+	query := (&AreaClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(restaurant.Table, restaurant.FieldID, selector),
+			sqlgraph.To(area.Table, area.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, restaurant.AreasTable, restaurant.AreasColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -424,6 +448,7 @@ func (_q *RestaurantQuery) Clone() *RestaurantQuery {
 		withCategories:      _q.withCategories.Clone(),
 		withModifiers:       _q.withModifiers.Clone(),
 		withOrders:          _q.withOrders.Clone(),
+		withAreas:           _q.withAreas.Clone(),
 		withLogoAsset:       _q.withLogoAsset.Clone(),
 		withCoverImageAsset: _q.withCoverImageAsset.Clone(),
 		// clone intermediate query.
@@ -484,6 +509,17 @@ func (_q *RestaurantQuery) WithOrders(opts ...func(*OrderQuery)) *RestaurantQuer
 		opt(query)
 	}
 	_q.withOrders = query
+	return _q
+}
+
+// WithAreas tells the query-builder to eager-load the nodes that are connected to
+// the "areas" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *RestaurantQuery) WithAreas(opts ...func(*AreaQuery)) *RestaurantQuery {
+	query := (&AreaClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAreas = query
 	return _q
 }
 
@@ -587,12 +623,13 @@ func (_q *RestaurantQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*R
 	var (
 		nodes       = []*Restaurant{}
 		_spec       = _q.querySpec()
-		loadedTypes = [7]bool{
+		loadedTypes = [8]bool{
 			_q.withUser != nil,
 			_q.withMenuItems != nil,
 			_q.withCategories != nil,
 			_q.withModifiers != nil,
 			_q.withOrders != nil,
+			_q.withAreas != nil,
 			_q.withLogoAsset != nil,
 			_q.withCoverImageAsset != nil,
 		}
@@ -646,6 +683,13 @@ func (_q *RestaurantQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*R
 		if err := _q.loadOrders(ctx, query, nodes,
 			func(n *Restaurant) { n.Edges.Orders = []*Order{} },
 			func(n *Restaurant, e *Order) { n.Edges.Orders = append(n.Edges.Orders, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAreas; query != nil {
+		if err := _q.loadAreas(ctx, query, nodes,
+			func(n *Restaurant) { n.Edges.Areas = []*Area{} },
+			func(n *Restaurant, e *Area) { n.Edges.Areas = append(n.Edges.Areas, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -798,6 +842,36 @@ func (_q *RestaurantQuery) loadOrders(ctx context.Context, query *OrderQuery, no
 	}
 	query.Where(predicate.Order(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(restaurant.OrdersColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.RestaurantID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "restaurant_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *RestaurantQuery) loadAreas(ctx context.Context, query *AreaQuery, nodes []*Restaurant, init func(*Restaurant), assign func(*Restaurant, *Area)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Restaurant)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(area.FieldRestaurantID)
+	}
+	query.Where(predicate.Area(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(restaurant.AreasColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

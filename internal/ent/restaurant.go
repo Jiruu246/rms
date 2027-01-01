@@ -71,13 +71,15 @@ type RestaurantEdges struct {
 	Modifiers []*Modifier `json:"modifiers,omitempty"`
 	// Orders holds the value of the orders edge.
 	Orders []*Order `json:"orders,omitempty"`
+	// Areas holds the value of the areas edge.
+	Areas []*Area `json:"areas,omitempty"`
 	// LogoAsset holds the value of the logo_asset edge.
 	LogoAsset *MediaAsset `json:"logo_asset,omitempty"`
 	// CoverImageAsset holds the value of the cover_image_asset edge.
 	CoverImageAsset *MediaAsset `json:"cover_image_asset,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [7]bool
+	loadedTypes [8]bool
 }
 
 // UserOrErr returns the User value or an error if the edge
@@ -127,12 +129,21 @@ func (e RestaurantEdges) OrdersOrErr() ([]*Order, error) {
 	return nil, &NotLoadedError{edge: "orders"}
 }
 
+// AreasOrErr returns the Areas value or an error if the edge
+// was not loaded in eager-loading.
+func (e RestaurantEdges) AreasOrErr() ([]*Area, error) {
+	if e.loadedTypes[5] {
+		return e.Areas, nil
+	}
+	return nil, &NotLoadedError{edge: "areas"}
+}
+
 // LogoAssetOrErr returns the LogoAsset value or an error if the edge
 // was not loaded in eager-loading, or loaded but was not found.
 func (e RestaurantEdges) LogoAssetOrErr() (*MediaAsset, error) {
 	if e.LogoAsset != nil {
 		return e.LogoAsset, nil
-	} else if e.loadedTypes[5] {
+	} else if e.loadedTypes[6] {
 		return nil, &NotFoundError{label: mediaasset.Label}
 	}
 	return nil, &NotLoadedError{edge: "logo_asset"}
@@ -143,7 +154,7 @@ func (e RestaurantEdges) LogoAssetOrErr() (*MediaAsset, error) {
 func (e RestaurantEdges) CoverImageAssetOrErr() (*MediaAsset, error) {
 	if e.CoverImageAsset != nil {
 		return e.CoverImageAsset, nil
-	} else if e.loadedTypes[6] {
+	} else if e.loadedTypes[7] {
 		return nil, &NotFoundError{label: mediaasset.Label}
 	}
 	return nil, &NotLoadedError{edge: "cover_image_asset"}
@@ -321,6 +332,11 @@ func (_m *Restaurant) QueryModifiers() *ModifierQuery {
 // QueryOrders queries the "orders" edge of the Restaurant entity.
 func (_m *Restaurant) QueryOrders() *OrderQuery {
 	return NewRestaurantClient(_m.config).QueryOrders(_m)
+}
+
+// QueryAreas queries the "areas" edge of the Restaurant entity.
+func (_m *Restaurant) QueryAreas() *AreaQuery {
+	return NewRestaurantClient(_m.config).QueryAreas(_m)
 }
 
 // QueryLogoAsset queries the "logo_asset" edge of the Restaurant entity.

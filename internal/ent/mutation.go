@@ -11,7 +11,9 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/Jiruu246/rms/internal/ent/area"
 	"github.com/Jiruu246/rms/internal/ent/category"
+	"github.com/Jiruu246/rms/internal/ent/diningtable"
 	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/mediaupload"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
@@ -37,7 +39,9 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
+	TypeArea                    = "Area"
 	TypeCategory                = "Category"
+	TypeDiningTable             = "DiningTable"
 	TypeMediaAsset              = "MediaAsset"
 	TypeMediaUpload             = "MediaUpload"
 	TypeMenuItem                = "MenuItem"
@@ -51,6 +55,859 @@ const (
 	TypeUser                    = "User"
 	TypeUserAuthProvider        = "UserAuthProvider"
 )
+
+// AreaMutation represents an operation that mutates the Area nodes in the graph.
+type AreaMutation struct {
+	config
+	op                   Op
+	typ                  string
+	id                   *uuid.UUID
+	update_time          *time.Time
+	create_time          *time.Time
+	name                 *string
+	display_order        *int
+	adddisplay_order     *int
+	is_active            *bool
+	deleted_at           *time.Time
+	clearedFields        map[string]struct{}
+	restaurant           *uuid.UUID
+	clearedrestaurant    bool
+	dining_tables        map[uuid.UUID]struct{}
+	removeddining_tables map[uuid.UUID]struct{}
+	cleareddining_tables bool
+	done                 bool
+	oldValue             func(context.Context) (*Area, error)
+	predicates           []predicate.Area
+}
+
+var _ ent.Mutation = (*AreaMutation)(nil)
+
+// areaOption allows management of the mutation configuration using functional options.
+type areaOption func(*AreaMutation)
+
+// newAreaMutation creates new mutation for the Area entity.
+func newAreaMutation(c config, op Op, opts ...areaOption) *AreaMutation {
+	m := &AreaMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeArea,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAreaID sets the ID field of the mutation.
+func withAreaID(id uuid.UUID) areaOption {
+	return func(m *AreaMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Area
+		)
+		m.oldValue = func(ctx context.Context) (*Area, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Area.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withArea sets the old Area of the mutation.
+func withArea(node *Area) areaOption {
+	return func(m *AreaMutation) {
+		m.oldValue = func(context.Context) (*Area, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AreaMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AreaMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Area entities.
+func (m *AreaMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AreaMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AreaMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Area.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUpdateTime sets the "update_time" field.
+func (m *AreaMutation) SetUpdateTime(t time.Time) {
+	m.update_time = &t
+}
+
+// UpdateTime returns the value of the "update_time" field in the mutation.
+func (m *AreaMutation) UpdateTime() (r time.Time, exists bool) {
+	v := m.update_time
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdateTime returns the old "update_time" field's value of the Area entity.
+// If the Area object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AreaMutation) OldUpdateTime(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdateTime is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdateTime requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdateTime: %w", err)
+	}
+	return oldValue.UpdateTime, nil
+}
+
+// ResetUpdateTime resets all changes to the "update_time" field.
+func (m *AreaMutation) ResetUpdateTime() {
+	m.update_time = nil
+}
+
+// SetCreateTime sets the "create_time" field.
+func (m *AreaMutation) SetCreateTime(t time.Time) {
+	m.create_time = &t
+}
+
+// CreateTime returns the value of the "create_time" field in the mutation.
+func (m *AreaMutation) CreateTime() (r time.Time, exists bool) {
+	v := m.create_time
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreateTime returns the old "create_time" field's value of the Area entity.
+// If the Area object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AreaMutation) OldCreateTime(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreateTime is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreateTime requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreateTime: %w", err)
+	}
+	return oldValue.CreateTime, nil
+}
+
+// ResetCreateTime resets all changes to the "create_time" field.
+func (m *AreaMutation) ResetCreateTime() {
+	m.create_time = nil
+}
+
+// SetName sets the "name" field.
+func (m *AreaMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *AreaMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the Area entity.
+// If the Area object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AreaMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *AreaMutation) ResetName() {
+	m.name = nil
+}
+
+// SetDisplayOrder sets the "display_order" field.
+func (m *AreaMutation) SetDisplayOrder(i int) {
+	m.display_order = &i
+	m.adddisplay_order = nil
+}
+
+// DisplayOrder returns the value of the "display_order" field in the mutation.
+func (m *AreaMutation) DisplayOrder() (r int, exists bool) {
+	v := m.display_order
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDisplayOrder returns the old "display_order" field's value of the Area entity.
+// If the Area object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AreaMutation) OldDisplayOrder(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDisplayOrder is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDisplayOrder requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDisplayOrder: %w", err)
+	}
+	return oldValue.DisplayOrder, nil
+}
+
+// AddDisplayOrder adds i to the "display_order" field.
+func (m *AreaMutation) AddDisplayOrder(i int) {
+	if m.adddisplay_order != nil {
+		*m.adddisplay_order += i
+	} else {
+		m.adddisplay_order = &i
+	}
+}
+
+// AddedDisplayOrder returns the value that was added to the "display_order" field in this mutation.
+func (m *AreaMutation) AddedDisplayOrder() (r int, exists bool) {
+	v := m.adddisplay_order
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDisplayOrder resets all changes to the "display_order" field.
+func (m *AreaMutation) ResetDisplayOrder() {
+	m.display_order = nil
+	m.adddisplay_order = nil
+}
+
+// SetIsActive sets the "is_active" field.
+func (m *AreaMutation) SetIsActive(b bool) {
+	m.is_active = &b
+}
+
+// IsActive returns the value of the "is_active" field in the mutation.
+func (m *AreaMutation) IsActive() (r bool, exists bool) {
+	v := m.is_active
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIsActive returns the old "is_active" field's value of the Area entity.
+// If the Area object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AreaMutation) OldIsActive(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIsActive is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIsActive requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIsActive: %w", err)
+	}
+	return oldValue.IsActive, nil
+}
+
+// ResetIsActive resets all changes to the "is_active" field.
+func (m *AreaMutation) ResetIsActive() {
+	m.is_active = nil
+}
+
+// SetRestaurantID sets the "restaurant_id" field.
+func (m *AreaMutation) SetRestaurantID(u uuid.UUID) {
+	m.restaurant = &u
+}
+
+// RestaurantID returns the value of the "restaurant_id" field in the mutation.
+func (m *AreaMutation) RestaurantID() (r uuid.UUID, exists bool) {
+	v := m.restaurant
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRestaurantID returns the old "restaurant_id" field's value of the Area entity.
+// If the Area object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AreaMutation) OldRestaurantID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRestaurantID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRestaurantID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRestaurantID: %w", err)
+	}
+	return oldValue.RestaurantID, nil
+}
+
+// ResetRestaurantID resets all changes to the "restaurant_id" field.
+func (m *AreaMutation) ResetRestaurantID() {
+	m.restaurant = nil
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *AreaMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *AreaMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the Area entity.
+// If the Area object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AreaMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *AreaMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[area.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *AreaMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[area.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *AreaMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, area.FieldDeletedAt)
+}
+
+// ClearRestaurant clears the "restaurant" edge to the Restaurant entity.
+func (m *AreaMutation) ClearRestaurant() {
+	m.clearedrestaurant = true
+	m.clearedFields[area.FieldRestaurantID] = struct{}{}
+}
+
+// RestaurantCleared reports if the "restaurant" edge to the Restaurant entity was cleared.
+func (m *AreaMutation) RestaurantCleared() bool {
+	return m.clearedrestaurant
+}
+
+// RestaurantIDs returns the "restaurant" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// RestaurantID instead. It exists only for internal usage by the builders.
+func (m *AreaMutation) RestaurantIDs() (ids []uuid.UUID) {
+	if id := m.restaurant; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRestaurant resets all changes to the "restaurant" edge.
+func (m *AreaMutation) ResetRestaurant() {
+	m.restaurant = nil
+	m.clearedrestaurant = false
+}
+
+// AddDiningTableIDs adds the "dining_tables" edge to the DiningTable entity by ids.
+func (m *AreaMutation) AddDiningTableIDs(ids ...uuid.UUID) {
+	if m.dining_tables == nil {
+		m.dining_tables = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.dining_tables[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDiningTables clears the "dining_tables" edge to the DiningTable entity.
+func (m *AreaMutation) ClearDiningTables() {
+	m.cleareddining_tables = true
+}
+
+// DiningTablesCleared reports if the "dining_tables" edge to the DiningTable entity was cleared.
+func (m *AreaMutation) DiningTablesCleared() bool {
+	return m.cleareddining_tables
+}
+
+// RemoveDiningTableIDs removes the "dining_tables" edge to the DiningTable entity by IDs.
+func (m *AreaMutation) RemoveDiningTableIDs(ids ...uuid.UUID) {
+	if m.removeddining_tables == nil {
+		m.removeddining_tables = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.dining_tables, ids[i])
+		m.removeddining_tables[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDiningTables returns the removed IDs of the "dining_tables" edge to the DiningTable entity.
+func (m *AreaMutation) RemovedDiningTablesIDs() (ids []uuid.UUID) {
+	for id := range m.removeddining_tables {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DiningTablesIDs returns the "dining_tables" edge IDs in the mutation.
+func (m *AreaMutation) DiningTablesIDs() (ids []uuid.UUID) {
+	for id := range m.dining_tables {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDiningTables resets all changes to the "dining_tables" edge.
+func (m *AreaMutation) ResetDiningTables() {
+	m.dining_tables = nil
+	m.cleareddining_tables = false
+	m.removeddining_tables = nil
+}
+
+// Where appends a list predicates to the AreaMutation builder.
+func (m *AreaMutation) Where(ps ...predicate.Area) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AreaMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AreaMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Area, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AreaMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AreaMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Area).
+func (m *AreaMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AreaMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.update_time != nil {
+		fields = append(fields, area.FieldUpdateTime)
+	}
+	if m.create_time != nil {
+		fields = append(fields, area.FieldCreateTime)
+	}
+	if m.name != nil {
+		fields = append(fields, area.FieldName)
+	}
+	if m.display_order != nil {
+		fields = append(fields, area.FieldDisplayOrder)
+	}
+	if m.is_active != nil {
+		fields = append(fields, area.FieldIsActive)
+	}
+	if m.restaurant != nil {
+		fields = append(fields, area.FieldRestaurantID)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, area.FieldDeletedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AreaMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case area.FieldUpdateTime:
+		return m.UpdateTime()
+	case area.FieldCreateTime:
+		return m.CreateTime()
+	case area.FieldName:
+		return m.Name()
+	case area.FieldDisplayOrder:
+		return m.DisplayOrder()
+	case area.FieldIsActive:
+		return m.IsActive()
+	case area.FieldRestaurantID:
+		return m.RestaurantID()
+	case area.FieldDeletedAt:
+		return m.DeletedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AreaMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case area.FieldUpdateTime:
+		return m.OldUpdateTime(ctx)
+	case area.FieldCreateTime:
+		return m.OldCreateTime(ctx)
+	case area.FieldName:
+		return m.OldName(ctx)
+	case area.FieldDisplayOrder:
+		return m.OldDisplayOrder(ctx)
+	case area.FieldIsActive:
+		return m.OldIsActive(ctx)
+	case area.FieldRestaurantID:
+		return m.OldRestaurantID(ctx)
+	case area.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown Area field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AreaMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case area.FieldUpdateTime:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdateTime(v)
+		return nil
+	case area.FieldCreateTime:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreateTime(v)
+		return nil
+	case area.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case area.FieldDisplayOrder:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDisplayOrder(v)
+		return nil
+	case area.FieldIsActive:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIsActive(v)
+		return nil
+	case area.FieldRestaurantID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRestaurantID(v)
+		return nil
+	case area.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Area field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AreaMutation) AddedFields() []string {
+	var fields []string
+	if m.adddisplay_order != nil {
+		fields = append(fields, area.FieldDisplayOrder)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AreaMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case area.FieldDisplayOrder:
+		return m.AddedDisplayOrder()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AreaMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case area.FieldDisplayOrder:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDisplayOrder(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Area numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AreaMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(area.FieldDeletedAt) {
+		fields = append(fields, area.FieldDeletedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AreaMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AreaMutation) ClearField(name string) error {
+	switch name {
+	case area.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Area nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AreaMutation) ResetField(name string) error {
+	switch name {
+	case area.FieldUpdateTime:
+		m.ResetUpdateTime()
+		return nil
+	case area.FieldCreateTime:
+		m.ResetCreateTime()
+		return nil
+	case area.FieldName:
+		m.ResetName()
+		return nil
+	case area.FieldDisplayOrder:
+		m.ResetDisplayOrder()
+		return nil
+	case area.FieldIsActive:
+		m.ResetIsActive()
+		return nil
+	case area.FieldRestaurantID:
+		m.ResetRestaurantID()
+		return nil
+	case area.FieldDeletedAt:
+		m.ResetDeletedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Area field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AreaMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.restaurant != nil {
+		edges = append(edges, area.EdgeRestaurant)
+	}
+	if m.dining_tables != nil {
+		edges = append(edges, area.EdgeDiningTables)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AreaMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case area.EdgeRestaurant:
+		if id := m.restaurant; id != nil {
+			return []ent.Value{*id}
+		}
+	case area.EdgeDiningTables:
+		ids := make([]ent.Value, 0, len(m.dining_tables))
+		for id := range m.dining_tables {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AreaMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.removeddining_tables != nil {
+		edges = append(edges, area.EdgeDiningTables)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AreaMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case area.EdgeDiningTables:
+		ids := make([]ent.Value, 0, len(m.removeddining_tables))
+		for id := range m.removeddining_tables {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AreaMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedrestaurant {
+		edges = append(edges, area.EdgeRestaurant)
+	}
+	if m.cleareddining_tables {
+		edges = append(edges, area.EdgeDiningTables)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AreaMutation) EdgeCleared(name string) bool {
+	switch name {
+	case area.EdgeRestaurant:
+		return m.clearedrestaurant
+	case area.EdgeDiningTables:
+		return m.cleareddining_tables
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AreaMutation) ClearEdge(name string) error {
+	switch name {
+	case area.EdgeRestaurant:
+		m.ClearRestaurant()
+		return nil
+	}
+	return fmt.Errorf("unknown Area unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AreaMutation) ResetEdge(name string) error {
+	switch name {
+	case area.EdgeRestaurant:
+		m.ResetRestaurant()
+		return nil
+	case area.EdgeDiningTables:
+		m.ResetDiningTables()
+		return nil
+	}
+	return fmt.Errorf("unknown Area edge %s", name)
+}
 
 // CategoryMutation represents an operation that mutates the Category nodes in the graph.
 type CategoryMutation struct {
@@ -881,6 +1738,881 @@ func (m *CategoryMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Category edge %s", name)
+}
+
+// DiningTableMutation represents an operation that mutates the DiningTable nodes in the graph.
+type DiningTableMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *uuid.UUID
+	update_time      *time.Time
+	create_time      *time.Time
+	name             *string
+	capacity         *int
+	addcapacity      *int
+	display_order    *int
+	adddisplay_order *int
+	is_active        *bool
+	deleted_at       *time.Time
+	clearedFields    map[string]struct{}
+	area             *uuid.UUID
+	clearedarea      bool
+	done             bool
+	oldValue         func(context.Context) (*DiningTable, error)
+	predicates       []predicate.DiningTable
+}
+
+var _ ent.Mutation = (*DiningTableMutation)(nil)
+
+// diningtableOption allows management of the mutation configuration using functional options.
+type diningtableOption func(*DiningTableMutation)
+
+// newDiningTableMutation creates new mutation for the DiningTable entity.
+func newDiningTableMutation(c config, op Op, opts ...diningtableOption) *DiningTableMutation {
+	m := &DiningTableMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDiningTable,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDiningTableID sets the ID field of the mutation.
+func withDiningTableID(id uuid.UUID) diningtableOption {
+	return func(m *DiningTableMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DiningTable
+		)
+		m.oldValue = func(ctx context.Context) (*DiningTable, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DiningTable.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDiningTable sets the old DiningTable of the mutation.
+func withDiningTable(node *DiningTable) diningtableOption {
+	return func(m *DiningTableMutation) {
+		m.oldValue = func(context.Context) (*DiningTable, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DiningTableMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DiningTableMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DiningTable entities.
+func (m *DiningTableMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DiningTableMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DiningTableMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DiningTable.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUpdateTime sets the "update_time" field.
+func (m *DiningTableMutation) SetUpdateTime(t time.Time) {
+	m.update_time = &t
+}
+
+// UpdateTime returns the value of the "update_time" field in the mutation.
+func (m *DiningTableMutation) UpdateTime() (r time.Time, exists bool) {
+	v := m.update_time
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdateTime returns the old "update_time" field's value of the DiningTable entity.
+// If the DiningTable object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiningTableMutation) OldUpdateTime(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdateTime is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdateTime requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdateTime: %w", err)
+	}
+	return oldValue.UpdateTime, nil
+}
+
+// ResetUpdateTime resets all changes to the "update_time" field.
+func (m *DiningTableMutation) ResetUpdateTime() {
+	m.update_time = nil
+}
+
+// SetCreateTime sets the "create_time" field.
+func (m *DiningTableMutation) SetCreateTime(t time.Time) {
+	m.create_time = &t
+}
+
+// CreateTime returns the value of the "create_time" field in the mutation.
+func (m *DiningTableMutation) CreateTime() (r time.Time, exists bool) {
+	v := m.create_time
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreateTime returns the old "create_time" field's value of the DiningTable entity.
+// If the DiningTable object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiningTableMutation) OldCreateTime(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreateTime is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreateTime requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreateTime: %w", err)
+	}
+	return oldValue.CreateTime, nil
+}
+
+// ResetCreateTime resets all changes to the "create_time" field.
+func (m *DiningTableMutation) ResetCreateTime() {
+	m.create_time = nil
+}
+
+// SetName sets the "name" field.
+func (m *DiningTableMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *DiningTableMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the DiningTable entity.
+// If the DiningTable object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiningTableMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *DiningTableMutation) ResetName() {
+	m.name = nil
+}
+
+// SetCapacity sets the "capacity" field.
+func (m *DiningTableMutation) SetCapacity(i int) {
+	m.capacity = &i
+	m.addcapacity = nil
+}
+
+// Capacity returns the value of the "capacity" field in the mutation.
+func (m *DiningTableMutation) Capacity() (r int, exists bool) {
+	v := m.capacity
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCapacity returns the old "capacity" field's value of the DiningTable entity.
+// If the DiningTable object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiningTableMutation) OldCapacity(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCapacity is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCapacity requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCapacity: %w", err)
+	}
+	return oldValue.Capacity, nil
+}
+
+// AddCapacity adds i to the "capacity" field.
+func (m *DiningTableMutation) AddCapacity(i int) {
+	if m.addcapacity != nil {
+		*m.addcapacity += i
+	} else {
+		m.addcapacity = &i
+	}
+}
+
+// AddedCapacity returns the value that was added to the "capacity" field in this mutation.
+func (m *DiningTableMutation) AddedCapacity() (r int, exists bool) {
+	v := m.addcapacity
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearCapacity clears the value of the "capacity" field.
+func (m *DiningTableMutation) ClearCapacity() {
+	m.capacity = nil
+	m.addcapacity = nil
+	m.clearedFields[diningtable.FieldCapacity] = struct{}{}
+}
+
+// CapacityCleared returns if the "capacity" field was cleared in this mutation.
+func (m *DiningTableMutation) CapacityCleared() bool {
+	_, ok := m.clearedFields[diningtable.FieldCapacity]
+	return ok
+}
+
+// ResetCapacity resets all changes to the "capacity" field.
+func (m *DiningTableMutation) ResetCapacity() {
+	m.capacity = nil
+	m.addcapacity = nil
+	delete(m.clearedFields, diningtable.FieldCapacity)
+}
+
+// SetDisplayOrder sets the "display_order" field.
+func (m *DiningTableMutation) SetDisplayOrder(i int) {
+	m.display_order = &i
+	m.adddisplay_order = nil
+}
+
+// DisplayOrder returns the value of the "display_order" field in the mutation.
+func (m *DiningTableMutation) DisplayOrder() (r int, exists bool) {
+	v := m.display_order
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDisplayOrder returns the old "display_order" field's value of the DiningTable entity.
+// If the DiningTable object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiningTableMutation) OldDisplayOrder(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDisplayOrder is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDisplayOrder requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDisplayOrder: %w", err)
+	}
+	return oldValue.DisplayOrder, nil
+}
+
+// AddDisplayOrder adds i to the "display_order" field.
+func (m *DiningTableMutation) AddDisplayOrder(i int) {
+	if m.adddisplay_order != nil {
+		*m.adddisplay_order += i
+	} else {
+		m.adddisplay_order = &i
+	}
+}
+
+// AddedDisplayOrder returns the value that was added to the "display_order" field in this mutation.
+func (m *DiningTableMutation) AddedDisplayOrder() (r int, exists bool) {
+	v := m.adddisplay_order
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDisplayOrder resets all changes to the "display_order" field.
+func (m *DiningTableMutation) ResetDisplayOrder() {
+	m.display_order = nil
+	m.adddisplay_order = nil
+}
+
+// SetIsActive sets the "is_active" field.
+func (m *DiningTableMutation) SetIsActive(b bool) {
+	m.is_active = &b
+}
+
+// IsActive returns the value of the "is_active" field in the mutation.
+func (m *DiningTableMutation) IsActive() (r bool, exists bool) {
+	v := m.is_active
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIsActive returns the old "is_active" field's value of the DiningTable entity.
+// If the DiningTable object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiningTableMutation) OldIsActive(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIsActive is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIsActive requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIsActive: %w", err)
+	}
+	return oldValue.IsActive, nil
+}
+
+// ResetIsActive resets all changes to the "is_active" field.
+func (m *DiningTableMutation) ResetIsActive() {
+	m.is_active = nil
+}
+
+// SetAreaID sets the "area_id" field.
+func (m *DiningTableMutation) SetAreaID(u uuid.UUID) {
+	m.area = &u
+}
+
+// AreaID returns the value of the "area_id" field in the mutation.
+func (m *DiningTableMutation) AreaID() (r uuid.UUID, exists bool) {
+	v := m.area
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAreaID returns the old "area_id" field's value of the DiningTable entity.
+// If the DiningTable object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiningTableMutation) OldAreaID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAreaID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAreaID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAreaID: %w", err)
+	}
+	return oldValue.AreaID, nil
+}
+
+// ResetAreaID resets all changes to the "area_id" field.
+func (m *DiningTableMutation) ResetAreaID() {
+	m.area = nil
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *DiningTableMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *DiningTableMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the DiningTable entity.
+// If the DiningTable object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiningTableMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *DiningTableMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[diningtable.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *DiningTableMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[diningtable.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *DiningTableMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, diningtable.FieldDeletedAt)
+}
+
+// ClearArea clears the "area" edge to the Area entity.
+func (m *DiningTableMutation) ClearArea() {
+	m.clearedarea = true
+	m.clearedFields[diningtable.FieldAreaID] = struct{}{}
+}
+
+// AreaCleared reports if the "area" edge to the Area entity was cleared.
+func (m *DiningTableMutation) AreaCleared() bool {
+	return m.clearedarea
+}
+
+// AreaIDs returns the "area" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AreaID instead. It exists only for internal usage by the builders.
+func (m *DiningTableMutation) AreaIDs() (ids []uuid.UUID) {
+	if id := m.area; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetArea resets all changes to the "area" edge.
+func (m *DiningTableMutation) ResetArea() {
+	m.area = nil
+	m.clearedarea = false
+}
+
+// Where appends a list predicates to the DiningTableMutation builder.
+func (m *DiningTableMutation) Where(ps ...predicate.DiningTable) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DiningTableMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DiningTableMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DiningTable, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DiningTableMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DiningTableMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DiningTable).
+func (m *DiningTableMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DiningTableMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.update_time != nil {
+		fields = append(fields, diningtable.FieldUpdateTime)
+	}
+	if m.create_time != nil {
+		fields = append(fields, diningtable.FieldCreateTime)
+	}
+	if m.name != nil {
+		fields = append(fields, diningtable.FieldName)
+	}
+	if m.capacity != nil {
+		fields = append(fields, diningtable.FieldCapacity)
+	}
+	if m.display_order != nil {
+		fields = append(fields, diningtable.FieldDisplayOrder)
+	}
+	if m.is_active != nil {
+		fields = append(fields, diningtable.FieldIsActive)
+	}
+	if m.area != nil {
+		fields = append(fields, diningtable.FieldAreaID)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, diningtable.FieldDeletedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DiningTableMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case diningtable.FieldUpdateTime:
+		return m.UpdateTime()
+	case diningtable.FieldCreateTime:
+		return m.CreateTime()
+	case diningtable.FieldName:
+		return m.Name()
+	case diningtable.FieldCapacity:
+		return m.Capacity()
+	case diningtable.FieldDisplayOrder:
+		return m.DisplayOrder()
+	case diningtable.FieldIsActive:
+		return m.IsActive()
+	case diningtable.FieldAreaID:
+		return m.AreaID()
+	case diningtable.FieldDeletedAt:
+		return m.DeletedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DiningTableMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case diningtable.FieldUpdateTime:
+		return m.OldUpdateTime(ctx)
+	case diningtable.FieldCreateTime:
+		return m.OldCreateTime(ctx)
+	case diningtable.FieldName:
+		return m.OldName(ctx)
+	case diningtable.FieldCapacity:
+		return m.OldCapacity(ctx)
+	case diningtable.FieldDisplayOrder:
+		return m.OldDisplayOrder(ctx)
+	case diningtable.FieldIsActive:
+		return m.OldIsActive(ctx)
+	case diningtable.FieldAreaID:
+		return m.OldAreaID(ctx)
+	case diningtable.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DiningTable field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DiningTableMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case diningtable.FieldUpdateTime:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdateTime(v)
+		return nil
+	case diningtable.FieldCreateTime:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreateTime(v)
+		return nil
+	case diningtable.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case diningtable.FieldCapacity:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCapacity(v)
+		return nil
+	case diningtable.FieldDisplayOrder:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDisplayOrder(v)
+		return nil
+	case diningtable.FieldIsActive:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIsActive(v)
+		return nil
+	case diningtable.FieldAreaID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAreaID(v)
+		return nil
+	case diningtable.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DiningTable field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DiningTableMutation) AddedFields() []string {
+	var fields []string
+	if m.addcapacity != nil {
+		fields = append(fields, diningtable.FieldCapacity)
+	}
+	if m.adddisplay_order != nil {
+		fields = append(fields, diningtable.FieldDisplayOrder)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DiningTableMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case diningtable.FieldCapacity:
+		return m.AddedCapacity()
+	case diningtable.FieldDisplayOrder:
+		return m.AddedDisplayOrder()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DiningTableMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case diningtable.FieldCapacity:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCapacity(v)
+		return nil
+	case diningtable.FieldDisplayOrder:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDisplayOrder(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DiningTable numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DiningTableMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(diningtable.FieldCapacity) {
+		fields = append(fields, diningtable.FieldCapacity)
+	}
+	if m.FieldCleared(diningtable.FieldDeletedAt) {
+		fields = append(fields, diningtable.FieldDeletedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DiningTableMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DiningTableMutation) ClearField(name string) error {
+	switch name {
+	case diningtable.FieldCapacity:
+		m.ClearCapacity()
+		return nil
+	case diningtable.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DiningTable nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DiningTableMutation) ResetField(name string) error {
+	switch name {
+	case diningtable.FieldUpdateTime:
+		m.ResetUpdateTime()
+		return nil
+	case diningtable.FieldCreateTime:
+		m.ResetCreateTime()
+		return nil
+	case diningtable.FieldName:
+		m.ResetName()
+		return nil
+	case diningtable.FieldCapacity:
+		m.ResetCapacity()
+		return nil
+	case diningtable.FieldDisplayOrder:
+		m.ResetDisplayOrder()
+		return nil
+	case diningtable.FieldIsActive:
+		m.ResetIsActive()
+		return nil
+	case diningtable.FieldAreaID:
+		m.ResetAreaID()
+		return nil
+	case diningtable.FieldDeletedAt:
+		m.ResetDeletedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DiningTable field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DiningTableMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.area != nil {
+		edges = append(edges, diningtable.EdgeArea)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DiningTableMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case diningtable.EdgeArea:
+		if id := m.area; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DiningTableMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DiningTableMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DiningTableMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedarea {
+		edges = append(edges, diningtable.EdgeArea)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DiningTableMutation) EdgeCleared(name string) bool {
+	switch name {
+	case diningtable.EdgeArea:
+		return m.clearedarea
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DiningTableMutation) ClearEdge(name string) error {
+	switch name {
+	case diningtable.EdgeArea:
+		m.ClearArea()
+		return nil
+	}
+	return fmt.Errorf("unknown DiningTable unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DiningTableMutation) ResetEdge(name string) error {
+	switch name {
+	case diningtable.EdgeArea:
+		m.ResetArea()
+		return nil
+	}
+	return fmt.Errorf("unknown DiningTable edge %s", name)
 }
 
 // MediaAssetMutation represents an operation that mutates the MediaAsset nodes in the graph.
@@ -8728,6 +10460,9 @@ type RestaurantMutation struct {
 	orders                   map[uuid.UUID]struct{}
 	removedorders            map[uuid.UUID]struct{}
 	clearedorders            bool
+	areas                    map[uuid.UUID]struct{}
+	removedareas             map[uuid.UUID]struct{}
+	clearedareas             bool
 	logo_asset               *uuid.UUID
 	clearedlogo_asset        bool
 	cover_image_asset        *uuid.UUID
@@ -9829,6 +11564,60 @@ func (m *RestaurantMutation) ResetOrders() {
 	m.removedorders = nil
 }
 
+// AddAreaIDs adds the "areas" edge to the Area entity by ids.
+func (m *RestaurantMutation) AddAreaIDs(ids ...uuid.UUID) {
+	if m.areas == nil {
+		m.areas = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.areas[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAreas clears the "areas" edge to the Area entity.
+func (m *RestaurantMutation) ClearAreas() {
+	m.clearedareas = true
+}
+
+// AreasCleared reports if the "areas" edge to the Area entity was cleared.
+func (m *RestaurantMutation) AreasCleared() bool {
+	return m.clearedareas
+}
+
+// RemoveAreaIDs removes the "areas" edge to the Area entity by IDs.
+func (m *RestaurantMutation) RemoveAreaIDs(ids ...uuid.UUID) {
+	if m.removedareas == nil {
+		m.removedareas = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.areas, ids[i])
+		m.removedareas[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAreas returns the removed IDs of the "areas" edge to the Area entity.
+func (m *RestaurantMutation) RemovedAreasIDs() (ids []uuid.UUID) {
+	for id := range m.removedareas {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AreasIDs returns the "areas" edge IDs in the mutation.
+func (m *RestaurantMutation) AreasIDs() (ids []uuid.UUID) {
+	for id := range m.areas {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAreas resets all changes to the "areas" edge.
+func (m *RestaurantMutation) ResetAreas() {
+	m.areas = nil
+	m.clearedareas = false
+	m.removedareas = nil
+}
+
 // SetLogoAssetID sets the "logo_asset" edge to the MediaAsset entity by id.
 func (m *RestaurantMutation) SetLogoAssetID(id uuid.UUID) {
 	m.logo_asset = &id
@@ -10372,7 +12161,7 @@ func (m *RestaurantMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *RestaurantMutation) AddedEdges() []string {
-	edges := make([]string, 0, 7)
+	edges := make([]string, 0, 8)
 	if m.user != nil {
 		edges = append(edges, restaurant.EdgeUser)
 	}
@@ -10387,6 +12176,9 @@ func (m *RestaurantMutation) AddedEdges() []string {
 	}
 	if m.orders != nil {
 		edges = append(edges, restaurant.EdgeOrders)
+	}
+	if m.areas != nil {
+		edges = append(edges, restaurant.EdgeAreas)
 	}
 	if m.logo_asset != nil {
 		edges = append(edges, restaurant.EdgeLogoAsset)
@@ -10429,6 +12221,12 @@ func (m *RestaurantMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case restaurant.EdgeAreas:
+		ids := make([]ent.Value, 0, len(m.areas))
+		for id := range m.areas {
+			ids = append(ids, id)
+		}
+		return ids
 	case restaurant.EdgeLogoAsset:
 		if id := m.logo_asset; id != nil {
 			return []ent.Value{*id}
@@ -10443,7 +12241,7 @@ func (m *RestaurantMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *RestaurantMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 7)
+	edges := make([]string, 0, 8)
 	if m.removedmenu_items != nil {
 		edges = append(edges, restaurant.EdgeMenuItems)
 	}
@@ -10455,6 +12253,9 @@ func (m *RestaurantMutation) RemovedEdges() []string {
 	}
 	if m.removedorders != nil {
 		edges = append(edges, restaurant.EdgeOrders)
+	}
+	if m.removedareas != nil {
+		edges = append(edges, restaurant.EdgeAreas)
 	}
 	return edges
 }
@@ -10487,13 +12288,19 @@ func (m *RestaurantMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case restaurant.EdgeAreas:
+		ids := make([]ent.Value, 0, len(m.removedareas))
+		for id := range m.removedareas {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *RestaurantMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 7)
+	edges := make([]string, 0, 8)
 	if m.cleareduser {
 		edges = append(edges, restaurant.EdgeUser)
 	}
@@ -10508,6 +12315,9 @@ func (m *RestaurantMutation) ClearedEdges() []string {
 	}
 	if m.clearedorders {
 		edges = append(edges, restaurant.EdgeOrders)
+	}
+	if m.clearedareas {
+		edges = append(edges, restaurant.EdgeAreas)
 	}
 	if m.clearedlogo_asset {
 		edges = append(edges, restaurant.EdgeLogoAsset)
@@ -10532,6 +12342,8 @@ func (m *RestaurantMutation) EdgeCleared(name string) bool {
 		return m.clearedmodifiers
 	case restaurant.EdgeOrders:
 		return m.clearedorders
+	case restaurant.EdgeAreas:
+		return m.clearedareas
 	case restaurant.EdgeLogoAsset:
 		return m.clearedlogo_asset
 	case restaurant.EdgeCoverImageAsset:
@@ -10575,6 +12387,9 @@ func (m *RestaurantMutation) ResetEdge(name string) error {
 		return nil
 	case restaurant.EdgeOrders:
 		m.ResetOrders()
+		return nil
+	case restaurant.EdgeAreas:
+		m.ResetAreas()
 		return nil
 	case restaurant.EdgeLogoAsset:
 		m.ResetLogoAsset()

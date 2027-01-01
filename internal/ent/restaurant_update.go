@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/Jiruu246/rms/internal/ent/area"
 	"github.com/Jiruu246/rms/internal/ent/category"
 	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
@@ -386,6 +387,21 @@ func (_u *RestaurantUpdate) AddOrders(v ...*Order) *RestaurantUpdate {
 	return _u.AddOrderIDs(ids...)
 }
 
+// AddAreaIDs adds the "areas" edge to the Area entity by IDs.
+func (_u *RestaurantUpdate) AddAreaIDs(ids ...uuid.UUID) *RestaurantUpdate {
+	_u.mutation.AddAreaIDs(ids...)
+	return _u
+}
+
+// AddAreas adds the "areas" edges to the Area entity.
+func (_u *RestaurantUpdate) AddAreas(v ...*Area) *RestaurantUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAreaIDs(ids...)
+}
+
 // SetLogoAssetID sets the "logo_asset" edge to the MediaAsset entity by ID.
 func (_u *RestaurantUpdate) SetLogoAssetID(id uuid.UUID) *RestaurantUpdate {
 	_u.mutation.SetLogoAssetID(id)
@@ -517,6 +533,27 @@ func (_u *RestaurantUpdate) RemoveOrders(v ...*Order) *RestaurantUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveOrderIDs(ids...)
+}
+
+// ClearAreas clears all "areas" edges to the Area entity.
+func (_u *RestaurantUpdate) ClearAreas() *RestaurantUpdate {
+	_u.mutation.ClearAreas()
+	return _u
+}
+
+// RemoveAreaIDs removes the "areas" edge to Area entities by IDs.
+func (_u *RestaurantUpdate) RemoveAreaIDs(ids ...uuid.UUID) *RestaurantUpdate {
+	_u.mutation.RemoveAreaIDs(ids...)
+	return _u
+}
+
+// RemoveAreas removes "areas" edges to Area entities.
+func (_u *RestaurantUpdate) RemoveAreas(v ...*Area) *RestaurantUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAreaIDs(ids...)
 }
 
 // ClearLogoAsset clears the "logo_asset" edge to the MediaAsset entity.
@@ -868,6 +905,51 @@ func (_u *RestaurantUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(order.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AreasCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   restaurant.AreasTable,
+			Columns: []string{restaurant.AreasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(area.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAreasIDs(); len(nodes) > 0 && !_u.mutation.AreasCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   restaurant.AreasTable,
+			Columns: []string{restaurant.AreasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(area.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AreasIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   restaurant.AreasTable,
+			Columns: []string{restaurant.AreasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(area.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -1304,6 +1386,21 @@ func (_u *RestaurantUpdateOne) AddOrders(v ...*Order) *RestaurantUpdateOne {
 	return _u.AddOrderIDs(ids...)
 }
 
+// AddAreaIDs adds the "areas" edge to the Area entity by IDs.
+func (_u *RestaurantUpdateOne) AddAreaIDs(ids ...uuid.UUID) *RestaurantUpdateOne {
+	_u.mutation.AddAreaIDs(ids...)
+	return _u
+}
+
+// AddAreas adds the "areas" edges to the Area entity.
+func (_u *RestaurantUpdateOne) AddAreas(v ...*Area) *RestaurantUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAreaIDs(ids...)
+}
+
 // SetLogoAssetID sets the "logo_asset" edge to the MediaAsset entity by ID.
 func (_u *RestaurantUpdateOne) SetLogoAssetID(id uuid.UUID) *RestaurantUpdateOne {
 	_u.mutation.SetLogoAssetID(id)
@@ -1435,6 +1532,27 @@ func (_u *RestaurantUpdateOne) RemoveOrders(v ...*Order) *RestaurantUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveOrderIDs(ids...)
+}
+
+// ClearAreas clears all "areas" edges to the Area entity.
+func (_u *RestaurantUpdateOne) ClearAreas() *RestaurantUpdateOne {
+	_u.mutation.ClearAreas()
+	return _u
+}
+
+// RemoveAreaIDs removes the "areas" edge to Area entities by IDs.
+func (_u *RestaurantUpdateOne) RemoveAreaIDs(ids ...uuid.UUID) *RestaurantUpdateOne {
+	_u.mutation.RemoveAreaIDs(ids...)
+	return _u
+}
+
+// RemoveAreas removes "areas" edges to Area entities.
+func (_u *RestaurantUpdateOne) RemoveAreas(v ...*Area) *RestaurantUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAreaIDs(ids...)
 }
 
 // ClearLogoAsset clears the "logo_asset" edge to the MediaAsset entity.
@@ -1816,6 +1934,51 @@ func (_u *RestaurantUpdateOne) sqlSave(ctx context.Context) (_node *Restaurant, 
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(order.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AreasCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   restaurant.AreasTable,
+			Columns: []string{restaurant.AreasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(area.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAreasIDs(); len(nodes) > 0 && !_u.mutation.AreasCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   restaurant.AreasTable,
+			Columns: []string{restaurant.AreasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(area.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AreasIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   restaurant.AreasTable,
+			Columns: []string{restaurant.AreasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(area.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

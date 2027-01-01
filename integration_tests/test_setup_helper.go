@@ -190,3 +190,18 @@ func ptrString(s string) *string {
 func ptr(s string) *string {
 	return &s
 }
+
+func CreateAreaForRestaurant(client *ent.Client, ctx context.Context, restaurant *ent.Restaurant) (*ent.Area, error) {
+	return client.Area.Create().
+		SetName("Test Area").
+		SetRestaurant(restaurant).
+		Save(ctx)
+}
+
+func CreateTableForArea(client *ent.Client, ctx context.Context, area *ent.Area) (*ent.DiningTable, error) {
+	return client.DiningTable.Create().
+		SetName("Test Table").
+		SetCapacity(4).
+		SetArea(area).
+		Save(ctx)
+}

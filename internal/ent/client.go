@@ -16,7 +16,9 @@ import (
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/Jiruu246/rms/internal/ent/area"
 	"github.com/Jiruu246/rms/internal/ent/category"
+	"github.com/Jiruu246/rms/internal/ent/diningtable"
 	"github.com/Jiruu246/rms/internal/ent/mediaasset"
 	"github.com/Jiruu246/rms/internal/ent/mediaupload"
 	"github.com/Jiruu246/rms/internal/ent/menuitem"
@@ -36,8 +38,12 @@ type Client struct {
 	config
 	// Schema is the client for creating, migrating and dropping schema.
 	Schema *migrate.Schema
+	// Area is the client for interacting with the Area builders.
+	Area *AreaClient
 	// Category is the client for interacting with the Category builders.
 	Category *CategoryClient
+	// DiningTable is the client for interacting with the DiningTable builders.
+	DiningTable *DiningTableClient
 	// MediaAsset is the client for interacting with the MediaAsset builders.
 	MediaAsset *MediaAssetClient
 	// MediaUpload is the client for interacting with the MediaUpload builders.
@@ -73,7 +79,9 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
+	c.Area = NewAreaClient(c.config)
 	c.Category = NewCategoryClient(c.config)
+	c.DiningTable = NewDiningTableClient(c.config)
 	c.MediaAsset = NewMediaAssetClient(c.config)
 	c.MediaUpload = NewMediaUploadClient(c.config)
 	c.MenuItem = NewMenuItemClient(c.config)
@@ -178,7 +186,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	return &Tx{
 		ctx:                     ctx,
 		config:                  cfg,
+		Area:                    NewAreaClient(cfg),
 		Category:                NewCategoryClient(cfg),
+		DiningTable:             NewDiningTableClient(cfg),
 		MediaAsset:              NewMediaAssetClient(cfg),
 		MediaUpload:             NewMediaUploadClient(cfg),
 		MenuItem:                NewMenuItemClient(cfg),
@@ -210,7 +220,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	return &Tx{
 		ctx:                     ctx,
 		config:                  cfg,
+		Area:                    NewAreaClient(cfg),
 		Category:                NewCategoryClient(cfg),
+		DiningTable:             NewDiningTableClient(cfg),
 		MediaAsset:              NewMediaAssetClient(cfg),
 		MediaUpload:             NewMediaUploadClient(cfg),
 		MenuItem:                NewMenuItemClient(cfg),
@@ -229,7 +241,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 // Debug returns a new debug-client. It's used to get verbose logging on specific operations.
 //
 //	client.Debug().
-//		Category.
+//		Area.
 //		Query().
 //		Count(ctx)
 func (c *Client) Debug() *Client {
@@ -252,8 +264,8 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Category, c.MediaAsset, c.MediaUpload, c.MenuItem, c.Modifier,
-		c.ModifierOption, c.Order, c.OrderItem, c.OrderItemModifierOption,
+		c.Area, c.Category, c.DiningTable, c.MediaAsset, c.MediaUpload, c.MenuItem,
+		c.Modifier, c.ModifierOption, c.Order, c.OrderItem, c.OrderItemModifierOption,
 		c.RefreshToken, c.Restaurant, c.User, c.UserAuthProvider,
 	} {
 		n.Use(hooks...)
@@ -264,8 +276,8 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Category, c.MediaAsset, c.MediaUpload, c.MenuItem, c.Modifier,
-		c.ModifierOption, c.Order, c.OrderItem, c.OrderItemModifierOption,
+		c.Area, c.Category, c.DiningTable, c.MediaAsset, c.MediaUpload, c.MenuItem,
+		c.Modifier, c.ModifierOption, c.Order, c.OrderItem, c.OrderItemModifierOption,
 		c.RefreshToken, c.Restaurant, c.User, c.UserAuthProvider,
 	} {
 		n.Intercept(interceptors...)
@@ -275,8 +287,12 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 // Mutate implements the ent.Mutator interface.
 func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
+	case *AreaMutation:
+		return c.Area.mutate(ctx, m)
 	case *CategoryMutation:
 		return c.Category.mutate(ctx, m)
+	case *DiningTableMutation:
+		return c.DiningTable.mutate(ctx, m)
 	case *MediaAssetMutation:
 		return c.MediaAsset.mutate(ctx, m)
 	case *MediaUploadMutation:
@@ -303,6 +319,171 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.UserAuthProvider.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
+	}
+}
+
+// AreaClient is a client for the Area schema.
+type AreaClient struct {
+	config
+}
+
+// NewAreaClient returns a client for the Area from the given config.
+func NewAreaClient(c config) *AreaClient {
+	return &AreaClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `area.Hooks(f(g(h())))`.
+func (c *AreaClient) Use(hooks ...Hook) {
+	c.hooks.Area = append(c.hooks.Area, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `area.Intercept(f(g(h())))`.
+func (c *AreaClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Area = append(c.inters.Area, interceptors...)
+}
+
+// Create returns a builder for creating a Area entity.
+func (c *AreaClient) Create() *AreaCreate {
+	mutation := newAreaMutation(c.config, OpCreate)
+	return &AreaCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Area entities.
+func (c *AreaClient) CreateBulk(builders ...*AreaCreate) *AreaCreateBulk {
+	return &AreaCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AreaClient) MapCreateBulk(slice any, setFunc func(*AreaCreate, int)) *AreaCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AreaCreateBulk{err: fmt.Errorf("calling to AreaClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AreaCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AreaCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Area.
+func (c *AreaClient) Update() *AreaUpdate {
+	mutation := newAreaMutation(c.config, OpUpdate)
+	return &AreaUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AreaClient) UpdateOne(_m *Area) *AreaUpdateOne {
+	mutation := newAreaMutation(c.config, OpUpdateOne, withArea(_m))
+	return &AreaUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AreaClient) UpdateOneID(id uuid.UUID) *AreaUpdateOne {
+	mutation := newAreaMutation(c.config, OpUpdateOne, withAreaID(id))
+	return &AreaUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Area.
+func (c *AreaClient) Delete() *AreaDelete {
+	mutation := newAreaMutation(c.config, OpDelete)
+	return &AreaDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AreaClient) DeleteOne(_m *Area) *AreaDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AreaClient) DeleteOneID(id uuid.UUID) *AreaDeleteOne {
+	builder := c.Delete().Where(area.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AreaDeleteOne{builder}
+}
+
+// Query returns a query builder for Area.
+func (c *AreaClient) Query() *AreaQuery {
+	return &AreaQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeArea},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Area entity by its id.
+func (c *AreaClient) Get(ctx context.Context, id uuid.UUID) (*Area, error) {
+	return c.Query().Where(area.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AreaClient) GetX(ctx context.Context, id uuid.UUID) *Area {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryRestaurant queries the restaurant edge of a Area.
+func (c *AreaClient) QueryRestaurant(_m *Area) *RestaurantQuery {
+	query := (&RestaurantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(area.Table, area.FieldID, id),
+			sqlgraph.To(restaurant.Table, restaurant.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, area.RestaurantTable, area.RestaurantColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryDiningTables queries the dining_tables edge of a Area.
+func (c *AreaClient) QueryDiningTables(_m *Area) *DiningTableQuery {
+	query := (&DiningTableClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(area.Table, area.FieldID, id),
+			sqlgraph.To(diningtable.Table, diningtable.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, area.DiningTablesTable, area.DiningTablesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AreaClient) Hooks() []Hook {
+	return c.hooks.Area
+}
+
+// Interceptors returns the client interceptors.
+func (c *AreaClient) Interceptors() []Interceptor {
+	return c.inters.Area
+}
+
+func (c *AreaClient) mutate(ctx context.Context, m *AreaMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AreaCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AreaUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AreaUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AreaDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Area mutation op: %q", m.Op())
 	}
 }
 
@@ -468,6 +649,155 @@ func (c *CategoryClient) mutate(ctx context.Context, m *CategoryMutation) (Value
 		return (&CategoryDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Category mutation op: %q", m.Op())
+	}
+}
+
+// DiningTableClient is a client for the DiningTable schema.
+type DiningTableClient struct {
+	config
+}
+
+// NewDiningTableClient returns a client for the DiningTable from the given config.
+func NewDiningTableClient(c config) *DiningTableClient {
+	return &DiningTableClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `diningtable.Hooks(f(g(h())))`.
+func (c *DiningTableClient) Use(hooks ...Hook) {
+	c.hooks.DiningTable = append(c.hooks.DiningTable, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `diningtable.Intercept(f(g(h())))`.
+func (c *DiningTableClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DiningTable = append(c.inters.DiningTable, interceptors...)
+}
+
+// Create returns a builder for creating a DiningTable entity.
+func (c *DiningTableClient) Create() *DiningTableCreate {
+	mutation := newDiningTableMutation(c.config, OpCreate)
+	return &DiningTableCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DiningTable entities.
+func (c *DiningTableClient) CreateBulk(builders ...*DiningTableCreate) *DiningTableCreateBulk {
+	return &DiningTableCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DiningTableClient) MapCreateBulk(slice any, setFunc func(*DiningTableCreate, int)) *DiningTableCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DiningTableCreateBulk{err: fmt.Errorf("calling to DiningTableClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DiningTableCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DiningTableCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DiningTable.
+func (c *DiningTableClient) Update() *DiningTableUpdate {
+	mutation := newDiningTableMutation(c.config, OpUpdate)
+	return &DiningTableUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DiningTableClient) UpdateOne(_m *DiningTable) *DiningTableUpdateOne {
+	mutation := newDiningTableMutation(c.config, OpUpdateOne, withDiningTable(_m))
+	return &DiningTableUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DiningTableClient) UpdateOneID(id uuid.UUID) *DiningTableUpdateOne {
+	mutation := newDiningTableMutation(c.config, OpUpdateOne, withDiningTableID(id))
+	return &DiningTableUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DiningTable.
+func (c *DiningTableClient) Delete() *DiningTableDelete {
+	mutation := newDiningTableMutation(c.config, OpDelete)
+	return &DiningTableDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DiningTableClient) DeleteOne(_m *DiningTable) *DiningTableDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DiningTableClient) DeleteOneID(id uuid.UUID) *DiningTableDeleteOne {
+	builder := c.Delete().Where(diningtable.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DiningTableDeleteOne{builder}
+}
+
+// Query returns a query builder for DiningTable.
+func (c *DiningTableClient) Query() *DiningTableQuery {
+	return &DiningTableQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDiningTable},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DiningTable entity by its id.
+func (c *DiningTableClient) Get(ctx context.Context, id uuid.UUID) (*DiningTable, error) {
+	return c.Query().Where(diningtable.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DiningTableClient) GetX(ctx context.Context, id uuid.UUID) *DiningTable {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryArea queries the area edge of a DiningTable.
+func (c *DiningTableClient) QueryArea(_m *DiningTable) *AreaQuery {
+	query := (&AreaClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(diningtable.Table, diningtable.FieldID, id),
+			sqlgraph.To(area.Table, area.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, diningtable.AreaTable, diningtable.AreaColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DiningTableClient) Hooks() []Hook {
+	return c.hooks.DiningTable
+}
+
+// Interceptors returns the client interceptors.
+func (c *DiningTableClient) Interceptors() []Interceptor {
+	return c.inters.DiningTable
+}
+
+func (c *DiningTableClient) mutate(ctx context.Context, m *DiningTableMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DiningTableCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DiningTableUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DiningTableUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DiningTableDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DiningTable mutation op: %q", m.Op())
 	}
 }
 
@@ -2192,6 +2522,22 @@ func (c *RestaurantClient) QueryOrders(_m *Restaurant) *OrderQuery {
 	return query
 }
 
+// QueryAreas queries the areas edge of a Restaurant.
+func (c *RestaurantClient) QueryAreas(_m *Restaurant) *AreaQuery {
+	query := (&AreaClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(restaurant.Table, restaurant.FieldID, id),
+			sqlgraph.To(area.Table, area.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, restaurant.AreasTable, restaurant.AreasColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryLogoAsset queries the logo_asset edge of a Restaurant.
 func (c *RestaurantClient) QueryLogoAsset(_m *Restaurant) *MediaAssetQuery {
 	query := (&MediaAssetClient{config: c.config}).Query()
@@ -2614,13 +2960,13 @@ func (c *UserAuthProviderClient) mutate(ctx context.Context, m *UserAuthProvider
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Category, MediaAsset, MediaUpload, MenuItem, Modifier, ModifierOption, Order,
-		OrderItem, OrderItemModifierOption, RefreshToken, Restaurant, User,
-		UserAuthProvider []ent.Hook
+		Area, Category, DiningTable, MediaAsset, MediaUpload, MenuItem, Modifier,
+		ModifierOption, Order, OrderItem, OrderItemModifierOption, RefreshToken,
+		Restaurant, User, UserAuthProvider []ent.Hook
 	}
 	inters struct {
-		Category, MediaAsset, MediaUpload, MenuItem, Modifier, ModifierOption, Order,
-		OrderItem, OrderItemModifierOption, RefreshToken, Restaurant, User,
-		UserAuthProvider []ent.Interceptor
+		Area, Category, DiningTable, MediaAsset, MediaUpload, MenuItem, Modifier,
+		ModifierOption, Order, OrderItem, OrderItemModifierOption, RefreshToken,
+		Restaurant, User, UserAuthProvider []ent.Interceptor
 	}
 )

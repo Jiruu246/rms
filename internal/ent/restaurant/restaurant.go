@@ -58,6 +58,8 @@ const (
 	EdgeModifiers = "modifiers"
 	// EdgeOrders holds the string denoting the orders edge name in mutations.
 	EdgeOrders = "orders"
+	// EdgeAreas holds the string denoting the areas edge name in mutations.
+	EdgeAreas = "areas"
 	// EdgeLogoAsset holds the string denoting the logo_asset edge name in mutations.
 	EdgeLogoAsset = "logo_asset"
 	// EdgeCoverImageAsset holds the string denoting the cover_image_asset edge name in mutations.
@@ -99,6 +101,13 @@ const (
 	OrdersInverseTable = "orders"
 	// OrdersColumn is the table column denoting the orders relation/edge.
 	OrdersColumn = "restaurant_id"
+	// AreasTable is the table that holds the areas relation/edge.
+	AreasTable = "areas"
+	// AreasInverseTable is the table name for the Area entity.
+	// It exists in this package in order to avoid circular dependency with the "area" package.
+	AreasInverseTable = "areas"
+	// AreasColumn is the table column denoting the areas relation/edge.
+	AreasColumn = "restaurant_id"
 	// LogoAssetTable is the table that holds the logo_asset relation/edge.
 	LogoAssetTable = "restaurants"
 	// LogoAssetInverseTable is the table name for the MediaAsset entity.
@@ -330,6 +339,20 @@ func ByOrders(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByAreasCount orders the results by areas count.
+func ByAreasCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAreasStep(), opts...)
+	}
+}
+
+// ByAreas orders the results by areas terms.
+func ByAreas(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAreasStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByLogoAssetField orders the results by logo_asset field.
 func ByLogoAssetField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -376,6 +399,13 @@ func newOrdersStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(OrdersInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, OrdersTable, OrdersColumn),
+	)
+}
+func newAreasStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AreasInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AreasTable, AreasColumn),
 	)
 }
 func newLogoAssetStep() *sqlgraph.Step {

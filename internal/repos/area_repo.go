@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect/sql"
 	"github.com/Jiruu246/rms/internal/apperr"
 	"github.com/Jiruu246/rms/internal/authz"
 	"github.com/Jiruu246/rms/internal/dto"
@@ -22,6 +23,7 @@ type AreaRepository interface {
 	Update(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID, req *dto.UpdateAreaRequest) (*dto.Area, error)
 	Delete(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error
 	HasTables(ctx context.Context, id uuid.UUID) (bool, error)
+	LockForNewTable(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error
 	GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error)
 }
 
@@ -112,6 +114,27 @@ func (r *areaRepository) HasTables(ctx context.Context, id uuid.UUID) (bool, err
 		return false, fmt.Errorf("failed to check area tables: %w", err)
 	}
 	return exists, nil
+}
+
+// LockForNewTable checks the area exists and stops it from being deleted until
+// the transaction ends. Call it inside Transactor.WithinTx, or the lock is
+// released straight away.
+func (r *areaRepository) LockForNewTable(ctx context.Context, restaurantID uuid.UUID, id uuid.UUID) error {
+	_, err := clientFromContext(ctx, r.client).Area.Query().
+		Where(
+			area.IDEQ(id),
+			area.RestaurantIDEQ(restaurantID),
+			area.DeletedAtIsNil(),
+			func(s *sql.Selector) { s.ForShare() },
+		).
+		Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return apperr.NotFound("area %s", id)
+		}
+		return fmt.Errorf("failed to lock area: %w", err)
+	}
+	return nil
 }
 
 func (r *areaRepository) GetAuthorizationResource(ctx context.Context, id uuid.UUID) (authz.Resource, error) {

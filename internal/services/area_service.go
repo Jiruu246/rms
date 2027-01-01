@@ -73,6 +73,8 @@ func (s *areaService) Delete(ctx context.Context, actor authz.Actor, id uuid.UUI
 	}
 
 	return s.transactor.WithinTx(ctx, func(ctx context.Context) error {
+		// First, because it waits for tables being added (see
+		// AreaRepository.LockForNewTable), so the check below sees them.
 		if err := s.repo.Delete(ctx, resource.RestaurantID, id); err != nil {
 			return err
 		}

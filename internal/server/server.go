@@ -83,6 +83,7 @@ func (s *Server) routes() {
 	modifierOptionRepo := repos.NewEntModifierOptionRepository(s.client)
 	orderRepo := repos.NewEntOrderRepository(s.client)
 	areaRepo := repos.NewEntAreaRepository(s.client)
+	tableRepo := repos.NewEntTableRepository(s.client)
 	mediaUploadRepo := repos.NewEntMediaUploadRepository(s.client)
 	mediaAssetRepo := repos.NewEntMediaAssetRepository(s.client)
 
@@ -96,6 +97,7 @@ func (s *Server) routes() {
 	modifierService := services.NewModifierService(transactor, modifierRepo, modifierOptionRepo, restaurantService)
 	orderService := services.NewOrderService(transactor, orderRepo, menuitemRepo, modifierOptionRepo)
 	areaService := services.NewAreaService(transactor, areaRepo, restaurantService)
+	tableService := services.NewTableService(transactor, tableRepo, areaRepo, restaurantService)
 
 	// initialize handlers
 	categoryHandler := handler.NewCategoryHandler(categoryService)
@@ -106,6 +108,7 @@ func (s *Server) routes() {
 	modifierHandler := handler.NewModifierHandler(modifierService)
 	orderHandler := handler.NewOrderHandler(orderService)
 	areaHandler := handler.NewAreaHandler(areaService)
+	tableHandler := handler.NewTableHandler(tableService)
 
 	JwtMiddleware := s.middlewares.JWTMiddleware(s.cfg.Auth.JwtSecret)
 
@@ -207,6 +210,17 @@ func (s *Server) routes() {
 			areas.GET("/:id", areaHandler.GetArea)
 			areas.PATCH("/:id", areaHandler.UpdateArea)
 			areas.DELETE("/:id", areaHandler.DeleteArea)
+		}
+
+		tables := api.Group("/tables")
+		{
+			tables.Use(JwtMiddleware)
+
+			tables.POST("", tableHandler.CreateTable)
+			tables.GET("", tableHandler.GetTables)
+			tables.GET("/:id", tableHandler.GetTable)
+			tables.PATCH("/:id", tableHandler.UpdateTable)
+			tables.DELETE("/:id", tableHandler.DeleteTable)
 		}
 	}
 }
